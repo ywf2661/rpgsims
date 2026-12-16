@@ -29,11 +29,11 @@ test('아무것도 안 시켜도 열흘을 산다', () => {
 test('성격이 다르면 다르게 산다', () => {
   expect(sum(['brave', 'hot'], 'dummy')).toBeGreaterThan(sum(['timid', 'easy'], 'dummy') * 1.3); // 용감한 쪽은 사냥하다 다쳐서 집에서 쉬는 날도 있다
   expect(sum(['greedy', 'hot'], 'board', { goal: 'trader' })).toBeGreaterThan(sum(['kind', 'easy'], 'board', { goal: 'trader' }) * 1.5);
-});
+}, 60_000); // 시드 여덟 개씩 네 번 산다
 test('목표가 다르면 다르게 산다', () => {
   expect(sum(['quiet', 'easy'], 'dummy', { goal: 'master' })).toBeGreaterThan(sum(['quiet', 'easy'], 'dummy', { goal: 'trader' }) * 1.3);
   expect(sum(['quiet', 'easy'], 'board', { goal: 'rich' })).toBeGreaterThan(sum(['quiet', 'easy'], 'board', { goal: 'trader' }) * 1.3);
-});
+}, 60_000);
 test('은화가 없으면 주점에서 굶지 않고 집에 가서 먹는다', () => {
   const w = createWorld(1, hero);
   const m = me(w)!;
