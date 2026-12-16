@@ -1,5 +1,6 @@
 // 시작하는 곳: 모델을 받고, 저장을 열고, 없으면 캐릭터를 만든다
 import { loadModels } from './render/models';
+import { loadMonsters } from './render/monsters';
 import { createView } from './render/scene';
 import { openSaves } from './save';
 import { createWorld, type World } from './sim/world';
@@ -21,7 +22,9 @@ function fail(text: string, retry: boolean): void {
 
 async function start(): Promise<void> {
   if (!document.createElement('canvas').getContext('webgl2')) return fail('이 브라우저에서는 3D 화면을 볼 수 없어요.', false);
-  const view = createView($<HTMLCanvasElement>('#view'), $('#says'), await loadModels(import.meta.env.BASE_URL));
+  const base = import.meta.env.BASE_URL;
+  const [models, kits] = await Promise.all([loadModels(base), loadMonsters(base)]);
+  const view = createView($<HTMLCanvasElement>('#view'), $('#says'), models, kits);
   gate.hidden = true;
   const saves = openSaves(() => localStorage);
   const ui = $('#ui');

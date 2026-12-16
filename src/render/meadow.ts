@@ -1,6 +1,5 @@
-// 초원과 괴물. 괴물은 아직 간단한 모양을 코드로 만든다
+// 초원. 괴물은 monsters.ts가 그린다
 import * as T from 'three';
-import type { FoeKind } from '../data/foes';
 import { PLACES } from '../data/places';
 import type { Models } from './models';
 import { box, canvas, color, woods, type Stage } from './props';
@@ -66,52 +65,4 @@ export function pad(x: number, z: number): T.Mesh {
   p.position.set(x, 0.7, z);
   p.visible = false;
   return p;
-}
-
-const eye = new T.MeshBasicMaterial({ color: 0x1d1a24 });
-const glow = new T.MeshBasicMaterial({ color: 0xffd34d });
-const ball = new T.SphereGeometry(1, 20, 14);
-const wing = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([0, 0.1, 0, 0.75, 0.3, -0.05, 0.6, -0.12, 0, 0, 0.1, 0, 0.6, -0.12, 0, 0.32, -0.04, 0, 0, 0.1, 0, 0.32, -0.04, 0, 0, -0.14, 0], 3));
-wing.computeVertexNormals();
-export type Beast = { root: T.Group; high: number; skin: T.MeshLambertMaterial; move(t: number, hit: number): void };
-export function beast(kind: FoeKind): Beast {
-  const root = new T.Group();
-  const body = new T.Group();
-  root.add(body);
-  const bat = kind === 'bat';
-  const tone = { slime: 0x4aa3dc, bat: 0x6b4f8f, king: 0xe07a9a }[kind];
-  const skin = new T.MeshLambertMaterial({ color: tone, transparent: !bat, opacity: bat ? 1 : 0.9, side: T.DoubleSide });
-  const part = (mat: T.Material, x: number, y: number, z: number, a: number, b: number, c: number) => {
-    const p = new T.Mesh(ball, mat);
-    p.position.set(x, y, z);
-    p.scale.set(a, b, c);
-    p.castShadow = true;
-    body.add(p);
-  };
-  if (bat) {
-    part(skin, 0, 0, 0, 0.24, 0.26, 0.22);
-    for (const s of [-1, 1]) {
-      part(skin, s * 0.13, 0.27, 0, 0.06, 0.13, 0.04);
-      part(glow, s * 0.09, 0.05, 0.2, 0.045, 0.055, 0.03);
-    }
-    const wings = [-1, 1].map((s) => {
-      const g = new T.Mesh(wing, skin);
-      g.position.set(s * 0.18, 0, 0);
-      g.scale.x = s;
-      g.castShadow = true;
-      body.add(g);
-      return { g, s };
-    });
-    return { root, high: 1.75, skin, move(t, hit) { body.position.y = 1.15 + Math.sin(t * 5) * 0.1; body.rotation.x = hit ? -0.5 : 0.1; for (const { g, s } of wings) g.rotation.z = s * Math.sin(t * 18) * 0.6; } };
-  }
-  const k = kind === 'king' ? 2.1 : 1;
-  part(skin, 0, 0.32, 0, 0.46, 0.36, 0.46);
-  for (const s of [-1, 1]) part(eye, s * 0.15, 0.38, 0.4, 0.05, 0.08, 0.04);
-  if (kind === 'king') for (let i = 0; i < 5; i++) { // 왕관
-    const a = (i / 5) * Math.PI * 2;
-    const c = new T.Mesh(new T.ConeGeometry(0.05, 0.16, 4), glow);
-    c.position.set(Math.sin(a) * 0.16, 0.74, Math.cos(a) * 0.16);
-    body.add(c);
-  }
-  return { root, high: 1 * k + 0.25, skin, move(t, hit) { const b = hit ? -0.25 : Math.sin(t * (kind === 'king' ? 3.4 : 5)) * 0.1; body.scale.set(k * (1 - b * 0.5), k * (1 + b), k * (1 - b * 0.5)); } };
 }

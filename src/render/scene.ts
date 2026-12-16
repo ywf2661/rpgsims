@@ -7,7 +7,8 @@ import { PLACES, type PlaceId } from '../data/places';
 import { asleep } from '../sim/act';
 import { maxHp, me, sheet, type Id, type Person, type World } from '../sim/world';
 import type { Body, Models } from './models';
-import { beast, buildMeadow, type Beast } from './meadow';
+import { buildMeadow } from './meadow';
+import { beast, type Beast, type Monsters } from './monsters';
 import { daylight, dusk, type Stage } from './props';
 import { buildRoom } from './room';
 import { buildVillage } from './village';
@@ -23,7 +24,7 @@ type Look = Body & { x: number; y: number; z: number; dir: number; cur: string; 
 export type View = ReturnType<typeof createView>;
 export type Hit = { p: Person | null; f: number | null; exit: PlaceId | null; foe: number | null }; // f: 가구 번호
 
-export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Models) {
+export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Models, kits: Monsters) {
   const R = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
   R.shadowMap.enabled = true;
   R.shadowMap.type = T.PCFShadowMap;
@@ -146,7 +147,8 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
   }
 
   // ── 괴물, 은화, 떠오르는 숫자 ──
-  type Mob = Beast & { tag: HTMLElement; fill: HTMLElement; x: number; z: number; dir: number; left: number };
+  // cd: 지난 장면의 다음 공격까지, hot: 맞아서 빨간 정도, gone: 죽고 사라질 때까지(살아 있으면 0)
+  type Mob = Beast & { tag: HTMLElement; fill: HTMLElement; x: number; z: number; dir: number; left: number; cd: number; hot: number; gone: number };
   const mobs = new Map<number, Mob>();
   const coins: T.Mesh[] = [];
   const gold = new T.MeshLambertMaterial({ color: 0xe9e4da, emissive: 0x55524a });
@@ -157,30 +159,45 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
   const shotMat: Partial<Record<Job, T.Material>> = { ranger: new T.MeshBasicMaterial({ color: 0x6b4a2c }), wizard: new T.MeshBasicMaterial({ color: 0xff8a3c }), cleric: new T.MeshBasicMaterial({ color: 0xfff0b0 }) };
   let mine: [HTMLElement, HTMLElement] | null = null;
   const put = (e: HTMLElement, x: number, y: number, z: number) => { const [a, b] = toScreen(x, y, z); e.style.transform = `translate(${Math.round(a)}px,${Math.round(b)}px) translate(-50%,-100%)`; };
-  function scrap(id: number, o: Mob): void { sc.remove(o.root); o.skin.dispose(); o.tag.remove(); mobs.delete(id); }
+  function scrap(id: number, o: Mob): void { sc.remove(o.root); o.dispose(); o.tag.remove(); mobs.delete(id); }
+  const DIE = 1.6; // 쓰러지는 동작을 보여 주고 땅으로 꺼지는 시간
   let time = 0;
   function drawFoes(w: World, dt: number, run: boolean): void {
     if (run) time += dt;
     const here = place === 'meadow';
-    for (const [id, o] of mobs) if (!here || !w.foes.some((f) => f.id === id)) scrap(id, o);
+    for (const [id, o] of mobs) {
+      if (!here) { scrap(id, o); continue; }
+      if (w.foes.some((f) => f.id === id)) continue;
+      if (!o.gone) { o.gone = DIE; o.die(); o.tag.hidden = true; }
+      if (run) o.gone = Math.max(0, o.gone - dt) || -1;
+      if (o.gone < 0) { scrap(id, o); continue; }
+      o.root.position.y = -Math.max(0, 0.5 - o.gone) * 1.6; // 마지막 0.5초에 땅으로 꺼진다
+      if (run) o.update(dt);
+    }
     const k = 1 - Math.exp(-dt * 12);
     if (here) for (const f of w.foes) {
       let o = mobs.get(f.id);
+      if (o?.gone) { scrap(f.id, o); o = undefined; } // 같은 번호가 되살아났다
       if (!o) {
         const [tag, fill] = bar();
-        o = { ...beast(f.kind), tag, fill, x: f.x, z: f.z, dir: f.dir, left: f.hp };
+        o = { ...beast(f.kind, kits), tag, fill, x: f.x, z: f.z, dir: f.dir, left: f.hp, cd: f.cd, hot: 0, gone: 0 };
+        o.update(f.id * 0.37); // 다 같이 움직이지 않게
         sc.add(o.root);
         mobs.set(f.id, o);
       }
-      if (f.hp < o.left) { o.left = f.hp; o.skin.emissive.set(0xff5a3c); }
-      o.skin.emissive.multiplyScalar(Math.exp(-dt * 9));
+      if (f.hp < o.left) { o.left = f.hp; o.hot = 1; o.hurt(); }
+      if (f.mad && f.cd > o.cd + 0.3) o.attack();
+      o.cd = f.cd;
+      o.hot *= Math.exp(-dt * 9);
+      o.flash(o.hot);
+      o.walk(Math.hypot(f.x - o.x, f.z - o.z) > 0.04);
       o.x += (f.x - o.x) * k;
       o.z += (f.z - o.z) * k;
       const turn = f.dir - o.dir;
       o.dir += Math.atan2(Math.sin(turn), Math.cos(turn)) * k;
       o.root.position.set(o.x, 0, o.z);
       o.root.rotation.y = o.dir;
-      o.move(time + f.id, o.skin.emissive.r > 0.3 ? 1 : 0);
+      if (run) o.update(dt);
       o.tag.hidden = !f.mad;
       o.fill.style.width = `${Math.max(0, (f.hp / FOES[f.kind].hp) * 100)}%`;
       put(o.tag, o.x, o.high, o.z);
@@ -318,6 +335,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
       let foe: number | null = null;
       let near = 40;
       for (const [id, q] of mobs) {
+        if (q.gone) continue;
         const [a, b] = toScreen(q.x, q.high / 2, q.z);
         const e = Math.hypot(a - px, b - py);
         if (e < near) { near = e; foe = id; }
