@@ -1,37 +1,33 @@
+// 시작하는 곳: 모델을 받고, 저장을 열고, 없으면 캐릭터를 만든다
 import { loadModels } from './render/models';
 import { createView } from './render/scene';
-import { randomHero, JOBS, keys } from './data/hero';
-import { tick, ticksFor } from './sim/live';
+import { openSaves } from './save';
 import { createWorld } from './sim/world';
+import { createHero } from './ui/create';
 
 const $ = <E extends HTMLElement>(s: string) => document.querySelector<E>(s)!;
-async function start(): Promise<void> {
-  const m = await loadModels(import.meta.env.BASE_URL);
-  const view = createView($<HTMLCanvasElement>('#view'), $('#says'), m);
-  const q = new URLSearchParams(location.search);
-  if (q.has('faces')) {
-    $('#view').remove();
-    document.body.style.overflow = 'auto';
-    for (const job of keys(JOBS)) for (const color of [0, 1, 2, 3] as const) { const i = new Image(); i.src = view.face({ job, color }); document.body.append(i); }
-    Object.assign(window, { __ok: 1 });
-    return;
-  }
-  const w = createWorld(7, randomHero(((s) => () => (s = (s * 16807) % 2147483647) / 2147483647)(+(q.get('s') ?? 5))));
-  const until = +(q.get('t') ?? 20) * 60;
-  const place = q.get('p');
-  for (let i = 0; i < 400000 && (w.t < until || (place && (w.people.at(-1)!.place !== place))); i++) tick(w);
-  let acc = 0;
-  let last = performance.now();
-  const frame = (now: number) => {
-    const dt = Math.min(0.1, (now - last) / 1000);
-    last = now;
-    let n: number;
-    [n, acc] = ticksFor(acc, dt, 1);
-    while (n--) tick(w);
-    view.draw(w, dt, true);
-    Object.assign(window, { __ok: 1 });
-    requestAnimationFrame(frame);
-  };
-  requestAnimationFrame(frame);
+const gate = $('#gate');
+function fail(text: string, retry: boolean): void {
+  gate.hidden = false;
+  gate.querySelector('p')!.textContent = text;
+  if (!retry) return;
+  const b = document.createElement('button');
+  b.textContent = '다시 불러오기';
+  b.onclick = () => location.reload();
+  gate.append(b);
 }
-start().catch((e) => { document.body.append(String(e.stack)); });
+
+async function start(): Promise<void> {
+  if (!document.createElement('canvas').getContext('webgl2')) return fail('이 브라우저에서는 3D 화면을 볼 수 없어요.', false);
+  const view = createView($<HTMLCanvasElement>('#view'), $('#says'), await loadModels(import.meta.env.BASE_URL));
+  gate.hidden = true;
+  const saves = openSaves(localStorage);
+  const slot = saves.last();
+  const hero = await createHero($('#ui'), view);
+  if (!hero) return;
+  const w = createWorld(Date.now() | 0, hero);
+  saves.save(slot, w);
+  const frame = () => { view.draw(w, 0.016, true); requestAnimationFrame(frame); };
+  frame();
+}
+start().catch((e) => { console.error(e); fail('게임을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.', true); });

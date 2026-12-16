@@ -25,11 +25,59 @@
       #says { pointer-events: none; overflow: hidden; }
       .bub { position: absolute; left: 0; top: 0; max-width: 210px; width: max-content; background: var(--cream); color: var(--ink); border-radius: 10px; padding: 3px 9px; font-size: 14px; line-height: 1.35; }
       .bub.zz { background: none; color: var(--cream); opacity: 0.85; }
+      #gate { position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 24px; text-align: center; background: var(--teal); }
+      h2 { font-size: 15px; font-weight: 600; color: var(--soft); margin: 14px 0 6px; }
+      small { display: block; font-size: 13px; line-height: 1.4; color: var(--soft); }
+      .hint { font-size: 14px; color: var(--soft); margin: 4px 0 10px; }
+      button:disabled { opacity: 0.4; cursor: default; }
+      button[aria-pressed='true'] small { color: #6b4a40; }
+      .go { background: var(--red); color: var(--ink); font-weight: 600; }
+      .go:hover { background: #ff8f73; }
+      .tabs { display: flex; gap: 4px; }
+      .tabs button { flex: 1; padding: 8px 4px; border-radius: 10px 10px 0 0; background: none; color: var(--soft); }
+      .tabs [aria-selected='true'] { background: var(--deep); color: var(--cream); font-weight: 600; }
+
+      .making #view { height: 30dvh; cursor: grab; }
+      .making #says { display: none; }
+      .make { position: fixed; inset: 30dvh 0 0; display: flex; flex-direction: column; padding: 0 12px calc(10px + env(safe-area-inset-bottom)); }
+      .who { display: flex; gap: 8px; margin-bottom: 8px; }
+      .who input { flex: 1; font: inherit; font-size: 18px; min-height: 44px; padding: 6px 14px; border: 2px solid var(--line); border-radius: 10px; background: var(--cream); color: var(--ink); }
+      .who input::placeholder { color: #8a6f66; }
+      .panel { flex: 1; overflow-y: auto; background: var(--deep); border-radius: 0 0 12px 12px; padding: 12px; }
+      .panel button { background: var(--teal); }
+      .panel button[aria-pressed='true'] { background: var(--cream); }
+      .panel .dim { opacity: 0.55; }
+      .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+      .grid.one { grid-template-columns: 1fr; }
+      .grid button { text-align: left; align-content: start; }
+      .colors { display: flex; gap: 8px; }
+      .colors button { flex: 1; padding: 2px; display: grid; place-items: center; }
+      .colors img { width: 64px; height: 64px; display: block; }
+      .row { display: flex; align-items: center; gap: 8px; }
+      .row + .row { margin-top: 6px; }
+      .row .label { width: 3em; }
+      .row button { width: 48px; font-size: 20px; padding: 0; }
+      .pips { flex: 1; display: flex; gap: 4px; }
+      .pips i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line); }
+      .pips i.on { background: var(--red); border-color: var(--red); }
+      .need + .need { margin-top: 12px; }
+      .seg { display: flex; gap: 4px; margin-top: 4px; }
+      .seg button { flex: 1; padding: 8px 4px; font-size: 14px; }
+      .points { text-align: right; padding: 6px 4px 0; }
+      .error { color: #ffb29c; min-height: 1.5em; text-align: center; }
+      .foot { display: flex; gap: 8px; }
+      .foot .go { flex: 1; font-size: 18px; min-height: 50px; }
+      @media (min-width: 800px) {
+        .making #view { height: 100%; width: calc(100% - 480px); }
+        .make { inset: 0 0 0 auto; width: 480px; padding: 24px 24px 24px 0; }
+      }
     </style>
   </head>
   <body>
     <canvas id="view"></canvas>
     <div id="says"></div>
+    <div id="ui"></div>
+    <div id="gate"><p>불러오는 중이에요.</p></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
