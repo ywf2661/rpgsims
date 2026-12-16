@@ -1,16 +1,26 @@
 // 사람이 사는 법: 할 일 고르기, 대화, 드나들기, 한 틱
 import { CAST, FOLK, type Npc } from '../data/folk';
-import { CUE, TALK, type Cue } from '../data/lines';
+import type { Goal, Need } from '../data/hero';
+import { CUE, MINE, TALK, type Cue } from '../data/lines';
 import { DOORS, GATE, PLACES } from '../data/places';
-import { at, beside, find, go, near, seat, step, stop, travel, walkTo } from './act';
-import { DT, J, bond, has, hour, log, nameOf, pick, pk, rel, rnd, say, sheet, slot, type Person, type World } from './world';
+import { asleep, at, beside, find, go, near, seat, step, stop, travel, walkTo } from './act';
+import { DT, J, bond, has, hour, log, me, nameOf, of, pick, pk, rel, rnd, say, sheet, slot, type Person, type World } from './world';
 
 const HUNGRY = 62; // 이 아래로 내려가면 먹을 생각을 한다
 const SAME = 25; // 바로 전에 한 일은 덜 하고 싶다
 const CHAT_GAP = 60; // 같은 사람에게 다시 다가가 말을 걸기까지(게임 시간 분)
 
-// 실제 1초에 흐르는 게임 시간(분). 모두 집에 들어간 밤은 빨리 지나간다
-export const pace = (w: World): number => (w.people.every((p) => p.hidden === 'home') ? 36 : 3);
+const MEAL = 4; // 주점 밥값
+const BUDGET = 8; // 스스로 쓰는 은화는 하루에 이만큼까지
+const WAGE = 12;
+const NIGHT = 23;
+const DRAIN = { [-1]: 0.7, 0: 1, 1: 1.4 }; // 욕구가 주는 빠르기
+
+// 실제 1초에 흐르는 게임 시간(분). 내가 자는 동안은 빨리 지나간다
+export function pace(w: World): number {
+  const m = me(w);
+  return (m ? asleep(m) : w.people.every((p) => p.hidden === 'home')) ? 36 : 3;
+}
 // 지난 시간(초)만큼 돌릴 틱 수. 탭을 오래 떠났다 와도 밀린 시간이 몰아치지 않게 0.1초까지만 센다
 export function ticksFor(acc: number, dt: number, speed: number): [n: number, acc: number] {
   acc += Math.min(0.1, dt) * speed;
@@ -21,16 +31,19 @@ export function ticksFor(acc: number, dt: number, speed: number): [n: number, ac
 // 오늘 모험을 떠나는 날인가. 하루에 둘씩 번갈아 간다
 export const away = (w: World, id: Npc) => (FOLK.indexOf(id) + w.day) % 3 === 0;
 const wakeAt = (w: World, p: Person) => (has(w, p, 'easy') ? 8.5 : 7);
-const bedAt = (w: World, p: Person) => (has(w, p, 'timid') ? 20 : 23);
-const cue = (w: World, p: Person, c: Cue) => { if (p.id !== 'me') say(p, pick(w, CUE[p.id][c])); };
+const bedAt = (w: World, p: Person) => (has(w, p, 'timid') ? 20 : NIGHT) // 집에 들어갈 때;
+const cue = (w: World, p: Person, c: Cue) => say(p, pick(w, CUE[p.id][c]));
 
 // ── 할 일 고르기 ──
 type Want = [score: number, name: string, act: () => boolean];
 function decide(w: World, p: Person): void {
-  if (p.id === 'me') return;
   const h = hour(w);
-  if (h >= bedAt(w, p) || h < wakeAt(w, p)) { goHide(w, p, 'home'); return; }
-  if (away(w, p.id) && h >= 9 && h < 17) { goHide(w, p, 'away'); return; }
+  if (h >= bedAt(w, p) || h < wakeAt(w, p)) {
+    if (p.id !== 'me') { goHide(w, p, 'home'); return; }
+    if (p.place !== 'home') { travel(w, p, 'home'); return; }
+    if ((h >= NIGHT || h < wakeAt(w, p)) && sleep(w, p)) return;
+  }
+  if (p.id !== 'me' && away(w, p.id) && h >= 9 && h < 17) { goHide(w, p, 'away'); return; }
   const want = wants(w, p).map(([n, name, act]): Want => [n - (name === p.last ? SAME : 0), name, act]).sort((a, b) => b[0] - a[0]);
   const did = want.find(([, , act]) => act());
   p.last = did?.[1] ?? '';
@@ -39,18 +52,20 @@ function decide(w: World, p: Person): void {
 function wants(w: World, p: Person): Want[] {
   const h = hour(w);
   const t = (k: Parameters<typeof has>[2], n: number) => (has(w, p, k) ? n : 0);
+  const g = (k: Goal, n: number) => (p.id === 'me' && w.hero?.goal === k ? n : 0);
   const want: Want[] = [
     [14 + rnd(w) * 14, '', () => stroll(w, p)],
     [(88 - p.social) * 0.9 + rnd(w) * 14 + (p.place === 'tavern' && h >= 17 ? 40 : 0), p.place === 'village' ? 'sit' : '', () => sit(w, p)],
-    [10 + rnd(w) * 10 + t('talky', 30), 'chat', () => visit(w, p)],
+    [10 + rnd(w) * 10 + t('talky', 30) + g('trader', 20), 'chat', () => visit(w, p)],
   ];
   const hungry = p.food < HUNGRY;
   if (hungry) want.push([(100 - p.food) * 1.25, '', () => eat(w, p)]);
+  if (p.place === 'home' && h < bedAt(w, p) && !hungry) want.push([50, '', () => travel(w, p, 'village')]);
   if (p.place === 'tavern' && h < 17 && !hungry) want.push([50, '', () => travel(w, p, 'village')]);
   if (p.place === 'village') {
     if (h >= 17) want.push([45 + rnd(w) * 20, '', () => travel(w, p, 'tavern')]);
-    want.push([12 + rnd(w) * 12 + t('brave', 25), 'train', () => train(w, p)], [15 + rnd(w) * 15, 'browse', () => browse(w, p)]);
-    if (canWork(w, p)) want.push([10 + t('greedy', 35), '', () => work(w, p)]);
+    want.push([12 + rnd(w) * 12 + t('brave', 25) + g('master', 20), 'train', () => train(w, p)], [15 + rnd(w) * 15 + g('trader', 20), 'browse', () => browse(w, p)]);
+    if (canWork(w, p)) want.push([10 + t('greedy', 35) + g('rich', 20), '', () => work(w, p)]);
   }
   return want;
 }
@@ -84,16 +99,46 @@ export function browse(w: World, p: Person): boolean {
 export const canWork = (w: World, p: Person) => p.jobs < 2 && hour(w) >= 8 && hour(w) < 18;
 export function work(w: World, p: Person): boolean {
   const s = one(w, p, 'board');
-  if (!s || !go(w, p, ...s, { anim: 'use', dur: 120, mins: true })) return false;
+  if (!s || !go(w, p, ...s, {
+    anim: 'use', dur: 120, mins: true,
+    done() {
+      if (p.id !== 'me') return;
+      w.gold += WAGE;
+      log(w, `게시판 일거리를 마치고 은화 ${WAGE}닢을 받았다.`, ['me'], 1);
+    },
+  })) return false;
   p.jobs++;
   return true;
 }
 
+export function sleep(w: World, p: Person): boolean {
+  const s = find(w, p.place, 'bed')[0];
+  return !!s && go(w, p, ...s, { anim: 'lay', dur: Infinity, bed: true });
+}
+
 // ── 먹기 ──
-export function eat(w: World, p: Person): boolean {
-  if (p.place === 'village') return travel(w, p, 'tavern');
-  const s = one(w, p, p.place === 'tavern' ? 'counter' : 'pot');
-  return !!s && go(w, p, ...s, { anim: 'use', dur: 1.8, done() { if (p.place === 'tavern') treat(w, p); dine(w, p, 68); } });
+// 스스로 은화를 써도 되나
+const thrifty = (w: World) => w.gold >= MEAL && w.spent + MEAL <= BUDGET;
+// 배고프면 스스로 밥을 찾아간다. 내 은화가 모자라면 집에서 먹는다
+function eat(w: World, p: Person): boolean {
+  if (p.id === 'me' && p.place !== 'home' && !thrifty(w)) return travel(w, p, 'home');
+  return p.place === 'village' ? travel(w, p, 'tavern') : serve(w, p, true);
+}
+// 음식을 받아 온다. auto: 스스로 쓴 은화로 센다
+export function serve(w: World, p: Person, auto: boolean): boolean {
+  const inn = p.place === 'tavern';
+  const s = one(w, p, inn ? 'counter' : 'pot');
+  return !!s && go(w, p, ...s, {
+    anim: 'use', dur: 1.8,
+    done() {
+      if (inn && !treat(w, p) && p.id === 'me') {
+        if (w.gold < MEAL) return;
+        w.gold -= MEAL;
+        if (auto) w.spent += MEAL;
+      }
+      dine(w, p, inn ? 68 : 50);
+    },
+  });
 }
 // 그릇을 들고 식탁을 고른다. 자리가 없으면 서서 먹는다
 function dine(w: World, p: Person, n: number): void {
@@ -104,12 +149,14 @@ function dine(w: World, p: Person, n: number): void {
   p.steps.push({ k: 'stay', anim: 'idle', dur: 4, start: () => cue(w, p, 'noSeat'), done: full });
 }
 // 인심 좋은 사람이 하루 한 번 남의 밥값을 낸다
-function treat(w: World, p: Person): void {
-  const q = w.people.find((o) => o !== p && o.place === p.place && !o.hidden && has(w, o, 'kind') && o.treat !== w.day);
-  if (!q) return;
+function treat(w: World, p: Person): boolean {
+  const q = w.people.find((o) => o !== p && o.place === p.place && !o.hidden && has(w, o, 'kind') && o.treat !== w.day && (o.id !== 'me' || thrifty(w)));
+  if (!q) return false;
+  if (q.id === 'me') { w.gold -= MEAL; w.spent += MEAL; }
   q.treat = w.day;
   bond(w, q.id, p.id, 4);
-  log(w, `${J(nameOf(q.id), '이', '가')} ${nameOf(p.id)}의 밥값을 냈다.`, [q.id, p.id], 1);
+  log(w, `${J(nameOf(q.id), '이', '가')} ${of(p.id)}밥값을 냈다.`, [q.id, p.id], 1);
+  return true;
 }
 
 // ── 드나들기 ──
@@ -137,7 +184,7 @@ export const busy = (q: Person) => !!q.steps[0] && 'mins' in q.steps[0] && !!q.s
 export const metLately = (w: World, p: Person, q: Person) => w.t - (w.met[pk(p.id, q.id)] ?? -Infinity) < CHAT_GAP;
 function visit(w: World, p: Person): boolean {
   const qs = near(w, p, 12).filter((q) => !busy(q) && !metLately(w, p, q) && rel(w, p.id, q.id) > -30);
-  return qs.length > 0 && approach(w, p, pick(w, qs), 3);
+  return qs.length > 0 && approach(w, p, pick(w, qs), warmth(w, p));
 }
 // 옆으로 걸어가 말을 건다. 그사이 상대가 움직였으면 세 번까지 따라간다
 export function approach(w: World, p: Person, q: Person, warm: number, fail?: () => void, tries = 3): boolean {
@@ -156,6 +203,8 @@ export function approach(w: World, p: Person, q: Person, warm: number, fail?: ()
   });
   return true;
 }
+// 다가가서 거는 말은 앉아서 나누는 말보다 가까워진다. 내 매력은 여기에 든다
+export const warmth = (w: World, p: Person) => (p.id === 'me' ? 4 + Math.floor(w.hero!.stats.cha / 2) : 3);
 // 말 한 번 섞기. warm: 잘 풀렸을 때 가까워지는 만큼
 export function chat(w: World, p: Person, q: Person, warm: number): void {
   const bad = rel(w, p.id, q.id) < -12;
@@ -166,13 +215,14 @@ export function chat(w: World, p: Person, q: Person, warm: number): void {
 }
 // p의 취향으로 본 q: 좋아하는 성격이면 +2, 싫어하는 성격이면 −2
 const taste = (w: World, p: Person, q: Person) => (p.id === 'me' ? 0 : (has(w, q, CAST[p.id].likes) ? 2 : 0) - (has(w, q, CAST[p.id].hates) ? 2 : 0));
-const linesOf = (_w: World, p: Person) => TALK[p.id as Npc];
 function speak(w: World, p: Person, q: Person, bad: boolean): void {
-  const lines = linesOf(w, p)[bad ? 'bad' : 'good'];
+  const key = bad ? 'bad' : 'good';
+  const lines = p.id === 'me' ? w.hero!.traits.flatMap((t) => MINE[t][key]) : TALK[p.id][key];
   const left = lines.filter((s) => !w.recent.includes(s));
   const text = left.length ? pick(w, left) : [...lines].sort((a, b) => w.recent.lastIndexOf(a) - w.recent.lastIndexOf(b))[0]; // 다 했으면 가장 오래된 말
   say(p, text);
-  if (q.id !== 'me') { q.say = ''; q.later = { t: 1.6, text: pick(w, CUE[q.id][bad ? 'no' : 'yes']) }; }
+  q.say = '';
+  q.later = { t: 1.6, text: pick(w, CUE[q.id][bad ? 'no' : 'yes']) };
   w.recent.push(text);
   if (w.recent.length > 16) w.recent.shift();
 }
@@ -187,15 +237,19 @@ export function tick(w: World): void {
   const min = DT * pace(w);
   const h0 = hour(w);
   w.t += min;
-  if (hour(w) < h0) { w.day++; for (const p of w.people) p.jobs = 0; }
+  if (hour(w) < h0) { w.day++; w.spent = 0; for (const p of w.people) p.jobs = 0; }
   for (const p of w.people) {
     if (p.sayT > 0 && (p.sayT -= DT) <= 0) p.say = '';
     if (p.later && (p.later.t -= DT) <= 0) say(p, p.later.text, 2);
     p.talkT -= DT;
     if (p.hidden) { comeOut(w, p); continue; }
-    p.food = Math.max(0, p.food - min * 0.07);
-    p.social = Math.max(0, p.social - min * 0.08);
-    p.sleep = Math.max(0, p.sleep - min * 0.083);
+    const bed = asleep(p);
+    const fade = (k: Need, n: number) => { p[k] = Math.max(0, Math.min(100, p[k] - min * n * (n > 0 && p.id === 'me' ? DRAIN[w.hero!.needs[k]] : 1))); };
+    fade('food', bed ? 0.014 : 0.07);
+    fade('social', bed ? 0.016 : 0.08);
+    fade('sleep', bed ? -0.25 : 0.083);
+    const s = p.steps[0];
+    if (bed && s && 'bed' in s && p.sleep >= 100 && hour(w) >= wakeAt(w, p) && hour(w) < NIGHT) { s.left = 0; cue(w, p, 'morning'); }
     if (!p.steps.length) decide(w, p);
     step(p, min);
   }

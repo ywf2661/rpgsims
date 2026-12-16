@@ -1,0 +1,62 @@
+import { expect, test } from 'vitest';
+import type { Kind } from '../data/furniture';
+import { DRAFT, type Hero, type Trait } from '../data/hero';
+import { stop } from './act';
+import { pace, tick } from './live';
+import { until, watch } from './testkit';
+import { createWorld, me } from './world';
+
+const hero: Hero = { ...DRAFT, name: '나린', traits: ['talky', 'easy'] };
+// 엿새를 살면서 가구를 몇 번 썼는지
+function live(traits: Trait[], seed: number, o: Partial<Hero> = {}): Partial<Record<Kind, number>> {
+  const w = createWorld(seed, { ...hero, traits, ...o });
+  const m = me(w)!;
+  const used: Partial<Record<Kind, number>> = {};
+  let cur: unknown;
+  watch(w, 6, 'me', () => { const s = m.steps[0]; if (s?.k === 'use' && s !== cur) { cur = s; used[s.f.kind] = (used[s.f.kind] ?? 0) + 1; } });
+  return used;
+}
+const sum = (t: Trait[], k: Kind, o?: Partial<Hero>) => [1, 2, 3, 4].reduce((n, s) => n + (live(t, s, o)[k] ?? 0), 0);
+
+test('아무것도 안 시켜도 열흘을 산다', () => {
+  for (const seed of [1, 2, 3]) {
+    const w = createWorld(seed, { ...hero, needs: { food: 1, sleep: 1, social: 1 } });
+    const { low, stuck } = watch(w, 10, 'me', () => { if (w.gold < 0) throw Error('은화가 0 아래'); });
+    expect(low).toBeLessThan(0.05);
+    expect(stuck).toBeLessThan(30);
+  }
+});
+test('성격이 다르면 다르게 산다', () => {
+  expect(sum(['brave', 'hot'], 'dummy')).toBeGreaterThan(sum(['timid', 'easy'], 'dummy') * 1.5);
+  expect(sum(['greedy', 'hot'], 'board', { goal: 'trader' })).toBeGreaterThan(sum(['kind', 'easy'], 'board', { goal: 'trader' }) * 1.5);
+});
+test('목표가 다르면 다르게 산다', () => {
+  expect(sum(['quiet', 'easy'], 'dummy', { goal: 'master' })).toBeGreaterThan(sum(['quiet', 'easy'], 'dummy', { goal: 'trader' }) * 1.3);
+  expect(sum(['quiet', 'easy'], 'board', { goal: 'rich' })).toBeGreaterThan(sum(['quiet', 'easy'], 'board', { goal: 'trader' }) * 1.3);
+});
+test('은화가 없으면 주점에서 굶지 않고 집에 가서 먹는다', () => {
+  const w = createWorld(1, hero);
+  const m = me(w)!;
+  until(w, 2, 12);
+  stop(w, m);
+  w.gold = 0;
+  Object.assign(m, { place: 'tavern', x: 10.5, z: 2.5, food: 20, jobs: 2 });
+  for (let i = 0; i < 1200 && m.food < 60; i++) tick(w);
+  expect(m.food).toBeGreaterThan(60);
+  expect([m.place, w.gold]).toEqual(['home', 0]);
+});
+test('놔둬도 하루에 8닢 넘게 쓰지 않는다', () => {
+  const w = createWorld(2, { ...hero, traits: ['kind', 'talky'], needs: { food: 1, sleep: 0, social: 0 }, silver: 200 });
+  let [gold, day, spent, most] = [w.gold, w.day, 0, 0];
+  watch(w, 8, 'me', () => { if (w.day !== day) { day = w.day; spent = 0; } if (w.gold < gold) { spent += gold - w.gold; most = Math.max(most, spent); } gold = w.gold; });
+  expect(most).toBeGreaterThan(0);
+  expect(most).toBeLessThanOrEqual(8);
+});
+test('밤에는 내 침대에서 자고 시간이 빨라진다', () => {
+  const w = createWorld(1, hero);
+  until(w, 3, 2);
+  expect([me(w)!.place, me(w)!.anim, pace(w)]).toEqual(['home', 'lay', 36]);
+  until(w, 3, 9);
+  expect(me(w)!.anim).not.toBe('lay');
+  expect(me(w)!.sleep).toBeGreaterThan(80);
+});

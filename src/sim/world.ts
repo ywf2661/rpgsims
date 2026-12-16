@@ -2,7 +2,7 @@
 import { CAST, FOLK, type Npc, type Sheet } from '../data/folk';
 import { KINDS, type Kind } from '../data/furniture';
 import type { Hero, Trait } from '../data/hero';
-import { DOORS, PLACES, type PlaceId } from '../data/places';
+import { DOORS, GATE, PLACES, type PlaceId } from '../data/places';
 import type { Cell, Grid } from './path';
 
 export const DT = 0.1; // 한 틱(실제 초)
@@ -39,7 +39,7 @@ export type World = {
   told: Record<string, number>; // 사이가 바뀐 문장을 마지막으로 적은 날
   met: Record<string, number>; // 다가가서 말을 건 마지막 때(t)
   recent: string[]; beat: number; // 최근에 나온 말, 다음 대화 박자까지 남은 초
-  hero: Hero | null;
+  hero: Hero | null; gold: number; spent: number; // spent: 오늘 스스로 쓴 은화
 };
 export const LOG_MAX = 60;
 
@@ -47,18 +47,24 @@ export const LOG_MAX = 60;
 export function bare(seed = 7): World {
   let id = 1;
   const furn = (Object.keys(PLACES) as PlaceId[]).flatMap((place) => PLACES[place].furn.map(([kind, x, z, r]): Furn => ({ id: id++, place, kind, x, z, r, by: KINDS[kind].slots.map(() => null) })));
-  return { seed, t: 17.4 * 60, day: 1, people: [], furn, rel: {}, log: [], told: {}, met: {}, recent: [], beat: 0, hero: null };
+  return { seed, t: 17.4 * 60, day: 1, people: [], furn, rel: {}, log: [], told: {}, met: {}, recent: [], beat: 0, hero: null, gold: 0, spent: 0 };
 }
 export const person = (id: Id, place: PlaceId, [x, z]: Cell): Person => ({
   id, place, x: x + 0.5, z: z + 0.5, dir: 0, food: 60, sleep: 80, social: 50, steps: [], on: null, seat: null, anim: 'idle', hold: null, bowl: false,
   say: '', sayT: 0, later: null, talkT: 0, hidden: '', last: '', jobs: 0, treat: 0,
 });
 // 첫날 저녁 무렵에 시작한다
-export function createWorld(seed = 7): World {
+export function createWorld(seed = 7, hero: Hero | null = null): World {
   const w = bare(seed);
+  Object.assign(w, { hero, gold: hero?.silver ?? 0 });
   FOLK.forEach((id, i) => w.people.push({ ...person(id, 'village', DOORS[i >> 1]), food: 50 + rnd(w) * 30, social: 45 + rnd(w) * 30 }));
+  if (hero) {
+    w.people.push(person('me', 'village', GATE));
+    log(w, `나는 은화 ${w.gold}닢을 들고 마을에 도착했다.`, ['me'], 1);
+  }
   return w;
 }
+export const me = (w: World) => w.people.find((p) => p.id === 'me');
 export const sheet = (w: World, id: Id): Sheet => (id === 'me' ? w.hero! : CAST[id]);
 export const has = (w: World, p: Pick<Person, 'id'>, t: Trait): boolean => !!sheet(w, p.id)?.traits.includes(t);
 
@@ -85,6 +91,7 @@ export function J(word: string, a: string, b: string): string {
   return c >= 0 && c < 11172 ? word + (c % 28 ? a : b) : `${word}${a}(${b})`;
 }
 export const nameOf = (id: Id) => (id === 'me' ? '나' : CAST[id].name);
+export const of = (id: Id) => (id === 'me' ? '내 ' : `${CAST[id].name}의 `); // 내 밥값, 핀의 밥값
 // 둘이면 "핀과 세라", 셋이면 "핀, 세라, 로웬"
 export function names(ps: Person[]): string {
   const a = ps.map((p) => nameOf(p.id));
