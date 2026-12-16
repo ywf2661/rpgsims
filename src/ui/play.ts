@@ -1,6 +1,6 @@
 // 사는 화면: 누르면 하고, 놔두면 산다
 import { FOES } from '../data/foes';
-import { FOLK } from '../data/folk';
+import { FOLK, type Npc } from '../data/folk';
 import { KINDS } from '../data/furniture';
 import { GOALS, JOBS, NEEDS, STATS, TRAITS, keys, type Goal, type Need } from '../data/hero';
 import { PLACES } from '../data/places';
@@ -157,8 +157,9 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
       refill(stats, ...keys(STATS).map((s) => el('button', { type: 'button', 'data-k': s, disabled: !more, 'aria-label': `${STATS[s]} ${stat(w, s)}${more ? ', 올리기' : ''}`, onclick: () => { raise(w, s); save(); draw(); } }, `${STATS[s]} ${stat(w, s)}${more ? ' +' : ''}`)));
     }
     for (const { n, bar } of bars) bar.value = Math.round(my[n]);
-    const known = FOLK.map((id) => ({ id, v: rel(w, 'me', id) })).sort((a, b) => b.v - a.v);
-    if (changed('ties', known.map((k) => k.id + level(k.v)).join())) ties.replaceChildren(...known.map(({ id, v }) => el('li', {}, el('img', { src: view.face(sheet(w, id)), alt: '' }), nameOf(id), el('small', {}, v ? level(v) : '아직 잘 몰라요'))));
+    const mate = (id: Npc) => w.party.includes(id);
+    const known = FOLK.map((id) => ({ id, v: rel(w, 'me', id) })).sort((a, b) => +mate(b.id) - +mate(a.id) || b.v - a.v); // 동료가 맨 위
+    if (changed('ties', known.map((k) => k.id + level(k.v) + mate(k.id)).join())) ties.replaceChildren(...known.map(({ id, v }) => el('li', {}, el('img', { src: view.face(sheet(w, id)), alt: '' }), nameOf(id), el('small', {}, (mate(id) ? '동료 · ' : '') + (v ? level(v) : '아직 잘 몰라요')))));
   }
   let place = my.place;
   let day = morning(w);

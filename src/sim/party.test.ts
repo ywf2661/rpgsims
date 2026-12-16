@@ -8,7 +8,7 @@ import { stop } from './act';
 import { away } from './live';
 import { choices, order, type Deal } from './orders';
 import { run, until } from './testkit';
-import { createWorld, me, pk, rel, type Person, type World } from './world';
+import { createWorld, maxHp, me, pk, rel, type Person, type World } from './world';
 
 const put = (w: World, p: Person, place: PlaceId, x: number, z: number) => { stop(w, p); Object.assign(p, { place, x: x + 0.5, z: z + 0.5, hidden: '' }); };
 // 둘째 날 정오, 나와 q가 한곳에 있다. q는 가만히 서 있다
@@ -107,4 +107,44 @@ test('파티와 선물한 날은 저장되고, 예전 저장은 빈 파티로 �
   delete old.party; delete old.gift; delete old.asked;
   expect(decode(JSON.stringify(old))!.party).toEqual([]);
   expect(decode(encode({ ...w, party: ['dorga', 'dorga'] }))).toBeNull();
+});
+
+// ── 동료가 따라다닌다 ──
+const dist = (a: Person, b: Person) => Math.hypot(a.x - b.x, a.z - b.z);
+test('낮에 동료는 내가 가는 곳으로 따라온다', () => {
+  const { w, m, q } = meet('dorga');
+  w.party = ['dorga'];
+  order(w, { k: 'go', to: 'tavern' });
+  run(w, 30);
+  expect([m.place, q.place]).toEqual(['tavern', 'tavern']);
+  Object.assign(w, { hurt: 0, hp: maxHp(w) });
+  expect(order(w, { k: 'go', to: 'meadow' })).toBeNull();
+  run(w, 30);
+  expect([m.place, q.place]).toEqual(['meadow', 'meadow']);
+});
+test('같은 곳에서는 대개 내 곁에 있다', () => {
+  const { w, m, q } = meet('dorga');
+  w.party = ['dorga'];
+  let [near, n] = [0, 0];
+  for (const [x, z] of [[24, 17], [3, 8], [20, 11]]) {
+    order(w, { k: 'walk', place: 'village', x, z });
+    for (let i = 0; i < 300; i++) { run(w, 0.1); n++; if (dist(m, q) < 4.5) near++; }
+  }
+  expect(near / n).toBeGreaterThan(0.6);
+});
+test('밤에는 자기 집에서 자고, 내가 집에 있으면 마을에서 지낸다', () => {
+  const { w, m, q } = meet('dorga');
+  w.party = ['dorga'];
+  order(w, { k: 'go', to: 'home' });
+  run(w, 30);
+  expect([m.place, q.place]).toEqual(['home', 'village']);
+  until(w, 3, 1);
+  expect(q.hidden).toBe('home');
+});
+test('동료도 배가 고프면 밥을 먹는다', () => {
+  const { w, q } = meet('dorga');
+  w.party = ['dorga'];
+  q.food = 20;
+  run(w, 90);
+  expect(q.food).toBeGreaterThan(50);
 });

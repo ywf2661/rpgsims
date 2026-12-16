@@ -50,6 +50,7 @@ function decide(w: World, p: Person): void {
     if ((h >= NIGHT || h < wakeAt(w, p)) && sleep(w, p)) return;
   }
   if (p.id !== 'me' && away(w, p.id) && h >= 9 && h < 17) { goHide(w, p, 'away'); return; }
+  if (p.id !== 'me' && w.party.includes(p.id) && follow(w, p)) return;
   // 초원에서는 괴물을 찾아가 싸운다. 지치거나, 배가 고프거나, 많이 다쳤거나, 늦었거나, 잡을 괴물이 없으면 돌아간다
   if (p.place === 'meadow') {
     const f = prey(w, p);
@@ -88,6 +89,33 @@ function wants(w: World, p: Person): Want[] {
     }
   }
   return want;
+}
+// ── 동료 ──
+const CLOSE = 3; // 이만큼 떨어지면 곁으로 간다
+// 동료가 따라갈 곳. 내 집에는 안 들어간다
+const camp = (m: Person) => (m.place === 'home' ? 'village' : m.place);
+// 낮의 동료: 나를 따라 장소를 옮기고 곁에 있는다. 배고프거나 졸리면 제 일을 먼저 한다(초원에서는 참는다)
+function follow(w: World, p: Person): boolean {
+  const m = me(w)!;
+  const to = camp(m);
+  if (p.place !== to) return travel(w, p, to);
+  if (p.place !== 'meadow' && (p.food < 30 || p.sleep < 20)) return false;
+  if (p.place !== m.place) return false; // 내가 집에 있는 동안은 마을에서 제 일을 한다
+  if (Math.hypot(p.x - m.x, p.z - m.z) > CLOSE) {
+    const path = beside(w, p, m);
+    if (path) { p.steps.push({ k: 'walk', path }, { k: 'stay', anim: 'idle', dur: 0.5, face: m }); return true; }
+  }
+  if (m.on && sit(w, p)) return true; // 내가 앉으면 같이 앉는다
+  p.steps.push({ k: 'stay', anim: pick(w, ['idle', 'fold', 'idle'] as const), dur: 1 + rnd(w), face: m });
+  return true;
+}
+// 내가 다른 곳으로 가거나 멀어지면 하던 일을 그만두고 따라온다
+function strayed(w: World, p: Person): boolean {
+  const m = me(w)!;
+  const s = p.steps[0];
+  if (!s || p.steps.some((x) => x.k === 'do') || (s.k === 'use' && s.eat) || p.bowl) return false;
+  if (p.place !== camp(m)) return true;
+  return p.place === m.place && s.k !== 'walk' && !m.on && Math.hypot(p.x - m.x, p.z - m.z) > CLOSE + 1.5;
 }
 // 혼자 잡으러 갈 괴물. 대왕슬라임은 3레벨부터 노린다
 function prey(w: World, p: Person): Foe | undefined {
@@ -286,6 +314,7 @@ export function tick(w: World): void {
     const s = p.steps[0];
     if (bed && s && 'bed' in s && p.sleep >= 100 && hour(w) >= wakeAt(w, p) && hour(w) < NIGHT) { s.left = 0; cue(w, p, 'morning'); }
     if (p === my && brawl(w, p)) continue;
+    if (p.id !== 'me' && w.party.includes(p.id) && my && strayed(w, p)) stop(w, p);
     if (!p.steps.length && !(p.id === 'me' && next(w, p))) decide(w, p);
     step(p, min);
   }
