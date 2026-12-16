@@ -1,10 +1,12 @@
 // 세계의 상태와 그것을 읽고 고치는 작은 함수들. 화면은 모른다. 같은 시드와 같은 지시면 같은 결과
+import { CAST, FOLK, type Npc, type Sheet } from '../data/folk';
 import { KINDS, type Kind } from '../data/furniture';
-import { PLACES, type PlaceId } from '../data/places';
+import type { Hero, Trait } from '../data/hero';
+import { DOORS, PLACES, type PlaceId } from '../data/places';
 import type { Cell, Grid } from './path';
 
 export const DT = 0.1; // 한 틱(실제 초)
-export type Id = string;
+export type Id = Npc | 'me';
 export type Anim = 'idle' | 'fold' | 'walk' | 'carry' | 'sit' | 'use' | 'lay' | 'kata' | 'sword' | 'talk';
 export type Hold = 'weapon' | 'bowl';
 export type Furn = { id: number; place: PlaceId; kind: Kind; x: number; z: number; r: number; by: (Id | null)[] };
@@ -27,12 +29,17 @@ export type Person = {
   anim: Anim; hold: Hold | null; bowl: boolean;
   say: string; sayT: number; later: { t: number; text: string } | null; talkT: number;
   hidden: '' | 'home' | 'away'; // home: 자기 집 안, away: 모험을 떠났다
+  last: string; // 바로 전에 고른 일
+  jobs: number; treat: number; // 오늘 한 일거리 수, 남의 밥값을 마지막으로 낸 날
 };
 export type Log = { day: number; at: string; text: string; ids: Id[]; tone: -1 | 0 | 1 };
 export type World = {
   seed: number; t: number; day: number; // t: 첫날 0시부터 흐른 분
   people: Person[]; furn: Furn[]; rel: Record<string, number>; log: Log[];
   told: Record<string, number>; // 사이가 바뀐 문장을 마지막으로 적은 날
+  met: Record<string, number>; // 다가가서 말을 건 마지막 때(t)
+  recent: string[]; beat: number; // 최근에 나온 말, 다음 대화 박자까지 남은 초
+  hero: Hero | null;
 };
 export const LOG_MAX = 60;
 
@@ -40,12 +47,20 @@ export const LOG_MAX = 60;
 export function bare(seed = 7): World {
   let id = 1;
   const furn = (Object.keys(PLACES) as PlaceId[]).flatMap((place) => PLACES[place].furn.map(([kind, x, z, r]): Furn => ({ id: id++, place, kind, x, z, r, by: KINDS[kind].slots.map(() => null) })));
-  return { seed, t: 17.4 * 60, day: 1, people: [], furn, rel: {}, log: [], told: {} };
+  return { seed, t: 17.4 * 60, day: 1, people: [], furn, rel: {}, log: [], told: {}, met: {}, recent: [], beat: 0, hero: null };
 }
 export const person = (id: Id, place: PlaceId, [x, z]: Cell): Person => ({
   id, place, x: x + 0.5, z: z + 0.5, dir: 0, food: 60, sleep: 80, social: 50, steps: [], on: null, seat: null, anim: 'idle', hold: null, bowl: false,
-  say: '', sayT: 0, later: null, talkT: 0, hidden: '',
+  say: '', sayT: 0, later: null, talkT: 0, hidden: '', last: '', jobs: 0, treat: 0,
 });
+// 첫날 저녁 무렵에 시작한다
+export function createWorld(seed = 7): World {
+  const w = bare(seed);
+  FOLK.forEach((id, i) => w.people.push({ ...person(id, 'village', DOORS[i >> 1]), food: 50 + rnd(w) * 30, social: 45 + rnd(w) * 30 }));
+  return w;
+}
+export const sheet = (w: World, id: Id): Sheet => (id === 'me' ? w.hero! : CAST[id]);
+export const has = (w: World, p: Pick<Person, 'id'>, t: Trait): boolean => !!sheet(w, p.id)?.traits.includes(t);
 
 // ── 우연과 시계 ──
 export function rnd(w: World): number {
@@ -69,7 +84,7 @@ export function J(word: string, a: string, b: string): string {
   const c = word.charCodeAt(word.length - 1) - 0xac00;
   return c >= 0 && c < 11172 ? word + (c % 28 ? a : b) : `${word}${a}(${b})`;
 }
-export const nameOf = (id: Id) => (id === 'me' ? '나' : id);
+export const nameOf = (id: Id) => (id === 'me' ? '나' : CAST[id].name);
 // 둘이면 "핀과 세라", 셋이면 "핀, 세라, 로웬"
 export function names(ps: Person[]): string {
   const a = ps.map((p) => nameOf(p.id));
@@ -90,7 +105,9 @@ const LEVELS: [number, string][] = [[60, '단짝'], [25, '친구'], [-12, '아�
 export const level = (v: number) => LEVELS.find(([n]) => v >= n)![1];
 export const pk = (a: Id, b: Id) => [a, b].sort().join('-');
 export const rel = (w: World, a: Id, b: Id) => w.rel[pk(a, b)] ?? 0;
+// 느긋한 사람이 끼면 덜 틀어진다
 export function bond(w: World, a: Id, b: Id, d: number): void {
+  if (d < 0 && (has(w, { id: a }, 'easy') || has(w, { id: b }, 'easy'))) d /= 2;
   const k = pk(a, b);
   const v = w.rel[k] ?? 0;
   const n = Math.max(-100, Math.min(100, v + d));

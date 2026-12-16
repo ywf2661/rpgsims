@@ -1,0 +1,69 @@
+import { expect, test } from 'vitest';
+import { FOLK } from '../data/folk';
+import { away, ticksFor } from './live';
+import { run, until, watch } from './testkit';
+import { createWorld } from './world';
+
+test('낮에는 넷이 나와 있고, 저녁에는 주점에 모이고, 밤에는 집에 있다', () => {
+  const w = createWorld(1);
+  for (let d = 2; d <= 5; d++) {
+    until(w, d, 13);
+    expect(w.people.filter((p) => p.hidden === 'away').map((p) => p.id)).toEqual(FOLK.filter((id) => away(w, id)));
+    expect(w.people.filter((p) => !p.hidden)).toHaveLength(4);
+    until(w, d, 19.5);
+    expect(w.people.filter((p) => p.place === 'tavern' && !p.hidden).length).toBeGreaterThanOrEqual(3);
+    until(w, d + 1, 2);
+    expect(w.people.every((p) => p.hidden === 'home')).toBe(true);
+  }
+});
+test('엿새 동안 굶는 시간이 5%를 넘지 않고 아무도 멈추지 않는다', () => {
+  for (const seed of [1, 2, 3]) {
+    const { low, stuck } = watch(createWorld(seed), 6);
+    expect(low).toBeLessThan(0.05);
+    expect(stuck).toBeLessThan(30);
+  }
+});
+test('28일이 지나면 친한 사이도 서먹한 사이도 있다', () => {
+  let [good, bad] = [0, 0];
+  for (let s = 1; s <= 6; s++) {
+    const w = createWorld(s);
+    until(w, 28, 12);
+    for (const v of Object.values(w.rel)) { if (v >= 25) good++; if (v < -12) bad++; }
+  }
+  expect(good).toBeGreaterThan(6);
+  expect(bad).toBeGreaterThan(6);
+});
+test('같은 시드면 같은 하루', () => {
+  const a = createWorld(5);
+  const b = createWorld(5);
+  run(a, 500);
+  run(b, 500);
+  expect(a.log.length).toBeGreaterThan(2);
+  expect(a.log).toEqual(b.log);
+  expect(a.rel).toEqual(b.rel);
+});
+test('오래 자리를 비워도 시간이 몰아치지 않는다', () => {
+  expect(ticksFor(0, 3600, 1)[0]).toBe(1);
+  expect(ticksFor(0, 0.1, 3)[0]).toBe(3);
+  expect(ticksFor(0, 0.1, 0)[0]).toBe(0);
+});
+test('한 가지 일만 되풀이하지 않고, 저녁 주점에서는 앉아 있는 사람이 많다', () => {
+  const w = createWorld(3);
+  let [seated, seen, again, total] = [0, 0, 0, 0];
+  const last = new Map<string, string>();
+  const cur = new Map<string, unknown>();
+  watch(w, 8, undefined, () => {
+    for (const p of w.people) {
+      if (p.hidden) continue;
+      if (p.place === 'tavern') { seen++; if (p.on && p.seat) seated++; }
+      const s = p.steps[0];
+      if (p.place !== 'village' || !s || s.k !== 'use' || cur.get(p.id) === s) continue;
+      cur.set(p.id, s);
+      total++;
+      if (last.get(p.id) === s.f.kind) again++;
+      last.set(p.id, s.f.kind);
+    }
+  });
+  expect(seated / seen).toBeGreaterThan(0.5);
+  expect(again / total).toBeLessThan(0.35);
+});

@@ -29,8 +29,8 @@ test('내 집에서 주점까지 마을을 거쳐 간다', () => {
 });
 test('다른 장소에 있으면 칸이 같아도 가깝지 않다', () => {
   const w = bare();
-  const a = person('a', 'home', [4, 3]);
-  const b = person('b', 'tavern', [4, 3]);
+  const a = person('fin', 'home', [4, 3]);
+  const b = person('sera', 'tavern', [4, 3]);
   w.people.push(a, b);
   expect(near(w, a, 3)).toEqual([]);
   expect(beside(w, a, b)).toBeNull();

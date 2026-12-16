@@ -2,7 +2,7 @@
 import { KINDS, type Kind } from '../data/furniture';
 import { PLACES, type PlaceId } from '../data/places';
 import { findPath, type Cell } from './path';
-import { DT, grid, rel, rnd, slot, type Act, type Furn, type Person, type World } from './world';
+import { DT, grid, has, rel, rnd, slot, type Act, type Furn, type Person, type World } from './world';
 
 const SPEED = 2.1; // 걷는 속도(칸/초)
 
@@ -56,6 +56,7 @@ export function beside(w: World, p: Person, q: Person): Cell[] | null {
 export function seat(w: World, p: Person, table: boolean): [Furn, number] | null {
   let best: [Furn, number] | null = null;
   let top = -Infinity;
+  const alone = has(w, p, 'quiet') ? 3 : 0;
   for (const f of w.furn) {
     if (f.place !== p.place || !KINDS[f.kind][table ? 'table' : 'seat']) continue;
     f.by.forEach((b, i) => {
@@ -65,7 +66,7 @@ export function seat(w: World, p: Person, table: boolean): [Furn, number] | null
       for (const q of w.people) {
         if (q === p || q.place !== p.place || !q.seat || Math.hypot(q.seat.x - s.x, q.seat.z - s.z) >= 2.5) continue;
         const r = rel(w, p.id, q.id);
-        v += (r < -12 ? r * 0.2 : 2 + r * 0.08) * (table ? 1 : 1.6);
+        v += (r < -12 ? r * 0.2 : 2 + r * 0.08) * (table ? 1 : 1.6) - alone;
       }
       if (v > top) { top = v; best = [f, i]; }
     });
