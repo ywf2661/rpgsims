@@ -1,0 +1,85 @@
+import { expect, test } from 'vitest';
+import { DRAFT, type Hero } from './data/hero';
+import { decode, encode, openSaves } from './save';
+import { walkable } from './sim/path';
+import { order } from './sim/orders';
+import { run, until } from './sim/testkit';
+import { createWorld, grid, me, type World } from './sim/world';
+
+const hero: Hero = { ...DRAFT, name: '<b>나', traits: ['kind', 'talky'], silver: 40 };
+const some = (): World => { const w = createWorld(4, hero); until(w, 3, 12); return w; };
+function box(init: Record<string, string> = {}) {
+  const m = new Map(Object.entries(init));
+  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
+}
+// 멀쩡한 저장에서 한 군데만 바꾼 것
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const bent = (f: (d: any) => void) => { const d = JSON.parse(encode(some())); f(d); return JSON.stringify(d); };
+
+test.each([['마을에서', 2, 13], ['자는 중에', 3, 2], ['저녁에', 2, 19], ['막 시작해서', 1, 0]] as const)('%s 저장해도 그대로 이어진다', (_, d, h) => {
+  const w = createWorld(4, hero);
+  until(w, d, h);
+  const b = decode(encode(w))!;
+  expect(b).not.toBeNull();
+  expect([b.t, b.day, b.hero, b.gold, b.spent, b.rel, b.log, b.met]).toEqual([w.t, w.day, w.hero, w.gold, w.spent, w.rel, w.log, w.met]);
+  for (const p of b.people) {
+    const q = w.people.find((x) => x.id === p.id)!;
+    expect([p.place, p.hidden, p.jobs, p.treat, p.food]).toEqual([q.place, q.hidden, q.jobs, q.treat, q.food]);
+    if (!p.hidden) expect(walkable(grid(b, p.place), Math.floor(p.x), Math.floor(p.z))).toBe(true);
+  }
+  until(b, d + 2, 12);
+  expect(me(b)!.food).toBeGreaterThan(0);
+});
+test('앉아 있다 저장해도 다시 켠 뒤 시킨 일을 할 수 있다', () => {
+  const w = some();
+  const f = w.furn.find((x) => x.kind === 'bench')!;
+  Object.assign(me(w)!, { place: 'village', steps: [], on: null, x: 13.5, z: 14.5 });
+  order(w, { k: 'use', f: f.id, act: 'sit' });
+  run(w, 6);
+  expect(me(w)!.on).not.toBeNull();
+  const b = decode(encode(w))!;
+  expect(b.orders).toEqual([]);
+  expect(order(b, { k: 'walk', place: 'village', x: 20, z: 17 })).toBeNull();
+  run(b, 9);
+  expect([Math.floor(me(b)!.x), Math.floor(me(b)!.z)]).toEqual([20, 17]);
+});
+
+test.each([
+  ['빈 글', ''], ['잘린 글', '{'], ['모르는 버전', '{"v":99}'], ['null', 'null'],
+  ['손댄 캐릭터', bent((d) => { d.hero.silver = 9999; })], ['캐릭터 없음', bent((d) => { d.hero = null; })],
+  ['은화가 음수', bent((d) => { d.gold = -1; })], ['은화가 글', bent((d) => { d.gold = 'x'; })], ['은화가 소수', bent((d) => { d.gold = 1.5; })],
+  ['한 명 모자람', bent((d) => { d.people.pop(); })], ['같은 사람 둘', bent((d) => { d.people[1] = d.people[0]; })], ['모르는 사람', bent((d) => { d.people[0].id = 'toString'; })],
+  ['모르는 장소', bent((d) => { d.people[0].place = 'moon'; })], ['장소 밖', bent((d) => { d.people[0].x = 1e9; })], ['내가 사라짐', bent((d) => { d.people[6].hidden = 'home'; })],
+  ['욕구가 범위 밖', bent((d) => { d.people[0].food = 999; })], ['모르는 사이', bent((d) => { d.rel['fin-ghost'] = 3; })], ['사이가 범위 밖', bent((d) => { d.rel['azel-fin'] = 500; })],
+  ['일지가 글이 아님', bent((d) => { d.log[0].text = { a: 1 }; })], ['날짜와 시각이 안 맞음', bent((d) => { d.day = 50; })],
+])('이상한 저장은 null: %s', (_, raw) => expect(decode(raw)).toBeNull());
+
+test('저장하고, 칸마다 따로 읽고, 지운다', () => {
+  const s = openSaves(box());
+  const w = some();
+  expect(s.save(1, w)).toBe(true);
+  expect(s.list()).toEqual([null, { day: 3, gold: w.gold, name: '<b>나' }, null]);
+  expect(s.load(0)).toEqual({ w: null, broken: false });
+  expect(s.load(1).w!.day).toBe(3);
+  expect(s.last()).toBe(0);
+  s.setLast(1);
+  expect(s.last()).toBe(1);
+  s.clear(1);
+  expect(s.list()[1]).toBeNull();
+});
+test('깨진 저장은 따로 남긴다', () => {
+  const b = box({ 'rpgsims-0': '{oops' });
+  const s = openSaves(b);
+  expect(s.load(0)).toEqual({ w: null, broken: true });
+  expect(b.getItem('rpgsims-0-broken')).toBe('{oops');
+});
+test('꽉 차거나 막힌 저장소', () => {
+  const no = () => { throw Error('막힘'); };
+  const s = openSaves({ getItem: no, setItem: no, removeItem: no });
+  expect(s.save(0, some())).toBe(false);
+  expect(s.list()).toEqual([null, null, null]);
+  expect(s.load(0)).toEqual({ w: null, broken: false });
+  expect(s.last()).toBe(0);
+  s.setLast(1);
+  s.clear(0);
+});

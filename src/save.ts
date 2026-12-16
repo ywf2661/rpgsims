@@ -1,0 +1,90 @@
+// 진행 저장: 칸 셋. 저장은 깨지거나 손댔을 수 있어서 읽을 때 전부 확인한다
+import { FOLK } from './data/folk';
+import { isHero } from './data/hero';
+import { PLACES, type PlaceId } from './data/places';
+import { at } from './sim/act';
+import { LOG_MAX, createWorld, grid, person, pk, type Id, type Log, type Person, type World } from './sim/world';
+
+const VERSION = 1;
+const KEY = 'rpgsims';
+export const SLOTS = 3;
+const IDS: Id[] = [...FOLK, 'me'];
+
+// 걷던 길, 말풍선, 시킨 일, 가구 자리는 적지 않는다
+export function encode(w: World): string {
+  return JSON.stringify({
+    v: VERSION, seed: w.seed, t: w.t, day: w.day, hero: w.hero, gold: w.gold, spent: w.spent, rel: w.rel, log: w.log, told: w.told, met: w.met,
+    people: w.people.map(({ id, place, x, z, hidden, food, sleep, social, jobs, treat }) => ({ id, place, x, z, hidden, food, sleep, social, jobs, treat })),
+  });
+}
+
+type Raw = Record<string, unknown>;
+const obj = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v);
+const num = (v: unknown, lo: number, hi: number): v is number => typeof v === 'number' && v >= lo && v <= hi;
+const int = (v: unknown, lo: number, hi: number): v is number => num(v, lo, hi) && Number.isInteger(v);
+const text = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max;
+const all = (o: unknown, ok: (k: string, v: unknown) => boolean): boolean => obj(o) && Object.entries(o).every(([k, v]) => ok(k, v));
+const isId = (v: unknown): v is Id => IDS.includes(v as Id);
+
+// 틀린 것이 하나라도 있으면 null
+export function decode(raw: string): World | null {
+  let d: unknown;
+  try { d = JSON.parse(raw); } catch { return null; }
+  if (!obj(d) || d.v !== VERSION || !isHero(d.hero) || !int(d.seed, -(2 ** 31), 2 ** 32) || !num(d.t, 0, 1e9) || d.day !== Math.floor(d.t / 1440) + 1) return null;
+  if (!int(d.gold, 0, 1e9) || !int(d.spent, 0, 1e9)) return null;
+  const [t, day] = [d.t, d.day as number];
+  const pairs = new Set(IDS.flatMap((a) => IDS.filter((b) => a !== b).map((b) => pk(a, b))));
+  if (!all(d.rel, (k, v) => pairs.has(k) && num(v, -100, 100)) || !all(d.met, (k, v) => pairs.has(k) && num(v, 0, t))) return null;
+  if (!all(d.told, (k, v) => text(k, 40) && int(v, 1, day))) return null;
+  if (!Array.isArray(d.log) || d.log.length > LOG_MAX || !d.log.every((l) => obj(l) && int(l.day, 1, day) && text(l.at, 20) && text(l.text, 200) && int(l.tone, -1, 1) && Array.isArray(l.ids) && l.ids.every(isId))) return null;
+  if (!Array.isArray(d.people) || d.people.length !== IDS.length) return null;
+
+  const w = createWorld(1, d.hero);
+  Object.assign(w, { seed: d.seed, t, day, gold: d.gold, spent: d.spent, rel: d.rel, log: d.log as Log[], told: d.told, met: d.met });
+  const people: Person[] = [];
+  for (const p of d.people) {
+    if (!obj(p) || !isId(p.id) || people.some((q) => q.id === p.id) || !Object.hasOwn(PLACES, String(p.place)) || !['', 'home', 'away'].includes(p.hidden as string) || (p.id === 'me' && p.hidden)) return null;
+    const place = p.place as PlaceId;
+    if (!num(p.x, 0, PLACES[place].w) || !num(p.z, 0, PLACES[place].h) || ![p.food, p.sleep, p.social].every((v) => num(v, 0, 100)) || !int(p.jobs, 0, 9) || !int(p.treat, 0, day)) return null;
+    const q: Person = { ...person(p.id, place, [0, 0]), x: p.x, z: p.z, hidden: p.hidden as Person['hidden'], food: p.food as number, sleep: p.sleep as number, social: p.social as number, jobs: p.jobs, treat: p.treat };
+    stand(w, q);
+    people.push(q);
+  }
+  w.people = people;
+  return w;
+}
+// 의자나 침대에 있던 사람은 가장 가까운 빈 칸에 세운다
+function stand(w: World, p: Person): void {
+  const g = grid(w, p.place);
+  const [cx, cz] = at(p);
+  if (!g.blocked[cz * g.w + cx]) return;
+  const [x, z] = [p.x, p.z];
+  let best = Infinity;
+  g.blocked.forEach((b, i) => {
+    const [a, c] = [(i % g.w) + 0.5, Math.floor(i / g.w) + 0.5];
+    const e = Math.hypot(a - x, c - z);
+    if (!b && e < best) { best = e; p.x = a; p.z = c; }
+  });
+}
+
+// 브라우저가 저장을 막았거나 꽉 찼어도 게임은 돌아가야 해서, 던지지 않고 false나 null로 알린다
+export function openSaves(box: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>) {
+  const key = (i: number) => `${KEY}-${i}`;
+  const read = (k: string) => { try { return box.getItem(k); } catch { return null; } };
+  const write = (k: string, v: string) => { try { box.setItem(k, v); return true; } catch { return false; } };
+  return {
+    list: () => Array.from({ length: SLOTS }, (_, i) => { const raw = read(key(i)); const w = raw === null ? null : decode(raw); return w && { day: w.day, gold: w.gold, name: w.hero!.name }; }),
+    load(i: number): { w: World | null; broken: boolean } {
+      const raw = read(key(i));
+      const w = raw === null ? null : decode(raw);
+      const broken = raw !== null && !w;
+      if (broken) write(`${key(i)}-broken`, raw); // 새 저장이 덮어쓰기 전에 원래 것을 남긴다
+      return { w, broken };
+    },
+    save: (i: number, w: World) => write(key(i), encode(w)),
+    clear(i: number): void { try { box.removeItem(key(i)); } catch { /* 막힌 저장소면 지울 것도 없다 */ } },
+    last: () => { const n = Number(read(`${KEY}-last`)); return int(n, 0, SLOTS - 1) ? n : 0; },
+    setLast: (i: number) => void write(`${KEY}-last`, String(i)),
+  };
+}
+export type Saves = ReturnType<typeof openSaves>;
