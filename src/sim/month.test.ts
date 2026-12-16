@@ -52,3 +52,27 @@ test('매력이 낮든 높든, 날마다 말을 걸면 사흘 안에 적어도 �
     expect(made.length, `매력 ${cha}: ${made}`).toBeGreaterThanOrEqual(3);
   }
 }, 60_000);
+
+// 날마다 그 사람에게 여러 번 말을 걸고, 은화가 있으면 선물하고, 친구가 되면 파티를 제안한다. 파티에 들어온 날(못 들어오면 99)
+function recruit(w: World, id: (typeof FOLK)[number]): number {
+  const talks: Record<number, number> = {};
+  while (w.day <= 3 && !w.party.length) {
+    const q = w.people.find((p) => p.id === id)!;
+    const m = me(w)!;
+    if (!w.orders.length && !q.hidden) {
+      if (q.place !== m.place) order(w, { k: 'go', to: m.place === 'village' ? q.place : 'village' });
+      else if (rel(w, 'me', id) >= 25 && w.asked[id] !== w.day) order(w, { k: 'deal', to: id, d: 'ask' });
+      else if (w.gold >= 10 + 8 && w.gift[id] !== w.day) order(w, { k: 'deal', to: id, d: 'gift' }); // 밥값은 남긴다
+      else if ((talks[w.day] ?? 0) < 8 && !order(w, { k: 'talk', to: id })) talks[w.day] = (talks[w.day] ?? 0) + 1;
+    }
+    tick(w);
+  }
+  return w.party.length ? w.day : 99;
+}
+test('스탯과 은화를 어느 쪽에 몰아도 사흘 안에 동료 한 명을 사귈 수 있다', () => {
+  const builds: Partial<Hero>[] = [{ stats: { ...DRAFT.stats, str: 8, vit: 8 }, silver: 20 }, { stats: { ...DRAFT.stats, cha: 8 }, silver: 20 }, { stats: { ...DRAFT.stats }, silver: 200 }];
+  for (const [i, b] of builds.entries()) {
+    const days = FOLK.map((id) => recruit(createWorld(3 + i, { ...hero(['quiet', 'timid']), ...b }), id));
+    expect(days.filter((d) => d <= 3).length, `${i}: ${days}`).toBeGreaterThanOrEqual(3);
+  }
+}, 60_000);
