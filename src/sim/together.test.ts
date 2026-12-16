@@ -159,3 +159,15 @@ test('버티라고 했는데 쓰러지면 사이가 8 내려간다', () => {
   expect(Math.round(rel(w, 'me', 'dorga') - r)).toBe(-8);
   expect(w.log.some((l) => l.text === '버티라고 했지만 도르가가 쓰러졌다.')).toBe(true);
 });
+test('동료 둘과 놔두면 일주일쯤에 3~4레벨이고, 5레벨까지는 열흘 넘게 걸린다', () => {
+  for (const seed of [1, 2]) {
+    const w = createWorld(seed, { ...DRAFT, name: '나린', traits: ['brave', 'hot'] });
+    w.party = ['dorga', 'rowen'];
+    w.rel = { 'dorga-me': 50, 'me-rowen': 50 };
+    until(w, 8, 0);
+    expect(w.lv, `시드 ${seed}`).toBeGreaterThanOrEqual(3);
+    expect(w.lv, `시드 ${seed}`).toBeLessThanOrEqual(4);
+    until(w, 11, 0);
+    expect(w.lv, `시드 ${seed}`).toBeLessThan(5);
+  }
+}, 60_000);

@@ -110,7 +110,7 @@ test('싸움이 끝나면 시켜 둔 일을 이어서 한다', () => {
 });
 test('레벨이 오르면 스탯을 하나 올릴 수 있고, 저장해도 남는다', () => {
   const w = field(5, ['brave', 'kind']);
-  w.xp = 59;
+  w.xp = 99; // 다음 레벨까지 하나 모자란다
   order(w, { k: 'fight', foe: 0 });
   go(w);
   finish(w);

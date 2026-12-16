@@ -21,7 +21,7 @@ const LV_MAX = 5;
 const CHEER = 3; // 함께 이겨서 가까워지는 것은 하루에 이만큼까지
 const exitOf = (place: PlaceId) => PLACES[place].exits[0].cell; // 들어온 길
 
-export const need = (lv: number) => lv * 60; // 다음 레벨까지
+export const need = (lv: number) => lv * lv * 100; // 다음 레벨까지
 // 아직 안 올린 스탯 점수
 export const spare = (w: World) => w.lv - 1 - Object.values(w.up).reduce((a, b) => a + b, 0);
 export function raise(w: World, k: Stat): void { if (spare(w) > 0) w.up[k] = (w.up[k] ?? 0) + 1; }
