@@ -7,6 +7,7 @@ import { PLACES, wild, type PlaceId } from '../data/places';
 import { stop, walkTo } from './act';
 import { walkable, type Grid } from './path';
 import { listed, wrap } from './tale';
+import { note } from './news';
 import { DT, J, bond, gearOf, grid, has, hpOf, log, lvOf, mate, maxHp, maxHpOf, nameOf, pick, rnd, say, setHp, sheet, statOf, type Fight, type Foe, type Person, type Side, type World } from './world';
 export { hpOf, lvOf, maxHp, maxHpOf, spawn } from './world';
 
@@ -85,6 +86,9 @@ export function retreat(w: World): void {
 function win(w: World, team: Person[]): void {
   for (const d of [...w.drops]) take(w, d);
   const { won, got, side } = w.fight!;
+  const big = won.find((k) => k === 'dragon' || k === 'king');
+  if (big) note(w, 'boss', 'me', { f: big });
+  else if (won.length) note(w, 'hunt', 'me', { f: won[0] }); // 하루 한 번
   leave(w, team);
   log(w, `${J(listed(won), '을', '를')} 물리치고 은화 ${got}닢을 주웠다.`, ['me'], 1);
   w.log[0].won = { cave: team[0].place !== 'meadow', kinds: won };
@@ -192,7 +196,8 @@ export function brawl(w: World, m: Person): boolean {
       continue;
     }
     s.down = true;
-    if (F.hold === t.id) { bond(w, 'me', t.id, -8); log(w, `버티라고 했지만 ${J(nameOf(t.id), '이', '가')} 쓰러졌다.`, ['me', t.id], -1); }
+    if (F.hold === t.id) { bond(w, 'me', t.id, -8); log(w, `버티라고 했지만 ${J(nameOf(t.id), '이', '가')} 쓰러졌다.`, ['me', t.id], -1); note(w, 'hold', 'me', { b: t.id }); }
+    else note(w, 'fell', t.id);
     Object.assign(t, { anim: 'lay', hold: null, say: '' });
     if (!up().length) { fall(w, team, f); return true; }
   }
@@ -309,6 +314,7 @@ export function answer(w: World, a: Answer): boolean {
     bond(w, 'me', id, 8);
     say(m, '내 뒤로 와!');
     log(w, `${n} 앞을 막아섰다.`, ['me', id], 1);
+    note(w, 'cover', 'me', { b: id });
   } else if (a === 'potion') {
     w.potion--;
     setHp(w, id, hpOf(w, id) + maxHpOf(w, id) / 2);

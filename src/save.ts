@@ -4,6 +4,7 @@ import { FOES } from './data/foes';
 import { STATS, isHero } from './data/hero';
 import { PLACES, type PlaceId } from './data/places';
 import { at } from './sim/act';
+import { KINDS, NEWS_MAX, type News, type NewsK } from './sim/news';
 import { LOG_MAX, createWorld, dawn, grid, maxHp, person, pk, spawn, type Id, type Log, type Person, type World } from './sim/world';
 
 const VERSION = 1;
@@ -15,7 +16,7 @@ const IDS: Id[] = [...FOLK, 'me'];
 export function encode(w: World): string {
   return JSON.stringify({
     v: VERSION, seed: w.seed, t: w.t, day: w.day, hero: w.hero, gold: w.gold, spent: w.spent, rel: w.rel, log: w.log, told: w.told, met: w.met,
-    hp: w.hp, lv: w.lv, xp: w.xp, up: w.up, hurt: w.hurt, slain: w.slain, dawn: w.dawn, trip: w.trip, gear: w.gear, potion: w.potion, party: w.party, gift: w.gift, asked: w.asked, mates: w.mates, loot: w.loot, soup: w.soup, been: w.been,
+    hp: w.hp, lv: w.lv, xp: w.xp, up: w.up, hurt: w.hurt, slain: w.slain, dawn: w.dawn, trip: w.trip, gear: w.gear, potion: w.potion, party: w.party, gift: w.gift, asked: w.asked, mates: w.mates, loot: w.loot, soup: w.soup, been: w.been, news: w.news,
     people: w.people.map(({ id, place, x, z, hidden, food, sleep, social, jobs, treat }) => ({ id, place, x, z, hidden, food, sleep, social, jobs, treat })),
   });
 }
@@ -65,8 +66,14 @@ export function decode(raw: string): World | null {
   const { been = ['home', 'tavern', 'village'] } = d;
   if (!Array.isArray(been) || new Set(been).size !== been.length || !been.every((p) => Object.hasOwn(PLACES, String(p)))) return null;
 
+  // 기억이 생기기 전의 저장에는 없는 값
+  const { news = [] } = d;
+  const ids = (v: unknown) => Array.isArray(v) && v.length <= IDS.length && v.every(isId);
+  const keys = ['day', 'k', 'a', 'b', 'c', 'f', 'to', 'knows', 'said', 'loud'];
+  if (!Array.isArray(news) || news.length > NEWS_MAX || !news.every((n) => obj(n) && Object.keys(n).every((k) => keys.includes(k)) && int(n.day, 1, day) && KINDS.includes(n.k as NewsK) && isId(n.a) && [n.b, n.c].every((x) => x === undefined || isId(x)) && (n.f === undefined || Object.hasOwn(FOES, String(n.f))) && ids(n.to) && ids(n.knows) && ids(n.said) && (n.loud === undefined || n.loud === true))) return null;
+
   const w = createWorld(1, d.hero);
-  Object.assign(w, { seed: d.seed, t, day, gold: d.gold, spent: d.spent, rel: d.rel, log: d.log as Log[], told: d.told, met: d.met, lv, xp, up, hurt, slain, trip, gear, potion, party, gift, asked, mates, loot, soup, been });
+  Object.assign(w, { seed: d.seed, t, day, gold: d.gold, spent: d.spent, rel: d.rel, log: d.log as Log[], told: d.told, met: d.met, lv, xp, up, hurt, slain, trip, gear, potion, party, gift, asked, mates, loot, soup, been, news: news as News[] });
   w.dawn = sun ?? dawn(w);
   if (hp !== undefined && !num(hp, 0, maxHp(w))) return null;
   w.hp = hp ?? maxHp(w);

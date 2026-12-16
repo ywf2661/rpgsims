@@ -9,13 +9,14 @@ import type { Saves } from '../save';
 import { ANSWERS, answer, drink, guard, hpOf, maxHp, maxHpOf, need, pleaWhy, raise, retreat, spare, type Answer } from '../sim/fight';
 import { choose, options, title as titleOf, type Choice } from '../sim/den';
 import { tick, ticksFor } from '../sim/live';
+import { rumors } from '../sim/news';
 import { atlas, cancel, choices, nameOfOrder, order, walkHere, type Target } from '../sim/orders';
 import { J, clock, level, me, nameOf, rel, sheet, stat, type World } from '../sim/world';
 import { el, refill, tabs } from './el';
 
 const LOW = 25;
 const COMPLAINT: Record<Need, string> = { food: '배가 고파요', sleep: '졸려요', social: '외로워요' };
-const SPEEDS = [['멈춤', 0], ['보통', 1], ['빨리', 3]] as const;
+const SPEEDS = [['멈춤', 0], ['보통', 1.5], ['빨리', 3]] as const; // 보통은 실제 1초에 4분 반이 흐른다
 const GEAR = ['기본', '새것', '최고급'];
 type Tab = 'map' | 'log' | 'info';
 const morning = (w: World) => Math.floor((w.t - 8 * 60) / 1440);
@@ -26,7 +27,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
   const my = me(w)!;
   const hero = w.hero!;
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; // 움직임을 줄이려는 사람에게는 멈춘 채 시작한다
-  let speed = calm ? 0 : 1;
+  let speed: number = calm ? 0 : SPEEDS[1][1];
   let acc = 0;
   let held = false; // 저장 칸을 고르는 중
   let warned = false;
@@ -49,6 +50,8 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
   const map = el('ul', { className: 'atlas' });
   const bars = keys(NEEDS).map((n) => ({ n, bar: el('meter', { min: 0, max: 100, low: LOW, high: LOW, optimum: 100, 'aria-label': NEEDS[n] }) }));
   const ties = el('ul', { className: 'ties' });
+  const news = el('ul', { className: 'news' });
+  const newsHead = el('h2', {}, '요즘 들은 소문');
   const goal = el('select', { 'aria-label': '인생 목표' }, ...keys(GOALS).map((g) => el('option', { value: g, selected: g === hero.goal }, GOALS[g].name)));
   const growth = el('p');
   const kit = el('p');
@@ -60,7 +63,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     ...bars.map(({ n, bar }) => el('div', { className: 'row' }, el('span', { className: 'label' }, NEEDS[n]), bar)),
     el('h2', {}, '스탯'), growth, stats, kit,
     el('h2', {}, '인생 목표'), goal, goalNote,
-    el('h2', {}, '마을 사람들과의 사이'), ties);
+    el('h2', {}, '마을 사람들과의 사이'), ties, newsHead, news);
   const panel = el('div', { className: 'body' }, map, journal, info);
   const sheetBox = el('section', { className: 'sheet' }, el('div', { className: 'bar' }, bar.bar, el('div', { className: 'gears', role: 'group', 'aria-label': '시간' }, ...gears)), panel);
   const box = el('div', { className: 'play' }, top, lows, el('div', { className: 'low' }, toast, duel, queue), sheetBox);
@@ -189,6 +192,8 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     const known = FOLK.map((id) => ({ id, v: rel(w, 'me', id) })).sort((a, b) => +mate(b.id) - +mate(a.id) || b.v - a.v); // 동료가 맨 위
     const hurt = (id: Npc) => !!w.mates[id]?.hurt;
     const soup = (id: Npc) => hurt(id) && w.mates[id]!.soup !== w.mates[id]!.hurt; // 아직 국을 가져다주지 않았다
+    const heard = rumors(w);
+    if (changed('news', heard.join())) { news.replaceChildren(...heard.map((s) => el('li', {}, s))); newsHead.hidden = news.hidden = !heard.length; }
     if (changed('ties', known.map((k) => k.id + level(k.v) + mate(k.id) + hurt(k.id) + soup(k.id)).join())) ties.replaceChildren(...known.map(({ id, v }) => el('li', {},
       el('img', { src: view.face(sheet(w, id)), alt: '' }), nameOf(id),
       el('small', {}, (mate(id) ? '동료 · ' : '') + (hurt(id) ? '다쳐서 쉬는 중' : v ? level(v) : '아직 잘 몰라요')),

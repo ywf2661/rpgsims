@@ -5,6 +5,7 @@ import type { Goal, Need } from '../data/hero';
 import { CUE, MINE, SOUP, TALK, THANK, type Cue } from '../data/lines';
 import { CHEST, DOORS, GATE, PLACES, wild } from '../data/places';
 import { meet, venture } from './band';
+import { note, topic } from './news';
 import { chestLeft, feud, peek } from './den';
 import { brawl, crew, mend } from './fight';
 import { next } from './orders';
@@ -228,6 +229,7 @@ function treat(w: World, p: Person): boolean {
   if (q.id === 'me') { w.gold -= MEAL; w.spent += MEAL; }
   q.treat = w.day;
   bond(w, q.id, p.id, 4);
+  note(w, 'treat', q.id, { b: p.id });
   log(w, `${J(nameOf(q.id), '이', '가')} ${of(p.id)}밥값을 냈다.`, [q.id, p.id], 1);
   return true;
 }
@@ -288,12 +290,21 @@ export function chat(w: World, p: Person, q: Person, warm: number): void {
   const slip = rnd(w) < (has(w, p, 'hot') || has(w, q, 'hot') ? 0.24 : 0.12);
   const d = (bad ? Math.max(-1, warm - 4) : warm) + taste(w, p, q) + taste(w, q, p) + (slip ? -5 : 0);
   bond(w, p.id, q.id, d);
+  if (slip && rel(w, p.id, q.id) < 5) note(w, 'snap', p.id, { b: q.id }); // 친하지 않은 사이의 말실수는 남는다
   if (d) { w.ties.push({ a: p.id, b: q.id, d }); if (w.ties.length > 12) w.ties.shift(); }
   for (const x of [p, q]) { x.talkT = 5; x.social = Math.min(100, x.social + 15); }
 }
 // p의 취향으로 본 q: 좋아하는 성격이면 +2, 싫어하는 성격이면 −2
 const taste = (w: World, p: Person, q: Person) => (p.id === 'me' ? 0 : (has(w, q, CAST[p.id].likes) ? 2 : 0) - (has(w, q, CAST[p.id].hates) ? 2 : 0));
 function speak(w: World, p: Person, q: Person, bad: boolean): void {
+  const t = topic(w, p, q, bad); // 있었던 일이 먼저다
+  if (t) {
+    say(p, t.text, 3.2, q.id, t.tone);
+    q.say = '';
+    q.later = { t: 1.6, text: t.reply || pick(w, CUE[q.id].yes), to: p.id, tone: t.tone };
+    t.heard?.();
+    return;
+  }
   const key = bad ? 'bad' : 'good';
   const lines = p.id === 'me' ? w.hero!.traits.flatMap((t) => MINE[t][key]) : TALK[p.id][key];
   const left = lines.filter((s) => !w.recent.includes(s));
@@ -342,6 +353,7 @@ function bring(w: World, q: Person, m: Person): void {
   heal(w, maxHp(w) / 4);
   m.food = Math.min(100, m.food + 40);
   log(w, `${J(nameOf(q.id), '이', '가')} 국을 들고 찾아왔다.`, [q.id, 'me'], 1);
+  note(w, 'soup', q.id, { b: 'me' });
 }
 
 export function tick(w: World): void {

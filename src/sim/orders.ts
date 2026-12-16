@@ -1,4 +1,5 @@
 // 시킨 일. 줄을 세워 하나씩 하고, 다 끝나면 잠시 뒤에 스스로 움직인다
+import { note } from './news';
 import { FOLK, type Npc } from '../data/folk';
 import { FOES } from '../data/foes';
 import type { Kind } from '../data/furniture';
@@ -181,6 +182,7 @@ function gift(w: World, id: Npc, item: 'weapon' | 'armor'): void {
   const q = other(w, id);
   if (!q.hidden && q.place === me(w)!.place) q.later = { t: 1.2, text: DEAL[id].gift, to: 'me', tone: 1 };
   log(w, `${nameOf(id)}에게 ${J(what, '을', '를')} 사 주었다.`, ['me', id], 1);
+  note(w, 'gift', 'me', { b: id });
 }
 // 다친 동료에게 국을 가져다준다. 사이가 10 오르고 조금 낫는다
 function bring(w: World, id: Npc): void {
@@ -190,6 +192,7 @@ function bring(w: World, id: Npc): void {
   bond(w, 'me', id, 10);
   setHp(w, id, hpOf(w, id) + maxHpOf(w, id) / 4);
   log(w, `${nameOf(id)}에게 국을 가져다주었다.`, ['me', id], 1);
+  note(w, 'soup', 'me', { b: id });
 }
 function begin(w: World, p: Person, o: Order): boolean {
   if (o.k === 'walk') return walkTo(w, p, [o.x, o.z]);

@@ -1,4 +1,5 @@
 // 다른 파티: 모험을 떠난 마을 사람 둘이 바깥에 나와 괴물을 잡는다. 같은 곳에서 마주치면 멈추고 묻는다
+import { note } from './news';
 import { FOLK, type Npc } from '../data/folk';
 import { JOBS } from '../data/hero';
 import { wild, type Wild } from '../data/places';
@@ -58,6 +59,7 @@ function hit(w: World, p: Person, f: Foe): void {
   if (f.hp > 0) return;
   w.foes = w.foes.filter((q) => q !== f);
   w.slain.push(f.id);
+  if (!kills(w, id)) note(w, 'hunt', id, { f: f.kind }); // 오늘 처음 잡은 것을 마을에 전한다
   count(w, id, kills(w, id) + 1);
 }
 

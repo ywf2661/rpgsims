@@ -11,7 +11,7 @@ import { run, until } from './testkit';
 import { createWorld, maxHp, me, pk, rel, type Person, type World } from './world';
 
 const put = (w: World, p: Person, place: PlaceId, x: number, z: number) => { stop(w, p); Object.assign(p, { place, x: x + 0.5, z: z + 0.5, hidden: '' }); };
-// 둘째 날 정오, 나와 q가 한곳에 있다. q는 가만히 서 있다
+// 둘째 날 정오, 나와 q가 한곳에 있다. q는 가만히 서 있고, 아직 누구와도 사이가 없다
 function meet(id: Npc = 'sera', place: PlaceId = 'village', o: Partial<Hero> = {}): { w: World; m: Person; q: Person } {
   const w = createWorld(1, { ...DRAFT, name: '나린', traits: ['brave', 'kind'], silver: 100, ...o });
   until(w, 2, 12);
@@ -22,6 +22,7 @@ function meet(id: Npc = 'sera', place: PlaceId = 'village', o: Partial<Hero> = {
   put(w, q, place, b[0], b[1]);
   q.steps = [{ k: 'stay', anim: 'idle', dur: 60 }];
   w.met = {};
+  w.rel = {}; // 아직 아무와도 사이가 없다
   w.fight = null;
   return { w, m, q };
 }

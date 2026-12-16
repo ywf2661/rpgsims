@@ -1,4 +1,5 @@
 // 던전에서 멈추고 묻는 순간: 보물 상자 앞, 던전 주인의 방 앞. 한 번 나갈 때 종류마다 한 번 묻는다
+import { note } from './news';
 import { CHEST } from '../data/places';
 import { stop, travel } from './act';
 import { bandName, greet } from './band';
@@ -76,6 +77,7 @@ function side(w: World, c: Choice): void {
   if (c !== 'calm') {
     const [win, lose] = c === 'first' ? [a, b] : [b, a];
     log(w, `${J(two, '이', '가')} 다퉈서 ${nameOf(win)} 편을 들었다.`, ['me', win, lose], 0); // 일지에는 까닭부터 적는다
+    note(w, 'side', 'me', { b: win, c: lose, to: [lose] });
     bond(w, 'me', win, 6);
     bond(w, 'me', lose, -10);
   } else if (rnd(w) < 0.3 + stat(w, 'cha') * 0.06) {
@@ -104,6 +106,7 @@ function share(w: World, c: Share): void {
   const names = ids.map(nameOf);
   const all = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')}, ${names.at(-1)}`;
   log(w, c === 'even' ? `번 은화 ${n}닢을 ${J(all, '과', '와')} 똑같이 나눴다.` : c === 'some' ? `번 은화 ${n}닢 가운데 ${each}닢씩 ${all}에게 줬다.` : `번 은화 ${n}닢을 내가 다 가졌다.`, ['me', ...ids], c === 'even' ? 1 : c === 'keep' ? -1 : 0);
+  if (c !== 'some') note(w, c, 'me', { to: ids });
   const m = me(w)!;
   for (const id of ids) {
     const q = w.people.find((p) => p.id === id)!;

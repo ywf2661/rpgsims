@@ -1,4 +1,5 @@
 // 세계의 상태와 그것을 읽고 고치는 작은 함수들. 화면은 모른다. 같은 시드와 같은 지시면 같은 결과
+import { note, type News } from './news';
 import { CAST, FOLK, type Npc, type Sheet } from '../data/folk';
 import { KINDS, type Kind } from '../data/furniture';
 import { JOBS, type Hero, type Job, type Stat, type Trait } from '../data/hero';
@@ -67,6 +68,7 @@ export type World = {
   feud: [Npc, Npc] | null; feudDay: number; // 다투는 동료 둘, 마지막으로 다툰 날
   went: Npc[]; cut: { n: number; ids: Npc[] } | null; // 이번 나들이에 함께 싸운 동료, 나눌 은화와 받을 동료
   soup: number; call: Npc | null; // 병문안을 받은 다침(hurt), 국을 들고 오는 중인 사람
+  news: News[]; // 기억하는 일(소문)
   guests: Npc[]; band: Npc[] | null; greet: number; bag: { day: number; n: number[] }; // 이번에 함께 싸우는 다른 일행, 마주친 일행, 마지막으로 마주친 날, 일행마다 오늘 잡은 괴물
   mates: Partial<Record<Npc, Mate>>; cheer: [day: number, n: number]; // cheer: 오늘 함께 이긴 횟수(사이가 오르는 것은 하루 세 번까지)
   shots: (Spot & { tx: number; tz: number; job: Job })[]; // 날아가는 것(화면이 비운다)
@@ -80,7 +82,7 @@ export function bare(seed = 7): World {
   let id = 1;
   const furn = (Object.keys(PLACES) as PlaceId[]).flatMap((place) => PLACES[place].furn.map(([kind, x, z, r]): Furn => ({ id: id++, place, kind, x, z, r, by: KINDS[kind].slots.map(() => null) })));
   return { seed, t: 17.4 * 60, day: 1, people: [], furn, rel: {}, log: [], told: {}, met: {}, recent: [], beat: 0, hero: null, gold: 0, spent: 0, orders: [], busy: false, idle: 0, note: '',
-    hp: 0, lv: 1, xp: 0, up: {}, hurt: 0, foes: [], slain: [], dawn: 0, fight: null, calm: 0, trip: 0, drops: [], pops: [], shots: [], gear: { weapon: 0, armor: 0 }, potion: 0, party: [], gift: {}, asked: {}, mates: {}, cheer: [0, 0], plea: null, pled: false, ties: [], ask: null, seen: [], loot: -9, soup: 0, call: null, been: ['home', 'tavern', 'village'], went: [], cut: null, feud: null, feudDay: 0, guests: [], band: null, greet: 0, bag: { day: 0, n: [] } };
+    hp: 0, lv: 1, xp: 0, up: {}, hurt: 0, foes: [], slain: [], dawn: 0, fight: null, calm: 0, trip: 0, drops: [], pops: [], shots: [], gear: { weapon: 0, armor: 0 }, potion: 0, party: [], gift: {}, asked: {}, mates: {}, cheer: [0, 0], plea: null, pled: false, ties: [], ask: null, seen: [], loot: -9, soup: 0, call: null, been: ['home', 'tavern', 'village'], went: [], cut: null, feud: null, feudDay: 0, news: [], guests: [], band: null, greet: 0, bag: { day: 0, n: [] } };
 }
 export const person = (id: Id, place: PlaceId, [x, z]: Cell): Person => ({
   id, place, x: x + 0.5, z: z + 0.5, dir: 0, food: 60, sleep: 80, social: 50, steps: [], on: null, seat: null, anim: 'idle', hold: null, bowl: false,
@@ -182,6 +184,7 @@ function sour(w: World, id: Id | null, v: number, n: number): void {
     w.party = w.party.filter((p) => p !== id);
     line(QUIT[id]);
     log(w, `${J(nameOf(id), '이', '가')} 정이 떨어져 파티를 떠났다.`, ['me', id], -1);
+    note(w, 'quit', id, { b: 'me' });
   } else if (v >= SULKY && n < SULKY) line(SULK[id]);
 }
 export function bond(w: World, a: Id, b: Id, d: number): void {
@@ -197,6 +200,7 @@ export function bond(w: World, a: Id, b: Id, d: number): void {
   const up = n > v;
   const two = `${J(nameOf(a), '과', '와')} ${nameOf(b)}`;
   const eased = { '아는 사이': '서먹함', '서먹한 사이': '앙금' }[l];
+  if (up ? l === '친구' || l === '단짝' : l === '서먹한 사이' || l === '앙숙') note(w, up ? 'close' : 'cold', a, { b }); // 남들 입에 오른다
   log(w, up && eased ? `${two} 사이의 ${J(eased, '이', '가')} 좀 풀렸다.` : !up && (l === '친구' || l === '아는 사이') ? `${two} 사이가 예전만 못하다.` : `${J(two, '이', '가')} ${J(l, '이', '가')} 됐다.`, [a, b], up ? 1 : -1);
 }
 
