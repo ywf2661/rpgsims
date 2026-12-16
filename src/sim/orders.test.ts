@@ -5,7 +5,7 @@ import { asleep, stop } from './act';
 import { approach, tick } from './live';
 import { cancel, choices, nameOfOrder, order, type Order } from './orders';
 import { run, until } from './testkit';
-import { createWorld, hour, me, rel, type Person, type World } from './world';
+import { createWorld, hour, me, pk, rel, type Person, type World } from './world';
 
 const put = (w: World, p: Person, place: PlaceId, x: number, z: number) => { stop(w, p); Object.assign(p, { place, x: x + 0.5, z: z + 0.5, hidden: '' }); };
 const at = (w: World, place: PlaceId, x: number, z: number) => put(w, me(w)!, place, x, z);
@@ -154,8 +154,8 @@ test('남이 말을 걸어도 시킨 일은 끊기지 않는다', () => {
   stop(w, q);
   Object.assign(q, { x: m.x, z: m.z });
   expect(approach(w, q, m, 3)).toBe(true);
-  run(w, 7);
-  expect(Object.keys(w.met)).toHaveLength(1); // 말은 정말로 걸었다
+  for (let i = 0; i < 120 && w.orders.length; i++) tick(w);
+  expect(w.met).toHaveProperty(pk('me', q.id)); // 말은 정말로 걸었다
   expect(cell(m)).toEqual([26, 17]);
 });
 test('같은 시드와 같은 지시면 같은 결과', () => {
