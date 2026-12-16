@@ -36,8 +36,8 @@ export type Person = {
 };
 type Spot = { x: number; z: number };
 export type Foe = Spot & { id: number; kind: FoeKind; hp: number; dir: number; home: Spot; to: Spot; cd: number; hitT: number; mad: boolean }; // mad: 나와 싸우는 중
-// foe: 노리는 괴물, pick: 내가 골라 준 적인가, cd: 다음에 칠 때까지, lag: 시작이 늦는 동안, won: 잡은 괴물, got: 주운 은화
-export type Fight = { foe: number | null; pick: boolean; cd: number; lag: number; guard: number; cool: number; hurtT: number; won: FoeKind[]; got: number };
+// foe: 노리는 괴물, pick: 내가 골라 준 적인가, cd: 다음에 칠 때까지, lag: 시작이 늦는 동안, won: 잡은 괴물, got: 주운 은화, skill: 재주를 다시 쓸 때까지, wall: 막아서는 동안
+export type Fight = { foe: number | null; pick: boolean; cd: number; lag: number; guard: number; cool: number; hurtT: number; skill: number; wall: number; won: FoeKind[]; got: number };
 export type Log = { day: number; at: string; text: string; ids: Id[]; tone: -1 | 0 | 1 };
 export type World = {
   seed: number; t: number; day: number; // t: 첫날 0시부터 흐른 분
@@ -50,6 +50,8 @@ export type World = {
   // ponytail: 싸우는 사람은 아직 나뿐이다. 동료가 생기면 hp·lv·xp를 Person으로 옮긴다
   hp: number; lv: number; xp: number; up: Partial<Record<Stat, number>>; hurt: number; // up: 레벨이 올라 더한 스탯, hurt: 다 낫는 때(t). 안 다쳤으면 0
   foes: Foe[]; slain: number[]; dawn: number; fight: Fight | null; calm: number; trip: number; // slain: 오늘 잡은 괴물, trip: 이번에 초원에서 번 은화
+  gear: { weapon: number; armor: number }; potion: number; // 단계 0~2, 물약 수
+  shots: (Spot & { tx: number; tz: number })[]; // 날아가는 것(화면이 비운다)
   drops: (Spot & { n: number })[]; pops: (Spot & { text: string; mine: boolean })[]; // pops: 떠오르는 숫자(화면이 비운다)
 };
 export const LOG_MAX = 60;
@@ -59,7 +61,7 @@ export function bare(seed = 7): World {
   let id = 1;
   const furn = (Object.keys(PLACES) as PlaceId[]).flatMap((place) => PLACES[place].furn.map(([kind, x, z, r]): Furn => ({ id: id++, place, kind, x, z, r, by: KINDS[kind].slots.map(() => null) })));
   return { seed, t: 17.4 * 60, day: 1, people: [], furn, rel: {}, log: [], told: {}, met: {}, recent: [], beat: 0, hero: null, gold: 0, spent: 0, orders: [], busy: false, idle: 0, note: '',
-    hp: 0, lv: 1, xp: 0, up: {}, hurt: 0, foes: [], slain: [], dawn: 0, fight: null, calm: 0, trip: 0, drops: [], pops: [] };
+    hp: 0, lv: 1, xp: 0, up: {}, hurt: 0, foes: [], slain: [], dawn: 0, fight: null, calm: 0, trip: 0, drops: [], pops: [], shots: [], gear: { weapon: 0, armor: 0 }, potion: 0 };
 }
 export const person = (id: Id, place: PlaceId, [x, z]: Cell): Person => ({
   id, place, x: x + 0.5, z: z + 0.5, dir: 0, food: 60, sleep: 80, social: 50, steps: [], on: null, seat: null, anim: 'idle', hold: null, bowl: false,
@@ -79,7 +81,7 @@ export function createWorld(seed = 7, hero: Hero | null = null): World {
   return w;
 }
 export const stat = (w: World, k: Stat) => w.hero!.stats[k] + (w.up[k] ?? 0);
-export const maxHp = (w: World) => 20 + stat(w, 'vit') * 5 + w.lv * 4;
+export const maxHp = (w: World) => 20 + stat(w, 'vit') * 5 + w.lv * 4 + w.gear.armor * 8;
 // 오늘 잡지 않은 괴물을 제자리에 둔다
 export function spawn(w: World): void {
   w.foes = MEADOW.flatMap(([kind, a, b], id): Foe[] => {

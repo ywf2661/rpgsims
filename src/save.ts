@@ -14,7 +14,7 @@ const IDS: Id[] = [...FOLK, 'me'];
 export function encode(w: World): string {
   return JSON.stringify({
     v: VERSION, seed: w.seed, t: w.t, day: w.day, hero: w.hero, gold: w.gold, spent: w.spent, rel: w.rel, log: w.log, told: w.told, met: w.met,
-    hp: w.hp, lv: w.lv, xp: w.xp, up: w.up, hurt: w.hurt, slain: w.slain, dawn: w.dawn, trip: w.trip,
+    hp: w.hp, lv: w.lv, xp: w.xp, up: w.up, hurt: w.hurt, slain: w.slain, dawn: w.dawn, trip: w.trip, gear: w.gear, potion: w.potion,
     people: w.people.map(({ id, place, x, z, hidden, food, sleep, social, jobs, treat }) => ({ id, place, x, z, hidden, food, sleep, social, jobs, treat })),
   });
 }
@@ -41,13 +41,15 @@ export function decode(raw: string): World | null {
   if (!Array.isArray(d.people) || d.people.length !== IDS.length) return null;
 
   // 싸우기가 생기기 전의 저장에는 없는 값들
-  const { hp, lv = 1, xp = 0, up = {}, hurt = 0, slain = [], dawn: sun, trip = 0 } = d;
+  const { hp, lv = 1, xp = 0, up = {}, hurt = 0, slain = [], dawn: sun, trip = 0, gear = { weapon: 0, armor: 0 }, potion = 0 } = d;
   if (!int(lv, 1, 5) || !int(xp, 0, 1e6) || !num(hurt, 0, t + 2880) || !int(trip, 0, 1e9)) return null;
   if (!all(up, (k, v) => Object.hasOwn(STATS, k) && int(v, 0, lv - 1)) || Object.values(up as Record<string, number>).reduce((a, b) => a + b, 0) > lv - 1) return null;
   if (!Array.isArray(slain) || !slain.every((v) => int(v, 0, 99)) || (sun !== undefined && !int(sun, -1, day))) return null;
 
+  if (!obj(gear) || Object.keys(gear).length !== 2 || !int(gear.weapon, 0, 2) || !int(gear.armor, 0, 2) || !int(potion, 0, 3)) return null;
+
   const w = createWorld(1, d.hero);
-  Object.assign(w, { seed: d.seed, t, day, gold: d.gold, spent: d.spent, rel: d.rel, log: d.log as Log[], told: d.told, met: d.met, lv, xp, up, hurt, slain, trip });
+  Object.assign(w, { seed: d.seed, t, day, gold: d.gold, spent: d.spent, rel: d.rel, log: d.log as Log[], told: d.told, met: d.met, lv, xp, up, hurt, slain, trip, gear, potion });
   w.dawn = sun ?? dawn(w);
   if (hp !== undefined && !num(hp, 0, maxHp(w))) return null;
   w.hp = hp ?? maxHp(w);

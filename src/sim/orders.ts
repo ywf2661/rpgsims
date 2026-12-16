@@ -6,7 +6,7 @@ import type { PlaceId } from '../data/places';
 import { go, stop, travel, walkTo } from './act';
 import { MEAL, WAGE, approach, browse, busy, canWork, metLately, serve, sleep, train, warmth, work } from './live';
 import { walkable } from './path';
-import { DT, J, grid, me, nameOf, slot, type Foe, type Furn, type Person, type World } from './world';
+import { DT, J, grid, log, me, nameOf, slot, type Foe, type Furn, type Person, type World } from './world';
 
 export type UseAct = 'sit' | 'eat' | 'sleep' | 'train' | 'work' | 'browse';
 export type Order =
@@ -14,10 +14,18 @@ export type Order =
   | { k: 'go'; to: PlaceId }
   | { k: 'use'; f: number; act: UseAct } // f: 가구의 id
   | { k: 'talk'; to: Npc }
-  | { k: 'fight'; foe: number };
+  | { k: 'fight'; foe: number }
+  | { k: 'buy'; f: number; item: Item };
+export type Item = 'potion' | 'weapon' | 'armor';
 export type Target = { p: Person } | { f: Furn } | { exit: PlaceId } | { foe: Foe };
 
 const MAX = 4;
+const POTION = 10;
+const POTIONS = 3;
+const PRICE = [60, 150]; // 장비 단계마다
+const GOODS = { weapon: '무기', armor: '갑옷' };
+const price = (w: World, item: Item) => (item === 'potion' ? POTION : PRICE[w.gear[item]]);
+const goods = (w: World, item: Item) => (item === 'potion' ? '물약' : `${w.gear[item] ? '최고급' : '새'} ${GOODS[item]}`);
 const REST = 8; // 시킨 일이 끝나고 스스로 움직이기까지(실제 초)
 const SIT = 30;
 const FIGHTING = '싸우는 중이에요. 물러나려면 후퇴를 누르세요.';
@@ -44,6 +52,10 @@ function why(w: World, o: Order): string | null {
   }
   const f = furn(w, o.f);
   if (!f || f.place !== m.place) return '여기서는 할 수 없어요.';
+  if (o.k === 'buy') {
+    if (o.item === 'potion' ? w.potion >= POTIONS : w.gear[o.item] >= PRICE.length) return o.item === 'potion' ? '물약은 세 병까지 들 수 있어요.' : '이미 가장 좋은 것을 샀어요.';
+    return w.gold < price(w, o.item) ? '은화가 모자라요.' : open(f) ? null : '다른 사람이 쓰고 있어요.';
+  }
   if (o.act === 'work' && m.jobs >= 2) return '오늘 일거리는 다 했어요.';
   if (o.act === 'work' && !canWork(w, m)) return '일거리는 낮에만 있어요.';
   if (f.kind === 'counter' && w.gold < MEAL) return '은화가 모자라요.';
@@ -51,6 +63,7 @@ function why(w: World, o: Order): string | null {
 }
 export function nameOfOrder(w: World, o: Order): string {
   if (o.k === 'fight') return `${J(FOES[w.foes.find((f) => f.id === o.foe)?.kind ?? 'slime'].name, '과', '와')} 싸우기`;
+  if (o.k === 'buy') return `${o.item === 'potion' ? '물약' : GOODS[o.item]} 사기`;
   if (o.k === 'go' && o.to === 'village' && me(w)!.place === 'meadow') return '마을로 돌아가기';
   return o.k === 'walk' ? '걸어가기' : o.k === 'go' ? GO[o.to] : o.k === 'talk' ? `${nameOf(o.to)}에게 말 걸기` : NAME[o.act];
 }
@@ -63,6 +76,7 @@ export function choices(w: World, t: Target): { text: string; order: Order; why:
   const act = ACT[t.f.kind];
   if (!act) return [];
   const o: Order = { k: 'use', f: t.f.id, act };
+  if (t.f.kind === 'stall') return [...add(o), ...(['potion', 'weapon', 'armor'] as const).filter((item) => item === 'potion' || w.gear[item] < PRICE.length).flatMap((item) => add({ k: 'buy', f: t.f.id, item }, `${goods(w, item)} 사기 · ${price(w, item)}닢`))];
   return add(o, t.f.kind === 'counter' ? `밥 사 먹기 · ${MEAL}닢` : t.f.kind === 'board' ? `두 시간 일하고 ${WAGE}닢 받기` : t.f.kind === 'pot' ? '국 떠먹기' : undefined);
 }
 
@@ -116,6 +130,17 @@ function begin(w: World, p: Person, o: Order): boolean {
   if (o.k === 'fight') { const f = w.foes.find((q) => q.id === o.foe)!; return walkTo(w, p, [Math.floor(f.x), Math.floor(f.z)]); }
   if (o.k === 'talk') return approach(w, p, other(w, o.to), warmth(w, p), () => { w.note = why(w, o) ?? FAR; });
   const f = furn(w, o.f)!;
+  if (o.k === 'buy') {
+    const i = f.by.findIndex((b) => !b);
+    return i >= 0 && go(w, p, f, i, { anim: 'use', dur: 1.5, done() {
+      if (why(w, o)) return;
+      const what = goods(w, o.item);
+      w.gold -= price(w, o.item);
+      if (o.item === 'potion') w.potion++; else w.gear[o.item]++;
+      if (o.item === 'armor') w.hp += 8;
+      log(w, `시장에서 ${o.item === 'potion' ? '물약 한 병을' : J(what, '을', '를')} 샀다.`, ['me'], 1);
+    } });
+  }
   switch (o.act) {
     case 'sit': {
       const i = f.by.map((b, n) => ({ b, n, s: slot(f, n) })).filter((a) => !a.b).sort((a, b) => Math.hypot(a.s.x - p.x, a.s.z - p.z) - Math.hypot(b.s.x - p.x, b.s.z - p.z))[0]?.n;

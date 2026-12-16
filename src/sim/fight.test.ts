@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest';
-import { DRAFT, type Hero, type Trait } from '../data/hero';
+import { DRAFT, type Hero, type Job, type Trait } from '../data/hero';
 import { START } from '../data/lines';
 import { decode, encode } from '../save';
-import { guard, maxHp, raise, retreat, spare, spawn } from './fight';
-import { order, walkHere } from './orders';
+import { drink, guard, maxHp, raise, retreat, spare, spawn } from './fight';
+import { choices, order, walkHere } from './orders';
 import { run } from './testkit';
 import { createWorld, me, type World } from './world';
 
@@ -126,7 +126,7 @@ test('레벨이 오르면 스탯을 하나 올릴 수 있고, 저장해도 남�
 });
 test('싸우기가 생기기 전의 저장도 열린다', () => {
   const d = JSON.parse(encode(createWorld(1, hero(['brave', 'kind']))));
-  for (const k of ['hp', 'lv', 'xp', 'hurt', 'up', 'slain', 'dawn', 'trip']) delete d[k];
+  for (const k of ['hp', 'lv', 'xp', 'hurt', 'up', 'slain', 'dawn', 'trip', 'gear', 'potion']) delete d[k];
   const w = decode(JSON.stringify(d))!;
   expect([w.lv, w.xp, w.hp]).toEqual([1, 0, maxHp(w)]);
 });
@@ -140,4 +140,61 @@ test('괴물은 아침 8시에 돌아온다', () => {
 });
 test('싸울 때 하는 말도 열네 자를 넘지 않는다', () => {
   for (const s of Object.values(START).flat()) expect([...s].length, s).toBeLessThanOrEqual(14);
+});
+
+test('시장에서 물약과 장비를 사면 세지고, 저장해도 남는다', () => {
+  const w = createWorld(1, hero(['brave', 'kind']));
+  w.t = 600;
+  w.gold = 225;
+  const f = w.furn.find((q) => q.kind === 'stall')!;
+  const texts = () => choices(w, { f }).map((c) => c.text);
+  expect(texts()).toEqual(['구경하기', '물약 사기 · 10닢', '새 무기 사기 · 60닢', '새 갑옷 사기 · 60닢']);
+  const hp = maxHp(w);
+  for (const item of ['potion', 'weapon', 'armor'] as const) expect(order(w, { k: 'buy', f: f.id, item })).toBeNull();
+  for (let i = 0; i < 60 && w.orders.length; i++) run(w, 1);
+  expect([w.gold, w.potion, w.gear, maxHp(w)]).toEqual([95, 1, { weapon: 1, armor: 1 }, hp + 8]);
+  expect(texts()).toContain('최고급 무기 사기 · 150닢');
+  expect(order(w, { k: 'buy', f: f.id, item: 'weapon' })).toBe('은화가 모자라요.');
+  w.potion = 3;
+  expect(order(w, { k: 'buy', f: f.id, item: 'potion' })).toBe('물약은 세 병까지 들 수 있어요.');
+  const b = decode(encode(w))!;
+  expect([b.gear, b.potion, b.hp]).toEqual([w.gear, w.potion, w.hp]);
+});
+test('물약은 체력을 절반 채운다', () => {
+  const w = field(1, ['brave', 'kind']);
+  Object.assign(w, { potion: 1, hp: 5 });
+  expect(drink(w)).toBe(true);
+  expect([w.potion, w.hp]).toEqual([0, 5 + maxHp(w) / 2]);
+  expect(drink(w)).toBe(false);
+});
+test('직업마다 재주를 한 번은 쓰고, 혼자서도 이긴다', () => {
+  const NAME: Record<Job, string> = { warrior: '막아서기', monk: '밀쳐내기', ranger: '꿰뚫기', rogue: '뒤치기', wizard: '불덩이', cleric: '치유' };
+  for (const job of Object.keys(NAME) as Job[]) {
+    const w = field(3, ['brave', 'kind'], [0, 1], { job });
+    const seen = new Set<string>();
+    if (job === 'cleric') w.hp = 25;
+    order(w, { k: 'fight', foe: 0 });
+    go(w);
+    for (let i = 0; i < 600 && w.fight; i++) { run(w, 0.1); for (const p of w.pops) seen.add(p.text); }
+    expect([...seen], job).toContain(NAME[job]);
+    expect(w.hurt, job).toBe(0);
+  }
+});
+test('불덩이는 둘레의 괴물까지 맞힌다', () => {
+  const w = field(3, ['brave', 'kind'], [0, 1], { job: 'wizard' });
+  order(w, { k: 'fight', foe: 0 });
+  go(w);
+  Object.assign(w.foes[1], { x: w.foes[0].x + 0.5, z: w.foes[0].z, mad: true });
+  for (let i = 0; i < 60 && !w.pops.some((p) => p.text === '불덩이'); i++) run(w, 0.1);
+  expect(w.pops.some((p) => p.text === '불덩이')).toBe(true);
+  expect(w.foes.every((f) => f.hp < 30)).toBe(true);
+});
+test('욕심이 많으면 싸우다가도 은화를 먼저 줍는다', () => {
+  const w = field(3, ['greedy', 'hot'], [5]);
+  order(w, { k: 'fight', foe: 5 });
+  go(w);
+  const gold = w.gold;
+  w.drops.push({ x: me(w)!.x, z: me(w)!.z + 3, n: 5 });
+  run(w, 3);
+  expect([w.gold, !!w.fight]).toEqual([gold + 5, true]);
 });

@@ -1,6 +1,6 @@
 // 싸움: 괴물이 다가오면 알아서 싸운다. 지키기와 후퇴만 내가 정한다
 import { FOES, type FoeKind } from '../data/foes';
-import { JOBS, type Stat } from '../data/hero';
+import { JOBS, type Job, type Stat } from '../data/hero';
 import { FLEE, LOOT, START } from '../data/lines';
 import { PLACES } from '../data/places';
 import { stop, walkTo } from './act';
@@ -12,6 +12,8 @@ const EVERY = 1.2; // 내가 치는 사이(초)
 const GUARD = 10;
 const COOL = 20; // 지키기를 다시 쓰기까지
 const CALM = 14; // 후퇴한 뒤 괴물이 안 쫓아오는 동안
+const SKILL = 10; // 재주를 다시 쓰기까지
+const TRICK: Record<Job, string> = { warrior: '막아서기', monk: '밀쳐내기', ranger: '꿰뚫기', rogue: '뒤치기', wizard: '불덩이', cleric: '치유' };
 const LV_MAX = 5;
 const COUNT = ['한', '두', '세', '네', '다섯', '여섯'];
 
@@ -24,6 +26,13 @@ export function guard(w: World): boolean {
   Object.assign(w.fight, { guard: GUARD, cool: COOL });
   return true;
 }
+// 물약 한 병이 체력을 절반 채운다
+export function drink(w: World): boolean {
+  if (!w.potion || w.hp >= maxHp(w)) return false;
+  w.potion--;
+  w.hp = Math.min(maxHp(w), w.hp + maxHp(w) / 2);
+  return true;
+}
 const mad = (w: World) => w.foes.filter((f) => f.mad);
 const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 const pop = (w: World, x: number, z: number, text: string, mine: boolean) => { w.pops.push({ x, z, text, mine }); if (w.pops.length > 12) w.pops.shift(); };
@@ -31,7 +40,7 @@ const pop = (w: World, x: number, z: number, text: string, mine: boolean) => { w
 function begin(w: World, m: Person): void {
   stop(w, m);
   w.busy = false; // 하던 일은 줄에 남아서 싸움이 끝나면 이어서 한다
-  w.fight = { foe: null, pick: false, cd: 0.3, lag: has(w, m, 'easy') ? 1 : 0, guard: 0, cool: 0, hurtT: 0, won: [], got: 0 };
+  w.fight = { foe: null, pick: false, cd: 0.3, lag: has(w, m, 'easy') ? 1 : 0, guard: 0, cool: 0, hurtT: 0, skill: 1, wall: 0, won: [], got: 0 };
   say(m, pick(w, START[pick(w, w.hero!.traits)]));
   if (has(w, m, 'talky')) for (const f of w.foes) if (dist(f, m) < SEE + 3) f.mad = true; // 말을 걸어 끌어온다
 }
@@ -108,7 +117,7 @@ export function brawl(w: World, m: Person): boolean {
   for (const f of w.foes) if (!f.mad) roam(w, f);
   if (!w.fight) return false;
   const F = w.fight;
-  for (const k of ['cd', 'lag', 'guard', 'cool', 'hurtT'] as const) F[k] = Math.max(0, F[k] - DT);
+  for (const k of ['cd', 'lag', 'guard', 'cool', 'hurtT', 'skill', 'wall'] as const) F[k] = Math.max(0, F[k] - DT);
 
   for (const f of mad(w)) {
     f.cd -= DT;
@@ -116,7 +125,7 @@ export function brawl(w: World, m: Person): boolean {
     f.dir = Math.atan2(m.x - f.x, m.z - f.z);
     if (f.cd > 0) continue;
     f.cd = FOES[f.kind].every;
-    const n = Math.max(1, Math.round(FOES[f.kind].hit * (0.8 + rnd(w) * 0.4) * (F.guard ? 0.5 : 1)));
+    const n = Math.max(1, Math.round(FOES[f.kind].hit * (0.8 + rnd(w) * 0.4) * (F.guard || F.wall ? 0.5 : 1)));
     w.hp -= n;
     pop(w, m.x, m.z, `-${n}`, true);
     if (!has(w, m, 'easy') && !F.guard) { F.hurtT = 0.25; F.cd += 0.15; } // 느긋하면 맞아도 안 끊긴다
@@ -154,19 +163,45 @@ function act(w: World, m: Person): void {
   if (!F.hurtT) m.anim = job === 'warrior' ? 'sword' : far ? 'spell' : 'punch';
   if (F.cd) return;
   F.cd = EVERY * (F.guard ? 2 : 1);
+  const all = F.skill ? null : skill(w, m, f);
+  if (all) { F.skill = SKILL; pop(w, m.x, m.z, TRICK[job], true); }
+  for (const q of all ?? [f]) strike(w, m, q, all && job === 'rogue' ? 2 : 1);
+  if (all && job === 'monk') { const d = dist(f, m) || 1; f.x = keep(f.x + ((f.x - m.x) / d) * 2.5, 'w'); f.z = keep(f.z + ((f.z - m.z) / d) * 2.5, 'h'); f.cd += 0.8; }
+  if (!mad(w).length) win(w, m);
+}
+const keep = (v: number, k: 'w' | 'h') => Math.max(0.5, Math.min(PLACES.meadow[k] - 0.5, v));
+// 직업 재주: 맞힐 괴물들을 돌려준다. 지금 쓸 데가 없으면 null
+function skill(w: World, m: Person, f: Foe): Foe[] | null {
+  const foes = mad(w);
+  switch (w.hero!.job) {
+    case 'warrior': w.fight!.wall = 4; return [f];
+    case 'ranger': { // 노린 괴물 뒤로 한 줄
+      const [a, b] = [Math.sin(m.dir), Math.cos(m.dir)];
+      return foes.filter((q) => q === f || (Math.abs((q.x - m.x) * b - (q.z - m.z) * a) < 0.8 && (q.x - m.x) * a + (q.z - m.z) * b > 0));
+    }
+    case 'wizard': return foes.filter((q) => dist(q, f) < 2);
+    case 'cleric':
+      if (w.hp > maxHp(w) * 0.7) return null;
+      w.hp = Math.min(maxHp(w), w.hp + maxHp(w) * 0.3);
+      return [];
+    default: return [f];
+  }
+}
+function strike(w: World, m: Person, f: Foe, k: number): void {
+  const job = w.hero!.job;
   const twice = rnd(w) < stat(w, 'dex') * 0.02;
-  const n = Math.round((2 + stat(w, JOBS[job].stat) + w.lv) * (0.8 + rnd(w) * 0.4) * (twice ? 2 : 1));
+  const n = Math.round((2 + stat(w, JOBS[job].stat) + w.lv + w.gear.weapon * 2) * (0.8 + rnd(w) * 0.4) * (twice ? 2 : 1) * k);
   f.hp -= n;
   f.hitT = 0.3;
   pop(w, f.x, f.z, twice ? `${n}!` : String(n), false);
+  if (job === 'ranger' || job === 'wizard' || job === 'cleric') { w.shots.push({ x: m.x, z: m.z, tx: f.x, tz: f.z }); if (w.shots.length > 12) w.shots.shift(); }
   if (f.hp > 0) return;
   const [a, b] = FOES[f.kind].silver;
   w.drops.push({ x: f.x, z: f.z, n: a + Math.floor(rnd(w) * (b - a + 1)) });
   w.foes.splice(w.foes.indexOf(f), 1);
   w.slain.push(f.id);
-  F.won.push(f.kind);
+  w.fight!.won.push(f.kind);
   w.orders = w.orders.filter((o) => o.k !== 'fight' || o.foe !== f.id);
-  if (!mad(w).length) win(w, m);
 }
 // 자기 자리 둘레를 어슬렁거린다
 function roam(w: World, f: Foe): void {

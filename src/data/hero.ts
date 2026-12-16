@@ -21,14 +21,14 @@ export const JOBS: Record<Job, { name: string; model: string; stat: Stat }> = {
 };
 // note: 놔뒀을 때의 모습. not: 함께 못 고르는 성격
 export const TRAITS: Record<Trait, { name: string; note: string; not: Trait }> = {
-  timid: { name: '겁이 많다', note: '저녁 8시가 지나면 집에 들어가요.', not: 'brave' },
-  brave: { name: '용감하다', note: '틈만 나면 허수아비를 쳐요.', not: 'timid' },
-  greedy: { name: '욕심이 많다', note: '일거리부터 찾아요.', not: 'kind' },
+  timid: { name: '겁이 많다', note: '저녁 8시면 집에 들어가고, 위험하면 도망쳐요.', not: 'brave' },
+  brave: { name: '용감하다', note: '틈만 나면 훈련하고, 싸움에서 물러서지 않아요.', not: 'timid' },
+  greedy: { name: '욕심이 많다', note: '일거리부터 찾고, 싸우다가도 은화를 주워요.', not: 'kind' },
   kind: { name: '인심이 좋다', note: '가끔 남의 밥값을 내줘요.', not: 'greedy' },
-  talky: { name: '말이 많다', note: '먼저 다가가 말을 걸어요.', not: 'quiet' },
-  quiet: { name: '말이 없다', note: '혼자 앉는 자리를 좋아해요.', not: 'talky' },
-  hot: { name: '욱한다', note: '말실수를 자주 해요.', not: 'easy' },
-  easy: { name: '느긋하다', note: '늦잠을 자고, 웬만한 일은 넘겨요.', not: 'hot' },
+  talky: { name: '말이 많다', note: '먼저 다가가 말을 걸어요. 괴물한테도요.', not: 'quiet' },
+  quiet: { name: '말이 없다', note: '혼자 있기를 좋아하고, 하나만 끝까지 노려요.', not: 'talky' },
+  hot: { name: '욱한다', note: '말실수를 자주 하고, 싸울 때 먼저 달려들어요.', not: 'easy' },
+  easy: { name: '느긋하다', note: '늦잠을 자고, 싸울 때도 서두르지 않아요.', not: 'hot' },
 };
 export const STATS: Record<Stat, string> = { str: '힘', dex: '민첩', wis: '지혜', vit: '체력', cha: '매력' };
 export const NEEDS: Record<Need, string> = { food: '배부름', sleep: '기운', social: '어울림' };

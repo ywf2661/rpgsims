@@ -6,7 +6,7 @@ import { GOALS, JOBS, NEEDS, STATS, TRAITS, keys, type Goal, type Need } from '.
 import { PLACES } from '../data/places';
 import type { View } from '../render/scene';
 import type { Saves } from '../save';
-import { guard, maxHp, need, raise, retreat, spare } from '../sim/fight';
+import { drink, guard, maxHp, need, raise, retreat, spare } from '../sim/fight';
 import { tick, ticksFor } from '../sim/live';
 import { cancel, choices, nameOfOrder, order, walkHere, type Target } from '../sim/orders';
 import { clock, level, me, nameOf, rel, sheet, stat, type World } from '../sim/world';
@@ -15,6 +15,7 @@ import { el, refill, tabs } from './el';
 const LOW = 25;
 const COMPLAINT: Record<Need, string> = { food: '배가 고파요', sleep: '졸려요', social: '외로워요' };
 const SPEEDS = [['멈춤', 0], ['보통', 1], ['빨리', 3]] as const;
+const GEAR = ['기본', '새것', '최고급'];
 type Tab = 'log' | 'info';
 const morning = (w: World) => Math.floor((w.t - 8 * 60) / 1440);
 
@@ -32,14 +33,14 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
   // ── 위 ──
   const time = el('b');
   const gold = el('span');
-  const life = el('span');
   const lows = el('div', { className: 'lows' });
-  const top = el('header', {}, el('div', {}, time, gold, life), el('button', { type: 'button', onclick: () => { save(); onMenu(); } }, '메뉴'));
+  const top = el('header', {}, el('div', {}, time, gold), el('button', { type: 'button', onclick: () => { save(); onMenu(); } }, '메뉴'));
   // ── 아래 ──
   const queue = el('div', { className: 'queue' });
   const toast = el('p', { className: 'toast', role: 'status', hidden: true });
   const shield = el('button', { type: 'button', onclick: () => { guard(w); draw(); } }, '지키기');
-  const duel = el('div', { className: 'duel', hidden: true }, shield, el('button', { type: 'button', onclick: () => { retreat(w); draw(); } }, '후퇴'));
+  const bottle = el('button', { type: 'button', onclick: () => { drink(w); draw(); } });
+  const duel = el('div', { className: 'duel', hidden: true }, shield, bottle, el('button', { type: 'button', onclick: () => { retreat(w); draw(); } }, '후퇴'));
   let tab: Tab | null = 'log';
   const bar = tabs<Tab>({ log: '일지', info: '내 정보' }, (k) => { tab = tab === k ? null : k; show(); }); // 한 번 더 누르면 접힌다
   const gears = SPEEDS.map(([name, s]) => el('button', { type: 'button', onclick: () => { speed = s; show(); } }, name));
@@ -48,13 +49,14 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
   const ties = el('ul', { className: 'ties' });
   const goal = el('select', { 'aria-label': '인생 목표' }, ...keys(GOALS).map((g) => el('option', { value: g, selected: g === hero.goal }, GOALS[g].name)));
   const growth = el('p');
+  const kit = el('p');
   const stats = el('div', { className: 'stats' });
   const goalNote = el('small', {}, GOALS[hero.goal].note);
   goal.onchange = () => { hero.goal = goal.value as Goal; goalNote.textContent = GOALS[hero.goal].note; save(); };
   const info = el('div', { className: 'info' },
     el('div', { className: 'card' }, el('img', { src: view.face(hero), alt: '' }), el('div', {}, el('b', {}, hero.name), el('small', {}, JOBS[hero.job].name), el('small', {}, hero.traits.map((t) => TRAITS[t].name).join(', ')))),
     ...bars.map(({ n, bar }) => el('div', { className: 'row' }, el('span', { className: 'label' }, NEEDS[n]), bar)),
-    el('h2', {}, '스탯'), growth, stats,
+    el('h2', {}, '스탯'), growth, stats, kit,
     el('h2', {}, '인생 목표'), goal, goalNote,
     el('h2', {}, '마을 사람들과의 사이'), ties);
   const panel = el('div', { className: 'body' }, journal, info);
@@ -133,9 +135,9 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
   function draw(): void {
     const at = `${w.day}일째 ${clock(w)}`;
     if (changed('time', at)) time.textContent = at;
-    if (changed('gold', String(w.gold))) gold.textContent = `은화 ${w.gold}닢`;
     const hp = w.hurt ? '다쳐서 쉬는 중' : my.place === 'meadow' || w.hp < maxHp(w) ? `체력 ${Math.ceil(w.hp)}/${maxHp(w)}` : '';
-    if (changed('hp', hp)) life.textContent = hp;
+    if (changed('gold', w.gold + hp)) gold.textContent = `은화 ${w.gold}닢${hp && ` · ${hp}`}`;
+    if (changed('potion', [w.potion, w.hp < maxHp(w)].join())) { bottle.textContent = `물약 ${w.potion}`; bottle.disabled = !w.potion || w.hp >= maxHp(w); }
     duel.hidden = !w.fight;
     if (w.fight) {
       const { guard: g, cool } = w.fight;
@@ -148,6 +150,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     const last = w.log[0]; // 새 것이 앞에 있다
     if (last && changed('log', `${w.log.length}${last.day}${last.at}${last.text}`)) journal.replaceChildren(...w.log.map((l) => el('li', { className: l.tone > 0 ? 'good' : l.tone < 0 ? 'bad' : '' }, el('small', {}, `${l.day}일째 ${l.at}`), l.text)));
     if (tab !== 'info') return;
+    if (changed('kit', JSON.stringify([w.gear, w.potion]))) kit.textContent = `무기 ${GEAR[w.gear.weapon]} · 갑옷 ${GEAR[w.gear.armor]} · 물약 ${w.potion}병`;
     const more = spare(w);
     if (changed('stats', [w.lv, w.xp, more].join())) {
       growth.textContent = `${w.lv}레벨 · 경험치 ${w.xp}/${need(w.lv)}${more ? ` · 올릴 수 있는 스탯 ${more}` : ''}`;
@@ -173,7 +176,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
       if (run) [n, acc] = ticksFor(acc, dt, speed);
       while (n--) tick(w);
       if (w.note) { tell(w.note); w.note = ''; }
-      if (my.place !== place) { place = my.place; canvas.animate([{ opacity: 0 }, { opacity: 1 }], 350); save(); }
+      if (my.place !== place) { place = my.place; if (place === 'meadow' && w.lv === 1 && !w.xp) tell('괴물을 누르면 싸울 수 있어요. 가까이 가면 먼저 덤벼들어요.'); canvas.animate([{ opacity: 0 }, { opacity: 1 }], 350); save(); }
       if (morning(w) !== day) { day = morning(w); save(); }
       view.draw(w, dt, run);
       draw();
