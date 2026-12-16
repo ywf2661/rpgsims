@@ -1,24 +1,28 @@
-// 마을: 풀밭과 흙길, 주점, 집들, 나무. 건물은 상자로 짓는다
-// ponytail: 건물을 코드로 그려 모양이 단순하다. 모델 묶음이 생기면 house()만 바꾼다
+// 마을: 풀밭과 흙길, 주점, 집들, 나무. 건물은 Medieval Village MegaKit 조각을 맞춘다
 import * as T from 'three';
 import { DOORS, GATE, PLACES, type PlaceId } from '../data/places';
 import type { World } from '../sim/world';
 import type { Models } from './models';
-import { box, buildFurniture, canvas, color, daylight, tintGlass, windowAt, type Stage } from './props';
+import { box, buildFurniture, canvas, color, daylight, tintGlass, type Stage } from './props';
 
 const { w: W, h: H, solid, exits } = PLACES.village;
 const PX = 32; // 한 칸의 바닥 그림 크기
 const PAD = 30; // 마을 밖으로 이어지는 풀밭
 
-const WALL = 2.3;
+const TALL = 2.7; // 벽 높이
+const RISE = 0.72; // 지붕을 원래보다 낮춘다. 높으면 뒤가 안 보인다
+// side: 용마루가 좌우로 뻗는다. roof: 기와에 입히는 색
 const STYLE = [
-  { wall: 0xf1d9b5, roof: 0xb5503c }, { wall: 0xe8dcc6, roof: 0x55788a }, { wall: 0xf3e2c0, roof: 0x7d8f4e }, { wall: 0xe6cfae, roof: 0x9a6a3c }, { wall: 0xf4e6cc, roof: 0xc07a3a },
+  { wall: 'UnevenBrick', roof: 0xd9a89c, side: true },
+  { wall: 'Plaster', roof: 0x9fc4d8, side: false },
+  { wall: 'UnevenBrick', roof: 0xc8d89a, side: true },
+  { wall: 'Plaster', roof: 0xf0c890, side: false },
+  { wall: 'Plaster', roof: 0xe0bb98, side: true },
 ];
 
 export function buildVillage(m: Models, w: World): Stage {
   const root = new T.Group();
   const timber = color(0x5d3a26);
-  const stone = color(0x9a928a);
   const glass = new T.MeshBasicMaterial();
 
   // 바닥
@@ -59,51 +63,57 @@ export function buildVillage(m: Models, w: World): Stage {
   flat(W, H, 0, new T.MeshLambertMaterial({ map: ground }));
   flat(W + PAD * 2, H + PAD * 2, -0.03, color(0x7da653));
 
-  // 건물. 문은 앞쪽(+z) 벽에 있다
+  // 건물. 문은 앞쪽(+z) 벽에 있다. 보이는 앞벽과 오른벽만 세운다
+  const tiles = new Map<number, T.Material>();
   const houses: { g: T.Group; s: number[] }[] = [];
   function house([x, z, a, b]: number[], i: number, door: number, to: PlaceId | null): void {
     const g = new T.Group();
-    const { wall, roof } = STYLE[i % STYLE.length];
-    const plaster = color(wall);
-    const tile = color(roof);
-    box(a - 0.1, 0.35, b - 0.1, a / 2, 0.17, b / 2, stone, g);
-    box(a - 0.3, WALL, b - 0.3, a / 2, WALL / 2, b / 2, plaster, g);
-    const [f, r] = [b - 0.13, a - 0.13]; // 앞벽과 오른벽
-    for (const px of [0.2, a - 0.2]) box(0.2, WALL, 0.2, px, WALL / 2, b - 0.2, timber, g);
-    box(0.2, WALL, 0.2, a - 0.2, WALL / 2, 0.2, timber, g);
-    box(a - 0.2, 0.18, 0.14, a / 2, WALL - 0.05, f, timber, g);
-    box(0.14, 0.18, b - 0.2, r, WALL - 0.05, b / 2, timber, g);
-    // 지붕: 좌우로 기운 두 장과 박공
-    const half = b / 2 + 0.45;
-    const rise = half * 0.75;
-    for (const s of [-1, 1]) {
-      const slab = box(a + 0.7, 0.16, Math.hypot(half, rise) + 0.1, a / 2, WALL + rise / 2, b / 2 + (s * half) / 2, tile, g);
-      slab.rotation.x = s * Math.atan2(rise, half);
-    }
-    const gable = new T.Shape([new T.Vector2(-b / 2 + 0.15, 0), new T.Vector2(b / 2 - 0.15, 0), new T.Vector2(0, rise * ((b / 2 - 0.15) / half))]);
-    const end = new T.Mesh(new T.ShapeGeometry(gable), plaster);
-    end.rotation.y = Math.PI / 2;
-    end.position.set(a - 0.15, WALL, b / 2);
-    g.add(end);
-    box(a + 0.74, 0.14, 0.2, a / 2, WALL + rise + 0.05, b / 2, timber, g);
-    box(0.5, 1.3, 0.5, a * 0.2, WALL + rise * 0.8, b * 0.3, stone, g);
-    // 문과 창
-    const d = new T.Group();
-    box(1.15, 2, 0.12, 0, 1, 0, timber, d);
-    box(0.92, 1.85, 0.1, 0, 0.93, 0.04, color(to ? 0x8e2f2b : 0x6f5238), d);
-    box(0.09, 0.09, 0.08, 0.3, 0.95, 0.12, color(0xe0b04a), d);
-    d.position.set(door + 0.5 - x, 0, f);
-    g.add(d);
-    for (let k = 0.95; k < a - 0.6; k += 1.5) if (Math.abs(k - (door + 0.5 - x)) > 1.15) { const win = windowAt(0.9, 0.85, timber, glass); win.position.set(k, 1.35, f); g.add(win); }
-    const win = windowAt(0.9, 0.85, timber, glass);
-    win.position.set(r, 1.35, b / 2);
-    win.rotation.y = Math.PI / 2;
-    g.add(win);
+    const p = m.prop;
+    const { wall, roof, side } = STYLE[i % STYLE.length];
+    const at = door + 0.5 - x; // 문 한가운데
+    const row = (n: number, w: number, put: (o: T.Group, x: number) => void, isDoor: (x: number, w: number) => boolean) => {
+      for (let k = 0; k < n; k++) {
+        const c = ((k + 0.5) * w) / n;
+        const o = new T.Group();
+        const s: [number, number, number] = [w / n / 2, TALL / 3, 1];
+        if (isDoor(c, w / n)) o.add(p(`Wall_${wall}_Straight`, 0, 0, 0, 0, s));
+        else {
+          const pane = new T.Mesh(new T.PlaneGeometry(1.5 * s[0], 1.5 * s[1]), glass);
+          pane.position.set(0, 1.75 * s[1], -0.16);
+          o.add(p(`Wall_${wall}_Window_Wide_Flat`, 0, 0, 0, 0, s), p('Window_Wide_Flat1', 0, 0, -0.02, 0, s), pane);
+        }
+        put(o, c);
+        g.add(o);
+      }
+    };
+    row(a > 4 ? 3 : 2, a, (o, c) => o.position.set(c, 0, b - 0.1), (c, w) => Math.abs(c - at) < w / 2);
+    row(2, b, (o, c) => { o.position.set(a - 0.1, 0, b - c); o.rotation.y = Math.PI / 2; }, () => false);
+    for (const [cx, cz] of [[0.12, b - 0.12], [a - 0.12, b - 0.12], [a - 0.12, 0.12]]) g.add(p('Corner_ExteriorWide_Wood', cx, 0, cz, 0, [1, TALL / 3, 1]));
+    // 지붕. side면 용마루가 좌우로, 아니면 앞뒤로 뻗는다
+    const [span, long] = side ? [b, a] : [a, b];
+    const big = long > 5;
+    const top = new T.Group();
+    const cover = p(big ? 'Roof_RoundTiles_4x6' : 'Roof_RoundTiles_4x4', 0, 0, 0, 0, [span / 4, RISE, long / (big ? 6 : 4)]);
+    cover.traverse((o) => {
+      if (!(o instanceof T.Mesh) || o.name !== 'RoundTiles') return;
+      const own = tiles.get(roof) ?? (o.material as T.MeshLambertMaterial).clone();
+      (own as T.MeshLambertMaterial).color.set(roof);
+      tiles.set(roof, own);
+      o.material = own;
+    });
+    top.add(cover, p('Roof_Front_Brick4', 0, 0, long / 2 - 0.1, 0, [span / 4, RISE, 0.6]));
+    top.position.set(a / 2, TALL, b / 2);
+    if (side) top.rotation.y = Math.PI / 2;
+    g.add(top, p('Prop_Chimney2', side ? a * 0.25 : a * 0.78, TALL + 0.5, b * 0.35, 0, [0.6, 0.75, 0.6]));
+    // 문
+    g.add(p('DoorFrame_Flat_WoodDark', at, 0, b + 0.02), p('Door_1_Flat', at - 0.51, 0, b + 0.06));
+    box(1.05, 2.1, 0.04, at, 1.06, b, color(0x3a2418), g); // 문에 난 작은 창 뒤
     if (to === 'tavern') {
-      box(0.08, 0.08, 0.9, door + 1.6 - x, 2.15, f + 0.4, timber, g);
-      box(0.1, 0.6, 0.75, door + 1.6 - x, 1.75, f + 0.45, color(0x8e2f2b), g);
-      g.add(m.prop('Mug', door + 1.68 - x, 1.6, f + 0.45, 0, 1.6), m.prop('Barrel', a - 0.6, 0, b + 0.2, 0, 0.8));
+      box(0.08, 0.08, 1, at + 1.15, 2.45, b + 0.45, timber, g);
+      box(0.1, 0.62, 0.78, at + 1.15, 2.05, b + 0.5, color(0x8e2f2b), g);
+      g.add(p('Mug', at + 1.23, 1.88, b + 0.5, 0, 1.7), p('Barrel', a - 0.7, 0, b + 0.35, 0, 0.8));
     }
+    if (i === 2) g.add(p('Prop_Crate', a - 0.6, 0, b + 0.45, 0.2, 0.7));
     g.position.set(x, 0, z);
     g.userData.exit = to ?? '';
     root.add(g);
@@ -136,8 +146,7 @@ export function buildVillage(m: Models, w: World): Stage {
   for (let i = 0; i < H; i += 1.9) if (Math.abs(i - GATE[1]) > 2) blob(W + 0.6 + r() * 0.5, 0.2, i + r(), 0.45 + r() * 0.25, 0.8);
   // 마을 어귀의 기둥과 훈련장 울타리
   for (const z of [GATE[1] - 1, GATE[1] + 2]) { box(0.3, 2, 0.3, W + 0.5, 1, z, timber, root); root.add(m.prop('Lantern_Wall', W + 0.5, 1.4, z + 0.17, 0, 0.8)); }
-  for (let x = 19.5; x < 27; x += 1.5) box(0.12, 0.9, 0.12, x, 0.45, 11.9, timber, root);
-  for (const y of [0.45, 0.75]) box(6.2, 0.07, 0.06, 22.5, y, 11.9, timber, root);
+  root.add(m.prop('Prop_WoodenFence_Single', 20.5, 0, 11.9), m.prop('Prop_WoodenFence_Extension1', 22.5, 0, 11.9), m.prop('Prop_WoodenFence_Extension1', 24.5, 0, 11.9), m.prop('Prop_Wagon', 30.6, 0, 14.5, 2.6, 0.8));
   buildFurniture(m, root, w.furn, 'village');
   const lamp = new T.PointLight(0xffc070, 0, 14, 1.3);
   lamp.position.set(14.5, 3, 11);
@@ -155,7 +164,7 @@ export function buildVillage(m: Models, w: World): Stage {
       // 내가 건물 뒤에 있으면 그 건물을 낮춘다
       for (const { g, s: [x, z, a, b] } of houses) {
         let hide = false;
-        if (me) for (let k = 0; k < 3.2 && !hide; k += 0.3) hide = me.x + k > x - 0.2 && me.x + k < x + a + 0.2 && me.z + k > z - 0.2 && me.z + k < z + b + 0.1;
+        if (me) for (let k = 0; k < 4.5 && !hide; k += 0.3) hide = me.x + k > x - 0.2 && me.x + k < x + a + 0.2 && me.z + k > z - 0.2 && me.z + k < z + b + 0.1;
         g.scale.y += ((hide ? 0.14 : 1) - g.scale.y) * Math.min(1, dt * 8);
       }
     },

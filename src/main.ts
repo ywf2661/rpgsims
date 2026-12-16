@@ -6,7 +6,7 @@ import { createWorld } from './sim/world';
 
 const $ = <E extends HTMLElement>(s: string) => document.querySelector<E>(s)!;
 async function start(): Promise<void> {
-  const m = await loadModels(`${import.meta.env.BASE_URL}models.json`);
+  const m = await loadModels(import.meta.env.BASE_URL);
   const view = createView($<HTMLCanvasElement>('#view'), $('#says'), m);
   const q = new URLSearchParams(location.search);
   if (q.has('faces')) {

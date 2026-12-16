@@ -1,4 +1,4 @@
-// public/models.json(Quaternius, CC0 — tools/pack.py가 만든다)을 three.js 물건으로 만든다
+// public/models.json과 village.json(Quaternius, CC0 — tools/pack.py가 만든다)을 three.js 물건으로 만든다
 import * as T from 'three';
 import type { Color } from '../data/hero';
 
@@ -50,10 +50,16 @@ function dye(src: T.Texture, color: Color, tan: boolean): T.Texture {
   return t;
 }
 
-export async function loadModels(url: string): Promise<Models> {
+async function get<T>(url: string): Promise<T> {
   const res = await fetch(url);
   if (!res.ok) throw Error(`모델을 받지 못했다: ${res.status}`);
-  const d = (await res.json()) as Pack;
+  return res.json();
+}
+// 첫날부터 마을에 있으니 사람, 가구, 건물을 한꺼번에 받는다
+export async function loadModels(base: string): Promise<Models> {
+  const [d, village] = await Promise.all([get<Pack>(`${base}models.json`), get<Pick<Pack, 'props' | 'tex'>>(`${base}village.json`)]);
+  Object.assign(d.props, village.props);
+  Object.assign(d.tex, village.tex);
 
   // 그림을 먼저 다 읽는다. 까만 집이 잠깐 보이지 않게
   const maps: Record<string, T.Texture> = {};
@@ -103,6 +109,7 @@ export async function loadModels(url: string): Promise<Models> {
       for (const part in d.props[name]) {
         const colored = !!d.props[name][part][3];
         const m = new T.Mesh(propGeo(name, part), mat(part + (colored ? '+c' : ''), { map: maps[part], vertexColors: colored }));
+        m.name = part;
         m.castShadow = m.receiveShadow = true;
         g.add(m);
       }
