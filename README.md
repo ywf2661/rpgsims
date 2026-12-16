@@ -26,11 +26,11 @@ npm run build   # dist/에 정적 사이트
 `public/models.json`(사람, 동작, 가구)과 `public/village.json`(마을 건물)은 아래 묶음에서 필요한 것만 추려 만든 파일입니다. Python과 Pillow가 있어야 하고, 사람은 Blender도 있어야 합니다.
 
 ```
-blender -b --python tools/chars.py -- <RPG Characters 폴더> chars.json
+blender -b --factory-startup -P tools/chars.py -- <RPG Characters의 Blends 폴더> <UAL1.glb> <UAL2.glb> chars.json
 python -I tools/pack.py chars.json <RPG Characters의 Textures 폴더> <Fantasy Props MegaKit 폴더> public/models.json
 python -I tools/pack.py village <Medieval Village MegaKit 폴더> public/village.json
 ```
 
 ## 그림 출처
 
-모두 [Quaternius](https://quaternius.com)의 CC0 모델입니다: RPG Characters, Fantasy Props MegaKit, Medieval Village MegaKit.
+모두 [Quaternius](https://quaternius.com)의 CC0 자료입니다: RPG Characters, Universal Animation Library 1·2(앉기, 눕기, 먹기 같은 동작), Fantasy Props MegaKit, Medieval Village MegaKit.
