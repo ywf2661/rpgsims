@@ -5,7 +5,7 @@ import { JOBS, type Job } from '../data/hero';
 import type { Sheet } from '../data/folk';
 import { PLACES, type PlaceId } from '../data/places';
 import { asleep } from '../sim/act';
-import { maxHp, me, sheet, type Id, type Person, type World } from '../sim/world';
+import { hpOf, maxHpOf, me, sheet, type Id, type Person, type World } from '../sim/world';
 import type { Body, Models } from './models';
 import { buildMeadow } from './meadow';
 import { beast, type Beast, type Monsters } from './monsters';
@@ -118,7 +118,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
       if (Math.hypot(o.x - q.x, o.z - q.z) > 4) { o.x = q.x; o.z = q.z; }
       o.x += (q.x - o.x) * f;
       o.z += (q.z - o.z) * f;
-      o.y += ((lie ? 0.5 : sit ? SEAT : 0) - o.y) * f;
+      o.y += ((lie ? (q.place === 'meadow' ? 0.05 : 0.5) : sit ? SEAT : 0) - o.y) * f; // 초원에서 쓰러지면 땅에 눕는다
       const turn = q.dir - o.dir;
       o.dir += Math.atan2(Math.sin(turn), Math.cos(turn)) * f;
       o.root.position.set(o.x, o.y, o.z);
@@ -133,7 +133,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
       o.bubble.hidden = false;
       if (o.bubble.textContent !== text) o.bubble.textContent = text;
       o.bubble.classList.toggle('zz', zz);
-      const [x, y] = toScreen(o.x, o.y + (lie ? 0.9 : sit ? 1.75 : w.fight && q.id === 'me' ? 2.35 : 2.05), o.z);
+      const [x, y] = toScreen(o.x, o.y + (lie ? 0.9 : sit ? 1.75 : w.fight?.side[q.id] ? 2.35 : 2.05), o.z);
       const hw = o.bubble.offsetWidth / 2 + 4;
       if (x < -20 || x > canvas.clientWidth + 20 || y < 0 || y > canvas.clientHeight + 60) { o.bubble.hidden = true; continue; } // 화면 밖 사람의 말은 안 보인다
       tags.push({ b: o.bubble, hw, h: o.bubble.offsetHeight + 3, x: Math.max(hw, Math.min(canvas.clientWidth - hw, x)), y });
@@ -157,7 +157,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
   const shots: { b: T.Mesh; s: World['shots'][number]; t: number }[] = [];
   const shotGeo = new T.SphereGeometry(0.14, 10, 8);
   const shotMat: Partial<Record<Job, T.Material>> = { ranger: new T.MeshBasicMaterial({ color: 0x6b4a2c }), wizard: new T.MeshBasicMaterial({ color: 0xff8a3c }), cleric: new T.MeshBasicMaterial({ color: 0xfff0b0 }) };
-  let mine: [HTMLElement, HTMLElement] | null = null;
+  const ours = new Map<Id, [HTMLElement, HTMLElement]>(); // 우리 편 체력 막대
   const put = (e: HTMLElement, x: number, y: number, z: number) => { const [a, b] = toScreen(x, y, z); e.style.transform = `translate(${Math.round(a)}px,${Math.round(b)}px) translate(-50%,-100%)`; };
   function scrap(id: number, o: Mob): void { sc.remove(o.root); o.dispose(); o.tag.remove(); mobs.delete(id); }
   const DIE = 1.6; // 쓰러지는 동작을 보여 주고 땅으로 꺼지는 시간
@@ -202,17 +202,22 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
       o.fill.style.width = `${Math.max(0, (f.hp / FOES[f.kind].hp) * 100)}%`;
       put(o.tag, o.x, o.high, o.z);
     }
-    const my = looks.get('me');
-    mine ??= bar();
-    mine[0].classList.add('mine');
-    mine[0].hidden = !w.fight || !my;
-    if (w.fight && my) { mine[1].style.width = `${Math.max(0, (w.hp / maxHp(w)) * 100)}%`; put(mine[0], my.x, 2, my.z); }
+    for (const [id, [tag]] of ours) tag.hidden = !here || !w.fight?.side[id] || !looks.get(id);
+    if (here && w.fight) for (const id of Object.keys(w.fight.side) as Id[]) {
+      const o = looks.get(id);
+      if (!o) continue;
+      let b = ours.get(id);
+      if (!b) { b = bar(); b[0].classList.add('mine'); ours.set(id, b); }
+      b[0].hidden = false;
+      b[1].style.width = `${Math.max(0, (hpOf(w, id) / maxHpOf(w, id)) * 100)}%`;
+      put(b[0], o.x, 2, o.z);
+    }
     while (coins.length < w.drops.length) { const c = new T.Mesh(coinGeo, gold); c.castShadow = true; coins.push(c); sc.add(c); }
     coins.forEach((c, i) => { const d = w.drops[i]; c.visible = here && !!d; if (d) { c.position.set(d.x, 0.2, d.z); c.rotation.set(Math.PI / 2, 0, time * 3); } });
     for (const s of w.shots.splice(0)) {
       if (!here) continue;
-      const b = new T.Mesh(shotGeo, shotMat[w.hero!.job] ?? gold);
-      if (w.hero!.job === 'ranger') b.scale.set(0.3, 0.3, 2.6);
+      const b = new T.Mesh(shotGeo, shotMat[s.job] ?? gold);
+      if (s.job === 'ranger') b.scale.set(0.3, 0.3, 2.6);
       sc.add(b);
       shots.push({ b, s, t: 0 });
     }
@@ -370,7 +375,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
       eye.updateProjectionMatrix();
       R.render(stand, eye);
     },
-    poseEnd(): void { for (const [id, o] of mobs) scrap(id, o); if (mine) mine[0].hidden = true; for (const o of looks.values()) o.bubble.hidden = true; vw = 0; },
+    poseEnd(): void { for (const [id, o] of mobs) scrap(id, o); for (const [tag] of ours.values()) tag.hidden = true; for (const o of looks.values()) o.bubble.hidden = true; vw = 0; },
     face(h: Wear): string {
       const key = h.job + h.color;
       const old = faces.get(key);

@@ -106,7 +106,7 @@ export function order(w: World, o: Order): string | null {
     const f = o.k === 'fight' && w.foes.find((q) => q.id === o.foe);
     if (!f) return FIGHTING;
     f.mad = true;
-    Object.assign(w.fight, { foe: f.id, pick: true });
+    for (const s of Object.values(w.fight.side)) Object.assign(s!, { foe: f.id, pick: true }); // 다 같이 그 녀석부터 친다
     return null;
   }
   if (w.orders.length >= MAX) return '네 가지까지만 시킬 수 있어요.';

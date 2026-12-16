@@ -14,7 +14,7 @@ const IDS: Id[] = [...FOLK, 'me'];
 export function encode(w: World): string {
   return JSON.stringify({
     v: VERSION, seed: w.seed, t: w.t, day: w.day, hero: w.hero, gold: w.gold, spent: w.spent, rel: w.rel, log: w.log, told: w.told, met: w.met,
-    hp: w.hp, lv: w.lv, xp: w.xp, up: w.up, hurt: w.hurt, slain: w.slain, dawn: w.dawn, trip: w.trip, gear: w.gear, potion: w.potion, party: w.party, gift: w.gift, asked: w.asked,
+    hp: w.hp, lv: w.lv, xp: w.xp, up: w.up, hurt: w.hurt, slain: w.slain, dawn: w.dawn, trip: w.trip, gear: w.gear, potion: w.potion, party: w.party, gift: w.gift, asked: w.asked, mates: w.mates,
     people: w.people.map(({ id, place, x, z, hidden, food, sleep, social, jobs, treat }) => ({ id, place, x, z, hidden, food, sleep, social, jobs, treat })),
   });
 }
@@ -49,12 +49,13 @@ export function decode(raw: string): World | null {
   if (!obj(gear) || Object.keys(gear).length !== 2 || !int(gear.weapon, 0, 2) || !int(gear.armor, 0, 2) || !int(potion, 0, 3)) return null;
 
   // 파티가 생기기 전의 저장에는 없는 값들
-  const { party = [], gift = {}, asked = {} } = d;
+  const { party = [], gift = {}, asked = {}, mates = {} } = d;
+  if (!all(mates, (k, v) => FOLK.includes(k as Npc) && obj(v) && Object.keys(v).length === 4 && int(v.lv, 1, 5) && int(v.xp, 0, 1e6) && num(v.hp, 0, 200) && num(v.hurt, 0, t + 2880))) return null;
   if (!Array.isArray(party) || party.length > 2 || new Set(party).size !== party.length || !party.every((v) => FOLK.includes(v as Npc))) return null;
   if (![gift, asked].every((o) => all(o, (k, v) => FOLK.includes(k as Npc) && int(v, 1, day)))) return null;
 
   const w = createWorld(1, d.hero);
-  Object.assign(w, { seed: d.seed, t, day, gold: d.gold, spent: d.spent, rel: d.rel, log: d.log as Log[], told: d.told, met: d.met, lv, xp, up, hurt, slain, trip, gear, potion, party, gift, asked });
+  Object.assign(w, { seed: d.seed, t, day, gold: d.gold, spent: d.spent, rel: d.rel, log: d.log as Log[], told: d.told, met: d.met, lv, xp, up, hurt, slain, trip, gear, potion, party, gift, asked, mates });
   w.dawn = sun ?? dawn(w);
   if (hp !== undefined && !num(hp, 0, maxHp(w))) return null;
   w.hp = hp ?? maxHp(w);

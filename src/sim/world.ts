@@ -1,7 +1,7 @@
 // 세계의 상태와 그것을 읽고 고치는 작은 함수들. 화면은 모른다. 같은 시드와 같은 지시면 같은 결과
 import { CAST, FOLK, type Npc, type Sheet } from '../data/folk';
 import { KINDS, type Kind } from '../data/furniture';
-import type { Hero, Stat, Trait } from '../data/hero';
+import { JOBS, type Hero, type Job, type Stat, type Trait } from '../data/hero';
 import { FOES, MEADOW, type FoeKind } from '../data/foes';
 import { DOORS, GATE, PLACES, type PlaceId } from '../data/places';
 import type { Order } from './orders';
@@ -36,8 +36,12 @@ export type Person = {
 };
 type Spot = { x: number; z: number };
 export type Foe = Spot & { id: number; kind: FoeKind; hp: number; dir: number; home: Spot; to: Spot; cd: number; hitT: number; mad: boolean }; // mad: 나와 싸우는 중
-// foe: 노리는 괴물, pick: 내가 골라 준 적인가, own: 시키지 않았는데 스스로 나선 싸움인가, cd: 다음에 칠 때까지, lag: 시작이 늦는 동안, won: 잡은 괴물, got: 주운 은화, skill: 재주를 다시 쓸 때까지, wall: 막아서는 동안
-export type Fight = { foe: number | null; pick: boolean; own: boolean; cd: number; lag: number; guard: number; cool: number; hurtT: number; skill: number; wall: number; won: FoeKind[]; got: number };
+// 싸우는 한 사람. foe: 노리는 괴물, pick: 내가 골라 준 적인가, cd: 다음에 칠 때까지, lag: 시작이 늦는 동안, skill: 재주를 다시 쓸 때까지, down: 쓰러졌다, out: 물러나 있다
+export type Side = { foe: number | null; pick: boolean; cd: number; lag: number; hurtT: number; skill: number; down: boolean; out: boolean };
+// own: 시키지 않았는데 스스로 나선 싸움인가, wall: 막아서는 동안, won: 잡은 괴물, got: 주운 은화
+export type Fight = { side: Partial<Record<Id, Side>>; own: boolean; guard: number; cool: number; wall: number; won: FoeKind[]; got: number };
+// 동료가 된 적 있는 마을 사람의 싸움 기록. hurt: 다 나을 때(t), 0이면 멀쩡하다
+export type Mate = { lv: number; xp: number; hp: number; hurt: number };
 export type Log = { day: number; at: string; text: string; ids: Id[]; tone: -1 | 0 | 1 };
 export type World = {
   seed: number; t: number; day: number; // t: 첫날 0시부터 흐른 분
@@ -52,7 +56,8 @@ export type World = {
   foes: Foe[]; slain: number[]; dawn: number; fight: Fight | null; calm: number; trip: number; // slain: 오늘 잡은 괴물, trip: 이번에 초원에서 번 은화
   gear: { weapon: number; armor: number }; potion: number; // 단계 0~2, 물약 수
   party: Npc[]; gift: Partial<Record<Npc, number>>; asked: Partial<Record<Npc, number>>; // 동료(둘까지), 선물한 날, 파티 제안을 거절당한 날
-  shots: (Spot & { tx: number; tz: number })[]; // 날아가는 것(화면이 비운다)
+  mates: Partial<Record<Npc, Mate>>; cheer: [day: number, n: number]; // cheer: 오늘 함께 이긴 횟수(사이가 오르는 것은 하루 세 번까지)
+  shots: (Spot & { tx: number; tz: number; job: Job })[]; // 날아가는 것(화면이 비운다)
   drops: (Spot & { n: number })[]; pops: (Spot & { text: string; mine: boolean })[]; // pops: 떠오르는 숫자(화면이 비운다)
 };
 export const LOG_MAX = 60;
@@ -62,7 +67,7 @@ export function bare(seed = 7): World {
   let id = 1;
   const furn = (Object.keys(PLACES) as PlaceId[]).flatMap((place) => PLACES[place].furn.map(([kind, x, z, r]): Furn => ({ id: id++, place, kind, x, z, r, by: KINDS[kind].slots.map(() => null) })));
   return { seed, t: 17.4 * 60, day: 1, people: [], furn, rel: {}, log: [], told: {}, met: {}, recent: [], beat: 0, hero: null, gold: 0, spent: 0, orders: [], busy: false, idle: 0, note: '',
-    hp: 0, lv: 1, xp: 0, up: {}, hurt: 0, foes: [], slain: [], dawn: 0, fight: null, calm: 0, trip: 0, drops: [], pops: [], shots: [], gear: { weapon: 0, armor: 0 }, potion: 0, party: [], gift: {}, asked: {} };
+    hp: 0, lv: 1, xp: 0, up: {}, hurt: 0, foes: [], slain: [], dawn: 0, fight: null, calm: 0, trip: 0, drops: [], pops: [], shots: [], gear: { weapon: 0, armor: 0 }, potion: 0, party: [], gift: {}, asked: {}, mates: {}, cheer: [0, 0] };
 }
 export const person = (id: Id, place: PlaceId, [x, z]: Cell): Person => ({
   id, place, x: x + 0.5, z: z + 0.5, dir: 0, food: 60, sleep: 80, social: 50, steps: [], on: null, seat: null, anim: 'idle', hold: null, bowl: false,
@@ -83,6 +88,14 @@ export function createWorld(seed = 7, hero: Hero | null = null): World {
 }
 export const stat = (w: World, k: Stat) => w.hero!.stats[k] + (w.up[k] ?? 0);
 export const maxHp = (w: World) => 20 + stat(w, 'vit') * 5 + w.lv * 4 + w.gear.armor * 8;
+// ── 싸우는 몸: 나와 동료를 같은 말로 다룬다 ──
+export const mate = (w: World, id: Npc): Mate => (w.mates[id] ??= { lv: 1, xp: 0, hp: 20 + CAST[id].stats.vit * 5 + 4, hurt: 0 });
+export const lvOf = (w: World, id: Id) => (id === 'me' ? w.lv : mate(w, id).lv);
+// 동료는 레벨이 오를 때마다 직업 스탯이 1씩 오른다
+export const statOf = (w: World, id: Id, k: Stat) => (id === 'me' ? stat(w, k) : CAST[id].stats[k] + (k === JOBS[CAST[id].job].stat ? lvOf(w, id) - 1 : 0));
+export const maxHpOf = (w: World, id: Id) => (id === 'me' ? maxHp(w) : 20 + statOf(w, id, 'vit') * 5 + lvOf(w, id) * 4);
+export const hpOf = (w: World, id: Id) => (id === 'me' ? w.hp : mate(w, id).hp);
+export function setHp(w: World, id: Id, v: number): void { const n = Math.max(0, Math.min(maxHpOf(w, id), v)); if (id === 'me') w.hp = n; else mate(w, id).hp = n; }
 // 오늘 잡지 않은 괴물을 제자리에 둔다
 export function spawn(w: World): void {
   w.foes = MEADOW.flatMap(([kind, a, b], id): Foe[] => {

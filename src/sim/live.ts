@@ -4,10 +4,10 @@ import type { Kind } from '../data/furniture';
 import type { Goal, Need } from '../data/hero';
 import { CUE, MINE, TALK, type Cue } from '../data/lines';
 import { DOORS, GATE, PLACES } from '../data/places';
-import { brawl } from './fight';
+import { brawl, mend } from './fight';
 import { next } from './orders';
 import { asleep, at, beside, find, go, near, seat, step, stop, travel, walkTo } from './act';
-import { DT, J, bond, dawn, has, hour, log, maxHp, me, nameOf, of, pick, pk, rel, rnd, say, sheet, slot, spawn, stat, type Foe, type Furn, type Person, type World } from './world';
+import { DT, J, bond, dawn, has, hour, log, maxHp, me, nameOf, of, pick, pk, rel, rnd, say, setHp, hpOf, maxHpOf, sheet, slot, spawn, stat, type Foe, type Furn, type Person, type World } from './world';
 
 const HUNGRY = 62; // 이 아래로 내려가면 먹을 생각을 한다
 const TIRED = 25; // 이 아래로 내려가면 낮에도 집에 가서 눈을 붙인다
@@ -198,7 +198,7 @@ export function serve(w: World, p: Person, auto: boolean, f?: Furn): boolean {
 const heal = (w: World, n: number) => { w.hp = Math.min(maxHp(w), w.hp + n); };
 // 그릇을 들고 식탁을 고른다. 자리가 없으면 서서 먹는다
 export function dine(w: World, p: Person, n: number): void {
-  const full = () => { p.food = Math.min(100, p.food + n); p.bowl = false; if (p.id === 'me') heal(w, maxHp(w) / 4); };
+  const full = () => { p.food = Math.min(100, p.food + n); p.bowl = false; if (p.id === 'me') heal(w, maxHp(w) / 4); else if (w.mates[p.id]) setHp(w, p.id, hpOf(w, p.id) + maxHpOf(w, p.id) / 4); };
   p.bowl = true;
   const s = seat(w, p, true);
   if (s && go(w, p, ...s, { anim: 'sit', eat: true, dur: 11, hold: 'bowl', done: full })) { p.seat = slot(...s); return; }
@@ -225,8 +225,9 @@ function goHide(w: World, p: Person, to: 'home' | 'away'): void {
 function comeOut(w: World, p: Person): void {
   const h = hour(w);
   if (p.hidden === 'home') {
-    if (h < wakeAt(w, p) || h >= bedAt(w, p)) return;
+    if (h < wakeAt(w, p) || h >= bedAt(w, p) || (p.id !== 'me' && w.mates[p.id]?.hurt)) return; // 다친 동료는 나을 때까지 쉰다
     Object.assign(p, { hidden: '', food: 100, sleep: 100, social: 70 });
+    if (p.id !== 'me' && w.mates[p.id]) setHp(w, p.id, maxHpOf(w, p.id)); // 자고 나면 다 낫는다
     if (rnd(w) < 0.5) cue(w, p, 'morning');
   } else if (h >= 17.5 || h < 9) {
     Object.assign(p, { hidden: '', food: 30 + rnd(w) * 15, sleep: 60, social: 40 + rnd(w) * 15 });
@@ -300,6 +301,7 @@ export function tick(w: World): void {
   const my = me(w);
   if (my && my.place !== 'meadow' && dawn(w) !== w.dawn) { w.dawn = dawn(w); w.slain = []; spawn(w); }
   if (w.hurt && w.t >= w.hurt) { w.hurt = 0; log(w, '다친 데가 다 나았다.', ['me'], 1); }
+  mend(w);
   for (const p of w.people) {
     if (p.sayT > 0 && (p.sayT -= DT) <= 0) p.say = '';
     if (p.later && (p.later.t -= DT) <= 0) say(p, p.later.text, 2);
@@ -314,6 +316,7 @@ export function tick(w: World): void {
     const s = p.steps[0];
     if (bed && s && 'bed' in s && p.sleep >= 100 && hour(w) >= wakeAt(w, p) && hour(w) < NIGHT) { s.left = 0; cue(w, p, 'morning'); }
     if (p === my && brawl(w, p)) continue;
+    if (p !== my && w.fight?.side[p.id] && p.place === 'meadow') continue; // 싸우는 동료는 brawl이 움직인다
     if (p.id !== 'me' && w.party.includes(p.id) && my && strayed(w, p)) stop(w, p);
     if (!p.steps.length && !(p.id === 'me' && next(w, p))) decide(w, p);
     step(p, min);
