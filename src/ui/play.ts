@@ -10,6 +10,7 @@ import { ANSWERS, answer, drink, guard, hpOf, maxHp, maxHpOf, need, pleaWhy, rai
 import { choose, options, title as titleOf, type Choice } from '../sim/den';
 import { tick, ticksFor } from '../sim/live';
 import { rumors } from '../sim/news';
+import { mind } from '../sim/wish';
 import { atlas, cancel, choices, nameOfOrder, order, walkHere, type Target } from '../sim/orders';
 import { J, clock, level, me, nameOf, rel, sheet, stat, type World } from '../sim/world';
 import { el, refill, tabs } from './el';
@@ -96,8 +97,8 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     if (no) tell(no);
     drawQueue();
   }
-  function open(x: number, y: number, title: string, note: string, t: Target): void {
-    const list = el('div', { className: 'menu', role: 'menu' }, el('p', {}, el('b', {}, title), note ? el('small', {}, note) : null),
+  function open(x: number, y: number, title: string, note: string, t: Target, more = ''): void {
+    const list = el('div', { className: 'menu', role: 'menu' }, el('p', {}, el('b', {}, title), note ? el('small', {}, note) : null), more ? el('p', { className: 'mind' }, el('small', {}, more)) : null,
       ...choices(w, t).map((c) => el('button', { type: 'button', role: 'menuitem', disabled: !!c.why, onclick: () => { close(); give(order(w, c.order)); } }, c.text, c.why ? el('small', {}, c.why) : null)));
     menu = el('div', { className: 'veil' }, list);
     menu.onpointerdown = (e) => { if (e.target === menu) { e.preventDefault(); close(); } };
@@ -131,7 +132,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     const { p, f: id, exit, foe } = view.hit(w, x, y);
     const q = w.foes.find((f) => f.id === foe);
     if (q) return open(x, y, FOES[q.kind].name, `체력 ${q.hp}/${FOES[q.kind].hp}`, { foe: q });
-    if (p) return open(x, y, nameOf(p.id), level(rel(w, 'me', p.id)), { p });
+    if (p) return open(x, y, nameOf(p.id), level(rel(w, 'me', p.id)), { p }, p.id === 'me' ? '' : mind(w, p.id)); // 속마음
     const f = w.furn.find((q) => q.id === id);
     if (f && choices(w, { f }).length) return open(x, y, KINDS[f.kind].name, '', { f });
     if (exit) return open(x, y, my.place === 'home' || my.place === 'tavern' ? '문' : PLACES[exit].name, '', { exit });

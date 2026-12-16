@@ -1,5 +1,6 @@
 // 사람에게 하는 일: 같이 밥 먹기, 선물하기, 파티 제안, 따지기, 헤어지기
 import { note } from './news';
+import { chip } from './wish';
 import type { Npc } from '../data/folk';
 import { ASK, DEAL, type Reply } from '../data/lines';
 import { metLately, dine } from './live';
@@ -58,6 +59,7 @@ export function dealt(w: World, m: Person, q: Person, d: Deal): void {
       reply('gift');
       log(w, `${n}에게 선물을 줬다.`, ['me', id], 1);
       note(w, 'gift', 'me', { b: id });
+      chip(w, id, GIFT);
       return;
     case 'ask':
       if (rel(w, 'me', id) + stat(w, 'cha') * 5 + rnd(w) * 20 >= JOIN) {

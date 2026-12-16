@@ -8,6 +8,7 @@ import { stop, walkTo } from './act';
 import { walkable, type Grid } from './path';
 import { listed, wrap } from './tale';
 import { note } from './news';
+import { slewWith } from './wish';
 import { DT, J, bond, gearOf, grid, has, hpOf, log, lvOf, mate, maxHp, maxHpOf, nameOf, pick, rnd, say, setHp, sheet, statOf, type Fight, type Foe, type Person, type Side, type World } from './world';
 export { hpOf, lvOf, maxHp, maxHpOf, spawn } from './world';
 
@@ -88,6 +89,7 @@ function win(w: World, team: Person[]): void {
   const { won, got, side } = w.fight!;
   const big = won.find((k) => k === 'dragon' || k === 'king');
   if (big) note(w, 'boss', 'me', { f: big });
+  if (big === 'king') slewWith(w, team.map((p) => p.id));
   else if (won.length) note(w, 'hunt', 'me', { f: won[0] }); // 하루 한 번
   leave(w, team);
   log(w, `${J(listed(won), '을', '를')} 물리치고 은화 ${got}닢을 주웠다.`, ['me'], 1);

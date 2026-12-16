@@ -12,8 +12,8 @@ import { createWorld, maxHp, me, pk, rel, type Person, type World } from './worl
 
 const put = (w: World, p: Person, place: PlaceId, x: number, z: number) => { stop(w, p); Object.assign(p, { place, x: x + 0.5, z: z + 0.5, hidden: '' }); };
 // 둘째 날 정오, 나와 q가 한곳에 있다. q는 가만히 서 있고, 아직 누구와도 사이가 없다
-function meet(id: Npc = 'sera', place: PlaceId = 'village', o: Partial<Hero> = {}): { w: World; m: Person; q: Person } {
-  const w = createWorld(1, { ...DRAFT, name: '나린', traits: ['brave', 'kind'], silver: 100, ...o });
+function meet(id: Npc = 'sera', place: PlaceId = 'village', o: Partial<Hero> = {}, seed = 1): { w: World; m: Person; q: Person } {
+  const w = createWorld(seed, { ...DRAFT, name: '나린', traits: ['brave', 'kind'], silver: 100, ...o });
   until(w, 2, 12);
   const m = me(w)!;
   const q = w.people.find((p) => p.id === id)!;
@@ -24,6 +24,10 @@ function meet(id: Npc = 'sera', place: PlaceId = 'village', o: Partial<Hero> = {
   w.met = {};
   w.rel = {}; // 아직 아무와도 사이가 없다
   w.fight = null;
+  w.wish = {}; // 아침에 생긴 바람이 따로 움직이지 않게
+  Object.assign(w, { hurt: 0, hp: maxHp(w) / 2 }); // 사냥하러 나가지도, 쉬러 들어가지도 않는다
+  if (w.mates[id]) w.mates[id]!.hurt = 0;
+  q.hidden = '';
   return { w, m, q };
 }
 const deal = (w: World, to: Npc, d: Deal) => { const r = order(w, { k: 'deal', to, d }); run(w, 12); return r; };
@@ -116,7 +120,7 @@ test('낮에 동료는 내가 가는 곳으로 따라온다', () => {
   const { w, m, q } = meet('dorga');
   w.party = ['dorga'];
   order(w, { k: 'go', to: 'tavern' });
-  run(w, 30);
+  run(w, 10); // 따라온 다음에는 저마다 할 일을 한다
   expect([m.place, q.place]).toEqual(['tavern', 'tavern']);
   Object.assign(w, { hurt: 0, hp: maxHp(w) });
   expect(order(w, { k: 'go', to: 'meadow' })).toBeNull();
@@ -124,12 +128,14 @@ test('낮에 동료는 내가 가는 곳으로 따라온다', () => {
   expect([m.place, q.place]).toEqual(['meadow', 'meadow']);
 });
 test('같은 곳에서는 대개 내 곁에 있다', () => {
-  const { w, m, q } = meet('dorga');
-  w.party = ['dorga'];
   let [near, n] = [0, 0];
-  for (const [x, z] of [[24, 17], [3, 8], [20, 11]]) {
-    order(w, { k: 'walk', place: 'village', x, z });
-    for (let i = 0; i < 300; i++) { run(w, 0.1); n++; if (dist(m, q) < 4.5) near++; }
+  for (const seed of [1, 2, 3]) {
+    const { w, m, q } = meet('dorga', 'village', {}, seed);
+    w.party = ['dorga'];
+    for (const [x, z] of [[24, 17], [3, 8], [20, 11]]) {
+      order(w, { k: 'walk', place: 'village', x, z });
+      for (let i = 0; i < 300; i++) { run(w, 0.1); n++; if (dist(m, q) < 4.5) near++; }
+    }
   }
   expect(near / n).toBeGreaterThan(0.6);
 });

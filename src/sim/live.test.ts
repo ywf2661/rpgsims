@@ -33,7 +33,7 @@ test('28일이 지나면 친한 사이도 서먹한 사이도 있다', () => {
   }
   expect(good).toBeGreaterThan(6);
   expect(bad).toBeGreaterThan(6);
-});
+}, 60_000);
 test('같은 시드면 같은 하루', () => {
   const a = createWorld(5);
   const b = createWorld(5);

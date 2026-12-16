@@ -6,6 +6,7 @@ import { CUE, MINE, SOUP, TALK, THANK, type Cue } from '../data/lines';
 import { CHEST, DOORS, GATE, PLACES, wild } from '../data/places';
 import { meet, venture } from './band';
 import { note, topic } from './news';
+import { check, dare, drive, earn, hope } from './wish';
 import { chestLeft, feud, peek } from './den';
 import { brawl, crew, mend } from './fight';
 import { next } from './orders';
@@ -55,6 +56,7 @@ function decide(w: World, p: Person): void {
     if ((h >= NIGHT || h < wakeAt(w, p)) && sleep(w, p)) return;
   }
   if (p.id !== 'me' && (w.party.includes(p.id) || w.guests.includes(p.id)) && follow(w, p)) return;
+  if (p.id !== 'me' && dare(w, p)) return; // 대왕슬라임을 혼자 잡고 싶은 사람
   if (p.id !== 'me' && venture(w, p)) return; // 모험을 떠난 사람은 바깥에서 괴물을 잡는다
   if (wild(p.place)) { if (p.id === 'me') outside(w, p); else travel(w, p, 'village'); return; } // 파티를 떠났거나 모험을 마친 사람은 돌아간다
   const want = wants(w, p).map(([n, name, act]): Want => [n - (name === p.last ? SAME : 0), name, act]).sort((a, b) => b[0] - a[0]);
@@ -88,6 +90,7 @@ function wants(w: World, p: Person): Want[] {
       want.push([n, 'hunt', () => travel(w, p, 'meadow')]);
     }
   }
+  if (p.id !== 'me') want.push(...drive(w, p));
   return want;
 }
 // ── 동료 ──
@@ -171,7 +174,7 @@ export function work(w: World, p: Person, f?: Furn): boolean {
     anim: 'use', dur: 120, mins: true,
     done() {
       p.jobs++;
-      if (p.id !== 'me') return;
+      if (p.id !== 'me') { earn(w, p.id); return; }
       w.gold += WAGE;
       log(w, `게시판 일거리를 마치고 은화 ${WAGE}닢을 받았다.`, ['me'], 1);
     },
@@ -247,6 +250,7 @@ function comeOut(w: World, p: Person): void {
     Object.assign(p, { hidden: '', food: 100, sleep: 100, social: 70 });
     if (p.id !== 'me' && w.mates[p.id]) setHp(w, p.id, maxHpOf(w, p.id)); // 자고 나면 다 낫는다
     if (rnd(w) < 0.5) cue(w, p, 'morning');
+    if (p.id !== 'me') hope(w, p.id);
   } else if (h >= 17.5 || h < 9) {
     Object.assign(p, { hidden: '', food: 30 + rnd(w) * 15, sleep: 60, social: 40 + rnd(w) * 15 });
     cue(w, p, 'back');
@@ -387,6 +391,7 @@ export function tick(w: World): void {
     step(p, min);
   }
   if (my) { peek(w, my); feud(w, my); meet(w, my); sickbed(w, my); }
+  check(w);
   for (const k in w.rel) w.rel[k] *= 1 - min * 0.0001; // 놔두면 하루에 1할 남짓 0으로 돌아간다
   if ((w.beat -= DT) <= 0) { w.beat = 1.7; talk(w); }
 }

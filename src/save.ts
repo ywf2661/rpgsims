@@ -5,6 +5,7 @@ import { STATS, isHero } from './data/hero';
 import { PLACES, type PlaceId } from './data/places';
 import { at } from './sim/act';
 import { KINDS, NEWS_MAX, type News, type NewsK } from './sim/news';
+import { WISHES, type Wish, type WishK } from './sim/wish';
 import { LOG_MAX, createWorld, dawn, grid, maxHp, person, pk, spawn, type Id, type Log, type Person, type World } from './sim/world';
 
 const VERSION = 1;
@@ -16,7 +17,7 @@ const IDS: Id[] = [...FOLK, 'me'];
 export function encode(w: World): string {
   return JSON.stringify({
     v: VERSION, seed: w.seed, t: w.t, day: w.day, hero: w.hero, gold: w.gold, spent: w.spent, rel: w.rel, log: w.log, told: w.told, met: w.met,
-    hp: w.hp, lv: w.lv, xp: w.xp, up: w.up, hurt: w.hurt, slain: w.slain, dawn: w.dawn, trip: w.trip, gear: w.gear, potion: w.potion, party: w.party, gift: w.gift, asked: w.asked, mates: w.mates, loot: w.loot, soup: w.soup, been: w.been, news: w.news,
+    hp: w.hp, lv: w.lv, xp: w.xp, up: w.up, hurt: w.hurt, slain: w.slain, dawn: w.dawn, trip: w.trip, gear: w.gear, potion: w.potion, party: w.party, gift: w.gift, asked: w.asked, mates: w.mates, loot: w.loot, soup: w.soup, been: w.been, news: w.news, wish: w.wish, wished: w.wished,
     people: w.people.map(({ id, place, x, z, hidden, food, sleep, social, jobs, treat }) => ({ id, place, x, z, hidden, food, sleep, social, jobs, treat })),
   });
 }
@@ -72,8 +73,15 @@ export function decode(raw: string): World | null {
   const keys = ['day', 'k', 'a', 'b', 'c', 'f', 'to', 'knows', 'said', 'loud'];
   if (!Array.isArray(news) || news.length > NEWS_MAX || !news.every((n) => obj(n) && Object.keys(n).every((k) => keys.includes(k)) && int(n.day, 1, day) && KINDS.includes(n.k as NewsK) && isId(n.a) && [n.b, n.c].every((x) => x === undefined || isId(x)) && (n.f === undefined || Object.hasOwn(FOES, String(n.f))) && ids(n.to) && ids(n.knows) && ids(n.said) && (n.loud === undefined || n.loud === true))) return null;
 
+  // 바람이 생기기 전의 저장에는 없는 값
+  const { wish = {}, wished = {} } = d;
+  const folk = (v: unknown, ok: (x: Record<string, unknown>) => boolean) => obj(v) && Object.entries(v).every(([k, x]) => FOLK.includes(k as Npc) && ok(x as Record<string, unknown>));
+  const wkeys = ['k', 'to', 'n', 'day', 'tried', 'help'];
+  if (!folk(wish, (h) => obj(h) && Object.keys(h).every((k) => wkeys.includes(k)) && WISHES.includes(h.k as WishK) && (h.to === undefined || isId(h.to)) && ((h.k === 'friend' || h.k === 'mend') === (h.to !== undefined)) && int(h.n, 0, 999) && int(h.day, 1, day) && (h.tried === undefined || int(h.tried, 1, day + 1)) && (h.help === undefined || h.help === true))) return null;
+  if (!folk(wished, (x) => int(x, 1, day))) return null;
+
   const w = createWorld(1, d.hero);
-  Object.assign(w, { seed: d.seed, t, day, gold: d.gold, spent: d.spent, rel: d.rel, log: d.log as Log[], told: d.told, met: d.met, lv, xp, up, hurt, slain, trip, gear, potion, party, gift, asked, mates, loot, soup, been, news: news as News[] });
+  Object.assign(w, { seed: d.seed, t, day, gold: d.gold, spent: d.spent, rel: d.rel, log: d.log as Log[], told: d.told, met: d.met, lv, xp, up, hurt, slain, trip, gear, potion, party, gift, asked, mates, loot, soup, been, news: news as News[], wish: wish as Partial<Record<Npc, Wish>>, wished: wished as Partial<Record<Npc, number>> });
   w.dawn = sun ?? dawn(w);
   if (hp !== undefined && !num(hp, 0, maxHp(w))) return null;
   w.hp = hp ?? maxHp(w);

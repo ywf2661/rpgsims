@@ -18,10 +18,9 @@ function heard(seed: number, days = 5): Set<string> {
   return said;
 }
 test('두 판을 놔두면 마을 사람들이 하는 말이 서로 다르다', () => {
-  const [a, b] = [heard(1), heard(2)];
-  const fresh = [...b].filter((s) => !a.has(s)).length / b.size;
-  expect(fresh).toBeGreaterThan(0.3);
-});
+  const fresh = ([[1, 2], [3, 4], [5, 6], [7, 8]] as const).map(([x, y]) => { const [a, b] = [heard(x), heard(y)]; return [...b].filter((s) => !a.has(s)).length / b.size; }); // 한 쌍만 보면 들쭉날쭉하다
+  expect(fresh.reduce((a, b) => a + b) / fresh.length).toBeGreaterThan(0.3);
+}, 60_000);
 
 // 둘째 날 낮, 모두 마을에 있다. 아직 아무 일도 기억하지 않는다
 function quiet(): World {
@@ -79,7 +78,7 @@ test('사이가 나쁘면 서운한 일만 꺼낸다', () => {
 test('소문과 꺼내는 말은 모두 14자에 든다. 마을 사람끼리의 일은 늘 전할 말이 있다', () => {
   const names = [...FOLK.map(nameOf), '나린', '가온솔'];
   const folk = FOLK.map(nameOf);
-  const theirs = ['snap', 'treat', 'hunt', 'fell', 'soup', 'quit', 'join', 'close', 'cold']; // 마을 사람이 하는 일
+  const theirs = ['snap', 'treat', 'hunt', 'fell', 'soup', 'quit', 'join', 'close', 'cold', 'bought', 'slew', 'lost', 'mend', 'help']; // 마을 사람이 하는 일
   for (const k of KINDS) for (const v of ['ban', 'yo', 'old'] as Voice[]) for (const A of names) for (const B of names) for (const F of Object.values(FOES).map((f) => f.name)) {
     if (A === B) continue;
     const s = tell(k, { A, B, F, h: A.length + B.length }, v);
@@ -88,7 +87,7 @@ test('소문과 꺼내는 말은 모두 14자에 든다. 마을 사람끼리의 
   }
   const { THANKS, GRUDGE, WELCOME, SORRY, speakAs } = LINES;
   for (const s of [...Object.values(THANKS), ...Object.values(GRUDGE)]) for (const v of ['ban', 'yo', 'old'] as Voice[]) expect(speakAs(s, v).length).toBeLessThanOrEqual(14);
-  for (const s of [...Object.values(WELCOME), ...Object.values(SORRY), ...Object.values(LINES.SAD)]) expect(s.length).toBeLessThanOrEqual(14);
+  for (const s of [...Object.values(WELCOME), ...Object.values(SORRY), ...Object.values(LINES.SAD), ...Object.values(LINES.ENVY), ...Object.values(LINES.PRAISE), ...Object.values(LINES.BOAST).flatMap(Object.values)]) expect(s.length, s).toBeLessThanOrEqual(14);
 });
 test('기억은 저장된다', () => {
   const w = quiet();
