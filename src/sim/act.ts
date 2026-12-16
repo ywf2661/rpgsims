@@ -1,0 +1,123 @@
+// 몸을 움직이는 것들: 자리 맡기, 걷기, 장소 옮기기, 멈추기
+import { KINDS, type Kind } from '../data/furniture';
+import { PLACES, type PlaceId } from '../data/places';
+import { findPath, type Cell } from './path';
+import { DT, grid, rel, rnd, slot, type Act, type Furn, type Person, type World } from './world';
+
+const SPEED = 2.1; // 걷는 속도(칸/초)
+
+export const at = (p: Person): Cell => [Math.max(0, Math.min(PLACES[p.place].w - 1, Math.floor(p.x))), Math.max(0, Math.min(PLACES[p.place].h - 1, Math.floor(p.z)))];
+export const asleep = (p: Person) => { const s = p.steps[0]; return !!s && 'bed' in s && !!s.bed && !!s.on; };
+const here = (p: Person, q: Person) => !q.hidden && q.place === p.place;
+export const near = (w: World, p: Person, r: number) => w.people.filter((q) => q !== p && here(p, q) && Math.hypot(q.x - p.x, q.z - p.z) < r);
+// 빈 자리들
+export const find = (w: World, place: PlaceId, kind: Kind): [Furn, number][] =>
+  w.furn.filter((f) => f.kind === kind && f.place === place).flatMap((f) => f.by.flatMap((b, i): [Furn, number][] => (b ? [] : [[f, i]])));
+
+export function walkTo(w: World, p: Person, to: Cell): boolean {
+  const path = findPath(grid(w, p.place), at(p), to);
+  if (path) p.steps.push({ k: 'walk', path });
+  return !!path;
+}
+// 자리를 맡고 걸어가서 쓴다. 길이 없으면 아무것도 안 하고 false
+export function go(w: World, p: Person, f: Furn, i: number, act: Act): boolean {
+  if (f.place !== p.place || !walkTo(w, p, slot(f, i).cell)) return false;
+  f.by[i] = p.id;
+  p.steps.push({ k: 'use', f, i, ...act });
+  return true;
+}
+// 문으로 걸어가 다른 장소로 간다. 바로 이어지지 않으면 마을을 거친다
+export function travel(w: World, p: Person, to: PlaceId): boolean {
+  let [from, cell] = [p.place, at(p)];
+  const legs: Person['steps'] = [];
+  while (from !== to) {
+    const exits = PLACES[from].exits;
+    const e = exits.find((x) => x.to === to) ?? exits.find((x) => x.to === 'village');
+    const path = e && findPath(grid(w, from), cell, e.cell);
+    if (!path) return false;
+    legs.push({ k: 'walk', path }, { k: 'do', run() { Object.assign(p, { place: e.to, x: e.arrive[0] + 0.5, z: e.arrive[1] + 0.5 }); } });
+    [from, cell] = [e.to, e.arrive];
+  }
+  p.steps.push(...legs);
+  return true;
+}
+// 다른 사람 바로 옆 빈 칸까지 가는 길
+export function beside(w: World, p: Person, q: Person): Cell[] | null {
+  if (!here(p, q)) return null;
+  const g = grid(w, p.place);
+  const [x, z] = at(q);
+  for (const [a, b] of [[0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [0, 2], [0, -2]]) {
+    const path = findPath(g, at(p), [x + a, z + b]);
+    if (path) return path;
+  }
+  return null;
+}
+// 앉을 자리: 친한 사람 옆이 좋고, 싫은 사람 옆은 피한다. 멀면 덜 좋다
+export function seat(w: World, p: Person, table: boolean): [Furn, number] | null {
+  let best: [Furn, number] | null = null;
+  let top = -Infinity;
+  for (const f of w.furn) {
+    if (f.place !== p.place || !KINDS[f.kind][table ? 'table' : 'seat']) continue;
+    f.by.forEach((b, i) => {
+      if (b) return;
+      const s = slot(f, i);
+      let v = -Math.hypot(s.x - p.x, s.z - p.z) * 0.6 + rnd(w) * 2;
+      for (const q of w.people) {
+        if (q === p || q.place !== p.place || !q.seat || Math.hypot(q.seat.x - s.x, q.seat.z - s.z) >= 2.5) continue;
+        const r = rel(w, p.id, q.id);
+        v += (r < -12 ? r * 0.2 : 2 + r * 0.08) * (table ? 1 : 1.6);
+      }
+      if (v > top) { top = v; best = [f, i]; }
+    });
+  }
+  return best;
+}
+// 쓰던 자리에서 내려와 그 앞에 선다
+function getOff(p: Person): void {
+  if (!p.on) return;
+  const [x, z] = slot(p.on.f, p.on.i).cell;
+  Object.assign(p, { x: x + 0.5, z: z + 0.5 });
+  p.on.f.by[p.on.i] = null;
+  p.on = null;
+}
+// 하던 일을 그만둔다. 다음 틱에 할 일을 새로 고른다
+export function stop(w: World, p: Person): void {
+  getOff(p);
+  for (const f of w.furn) f.by.forEach((b, i) => { if (b === p.id) f.by[i] = null; });
+  Object.assign(p, { steps: [], seat: null, anim: 'idle', hold: null, bowl: false });
+}
+
+// 지금 하는 일을 한 틱만큼. min: 흐른 게임 시간(분)
+export function step(p: Person, min: number): void {
+  const s = p.steps[0];
+  if (!s) return;
+  if (s.k === 'walk') return walk(p, s);
+  if (s.k === 'do') { p.steps.shift(); return s.run(); }
+  if (!s.on) {
+    s.on = true;
+    s.left = s.dur;
+    if (s.k === 'use') { const q = slot(s.f, s.i); Object.assign(p, { x: q.x, z: q.z, dir: q.dir, on: { f: s.f, i: s.i } }); }
+    else if (s.face) p.dir = Math.atan2(s.face.x - p.x, s.face.z - p.z);
+    p.hold = s.hold ?? null;
+    s.start?.();
+  }
+  p.anim = s.anim;
+  s.left! -= s.mins ? min : DT;
+  if (s.left! > 0 || p.steps[0] !== s) return; // 하던 일이 끊겼으면 done을 부르지 않는다
+  p.steps.shift();
+  if (s.k === 'use') getOff(p);
+  Object.assign(p, { seat: null, hold: null, anim: 'idle' });
+  s.done?.();
+}
+function walk(p: Person, s: { path: Cell[]; i?: number }): void {
+  s.i ??= 1;
+  const c = s.path[s.i];
+  if (!c) { p.steps.shift(); p.anim = 'idle'; return; }
+  const [tx, tz] = [c[0] + 0.5, c[1] + 0.5];
+  const [dx, dz] = [tx - p.x, tz - p.z];
+  const d = Math.hypot(dx, dz);
+  const m = SPEED * DT;
+  p.anim = p.bowl ? 'carry' : 'walk';
+  if (d > 0.01) p.dir = Math.atan2(dx, dz);
+  if (d <= m) { p.x = tx; p.z = tz; s.i++; } else { p.x += (dx / d) * m; p.z += (dz / d) * m; }
+}

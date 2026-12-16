@@ -1,0 +1,31 @@
+// 장소 표. 새 장소는 여기에 더한다
+import type { Cell } from '../sim/path';
+import type { Kind } from './furniture';
+
+export type PlaceId = 'home' | 'tavern' | 'village';
+export type Exit = { to: PlaceId; cell: Cell; arrive: Cell }; // cell에서 나가면 to의 arrive에 선다
+type Place = {
+  name: string; w: number; h: number;
+  solid: [x: number, z: number, w: number, d: number][]; // 건물
+  exits: Exit[];
+  furn: [kind: Kind, x: number, z: number, r: number][]; // r: 90도씩 돌린 횟수
+};
+export const PLACES: Record<PlaceId, Place> = {
+  home: {
+    name: '내 집', w: 8, h: 7, solid: [],
+    exits: [{ to: 'village', cell: [3, 0], arrive: [4, 16] }],
+    furn: [['bed', 0, 0, 0], ['pot', 5, 0, 0], ['small', 4, 4, 0]],
+  },
+  tavern: {
+    name: '주점', w: 12, h: 9, solid: [],
+    exits: [{ to: 'village', cell: [10, 0], arrive: [5, 5] }],
+    furn: [['counter', 1, 0, 0], ['keg', 5, 0, 0], ['long', 1, 3, 0], ['long', 6, 3, 0], ['small', 10, 4, 0], ['bench', 1, 8, 2], ['bench', 6, 8, 2]],
+  },
+  village: {
+    name: '마을', w: 28, h: 20, solid: [[2, 1, 7, 4], [11, 1, 4, 3], [17, 1, 4, 3], [22, 1, 4, 3], [2, 12, 5, 4]],
+    exits: [{ to: 'tavern', cell: [5, 5], arrive: [10, 0] }, { to: 'home', cell: [4, 16], arrive: [3, 0] }],
+    furn: [['board', 9, 7, 0], ['stall', 15, 7, 0], ['stall', 20, 7, 0], ['bench', 13, 12, 0], ['bench', 13, 15, 2], ['dummy', 21, 13, 0], ['dummy', 24, 13, 0]],
+  },
+};
+export const DOORS: Cell[] = [[12, 4], [18, 4], [23, 4]]; // 마을 사람 집의 문. 한 집에 둘씩 산다
+export const GATE: Cell = [27, 10]; // 모험을 떠나고 돌아오는 길

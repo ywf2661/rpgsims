@@ -1,0 +1,128 @@
+// 세계의 상태와 그것을 읽고 고치는 작은 함수들. 화면은 모른다. 같은 시드와 같은 지시면 같은 결과
+import { KINDS, type Kind } from '../data/furniture';
+import { PLACES, type PlaceId } from '../data/places';
+import type { Cell, Grid } from './path';
+
+export const DT = 0.1; // 한 틱(실제 초)
+export type Id = string;
+export type Anim = 'idle' | 'fold' | 'walk' | 'carry' | 'sit' | 'use' | 'lay' | 'kata' | 'sword' | 'talk';
+export type Hold = 'weapon' | 'bowl';
+export type Furn = { id: number; place: PlaceId; kind: Kind; x: number; z: number; r: number; by: (Id | null)[] };
+// 자리에서 하는 일. dur은 실제 초, mins면 게임 시간(분)
+export type Act = {
+  anim: Anim; dur: number; mins?: true; bed?: true; eat?: true; hold?: Hold;
+  start?(): void; done?(): void;
+  on?: boolean; left?: number;
+};
+// 걸음은 저장하지 않는다
+export type Step =
+  | { k: 'walk'; path: Cell[]; i?: number }
+  | ({ k: 'use'; f: Furn; i: number } & Act)
+  | ({ k: 'stay'; face?: Person } & Act)
+  | { k: 'do'; run(): void }; // 한 번에 끝나는 일
+export type Person = {
+  id: Id; place: PlaceId; x: number; z: number; dir: number;
+  food: number; sleep: number; social: number;
+  steps: Step[]; on: { f: Furn; i: number } | null; seat: { x: number; z: number } | null;
+  anim: Anim; hold: Hold | null; bowl: boolean;
+  say: string; sayT: number; later: { t: number; text: string } | null; talkT: number;
+  hidden: '' | 'home' | 'away'; // home: 자기 집 안, away: 모험을 떠났다
+};
+export type Log = { day: number; at: string; text: string; ids: Id[]; tone: -1 | 0 | 1 };
+export type World = {
+  seed: number; t: number; day: number; // t: 첫날 0시부터 흐른 분
+  people: Person[]; furn: Furn[]; rel: Record<string, number>; log: Log[];
+  told: Record<string, number>; // 사이가 바뀐 문장을 마지막으로 적은 날
+};
+export const LOG_MAX = 60;
+
+// 가구만 있고 사람은 없는 세계
+export function bare(seed = 7): World {
+  let id = 1;
+  const furn = (Object.keys(PLACES) as PlaceId[]).flatMap((place) => PLACES[place].furn.map(([kind, x, z, r]): Furn => ({ id: id++, place, kind, x, z, r, by: KINDS[kind].slots.map(() => null) })));
+  return { seed, t: 17.4 * 60, day: 1, people: [], furn, rel: {}, log: [], told: {} };
+}
+export const person = (id: Id, place: PlaceId, [x, z]: Cell): Person => ({
+  id, place, x: x + 0.5, z: z + 0.5, dir: 0, food: 60, sleep: 80, social: 50, steps: [], on: null, seat: null, anim: 'idle', hold: null, bowl: false,
+  say: '', sayT: 0, later: null, talkT: 0, hidden: '',
+});
+
+// ── 우연과 시계 ──
+export function rnd(w: World): number {
+  w.seed = (w.seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(w.seed ^ (w.seed >>> 15), 1 | w.seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+export const pick = <T>(w: World, a: readonly T[]): T => a[Math.floor(rnd(w) * a.length)];
+export const hour = (w: World) => (w.t / 60) % 24;
+export function clock(w: World): string {
+  const h = Math.floor(hour(w));
+  const m = Math.floor((w.t % 60) / 10) * 10;
+  return `${h < 6 ? '새벽' : h < 12 ? '아침' : h < 17 ? '낮' : h < 21 ? '저녁' : '밤'} ${h % 12 || 12}시${m ? ` ${m}분` : ''}`;
+}
+
+// ── 말과 일지 ──
+// 조사: J('핀', '이', '가') → 핀이. '나'는 '내가'가 된다. 한글로 끝나지 않으면 둘 다 적는다
+export function J(word: string, a: string, b: string): string {
+  if (b === '가' && /(^| )나$/.test(word)) return `${word.slice(0, -1)}내가`;
+  const c = word.charCodeAt(word.length - 1) - 0xac00;
+  return c >= 0 && c < 11172 ? word + (c % 28 ? a : b) : `${word}${a}(${b})`;
+}
+export const nameOf = (id: Id) => (id === 'me' ? '나' : id);
+// 둘이면 "핀과 세라", 셋이면 "핀, 세라, 로웬"
+export function names(ps: Person[]): string {
+  const a = ps.map((p) => nameOf(p.id));
+  return a.length === 2 ? `${J(a[0], '과', '와')} ${a[1]}` : a.join(', ');
+}
+export function log(w: World, text: string, ids: Id[] = [], tone: -1 | 0 | 1 = 0): void {
+  w.log.unshift({ day: w.day, at: clock(w), text, ids, tone });
+  if (w.log.length > LOG_MAX) w.log.pop();
+}
+export function say(p: Person, text: string, t = 3.2): void {
+  p.say = text;
+  p.sayT = t;
+  p.later = null;
+}
+
+// ── 사이 ──
+const LEVELS: [number, string][] = [[60, '단짝'], [25, '친구'], [-12, '아는 사이'], [-45, '서먹한 사이'], [-Infinity, '앙숙']];
+export const level = (v: number) => LEVELS.find(([n]) => v >= n)![1];
+export const pk = (a: Id, b: Id) => [a, b].sort().join('-');
+export const rel = (w: World, a: Id, b: Id) => w.rel[pk(a, b)] ?? 0;
+export function bond(w: World, a: Id, b: Id, d: number): void {
+  const k = pk(a, b);
+  const v = w.rel[k] ?? 0;
+  const n = Math.max(-100, Math.min(100, v + d));
+  const l = level(n);
+  w.rel[k] = n;
+  if (l === level(v) || w.day - (w.told[k + l] ?? -9) < 4) return; // 같은 말은 나흘에 한 번만
+  w.told[k + l] = w.day;
+  const up = n > v;
+  const two = `${J(nameOf(a), '과', '와')} ${nameOf(b)}`;
+  log(w, l === '아는 사이' ? `${two}, ${up ? '서먹함이 좀 풀렸다.' : '예전만 못하다.'}` : `${J(two, '이', '가')} ${J(l, '이', '가')} 됐다.`, [a, b], up ? 1 : -1);
+}
+
+// ── 가구 자리 ──
+const rot = (x: number, z: number, r: number) => (r === 0 ? [x, z] : r === 1 ? [z, -x] : r === 2 ? [-x, -z] : [-z, x]);
+export const size = (f: Pick<Furn, 'kind' | 'r'>): [number, number] => (f.r % 2 ? [KINDS[f.kind].d, KINDS[f.kind].w] : [KINDS[f.kind].w, KINDS[f.kind].d]);
+export function center(f: Furn): [number, number] {
+  const [w, d] = size(f);
+  return [f.x + w / 2, f.z + d / 2];
+}
+// 자리의 실제 위치와 바라보는 쪽, 거기 가려면 서야 하는 칸
+export function slot(f: Furn, i: number): { x: number; z: number; dir: number; cell: Cell } {
+  const [x, z, dir, sx, sz] = KINDS[f.kind].slots[i];
+  const [cx, cz] = center(f);
+  const a = rot(x, z, f.r);
+  const b = rot(sx, sz, f.r);
+  return { x: cx + a[0], z: cz + a[1], dir: dir * 2 * Math.PI + (f.r * Math.PI) / 2, cell: [Math.floor(cx + b[0]), Math.floor(cz + b[1])] };
+}
+export function grid(w: World, place: PlaceId): Grid {
+  const P = PLACES[place];
+  const blocked = new Uint8Array(P.w * P.h);
+  const block = (x: number, z: number, a: number, b: number) => { for (let j = z; j < z + b; j++) blocked.fill(1, j * P.w + x, j * P.w + x + a); };
+  for (const s of P.solid) block(...s);
+  for (const f of w.furn) if (f.place === place) block(f.x, f.z, ...size(f));
+  return { w: P.w, h: P.h, blocked };
+}
