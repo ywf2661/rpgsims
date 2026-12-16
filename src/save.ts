@@ -51,7 +51,7 @@ export function decode(raw: string): World | null {
 
   // 파티가 생기기 전의 저장에는 없는 값들
   const { party = [], gift = {}, asked = {}, mates = {} } = d;
-  if (!all(mates, (k, v) => FOLK.includes(k as Npc) && obj(v) && Object.keys(v).every((k) => ['lv', 'xp', 'hp', 'hurt', 'soup'].includes(k)) && int(v.lv, 1, 5) && int(v.xp, 0, 1e6) && num(v.hp, 0, 200) && num(v.hurt, 0, t + 2880) && (v.soup === undefined || num(v.soup, 0, t + 2880)))) return null;
+  if (!all(mates, (k, v) => FOLK.includes(k as Npc) && obj(v) && Object.keys(v).every((k) => ['lv', 'xp', 'hp', 'hurt', 'soup', 'weapon', 'armor'].includes(k)) && int(v.lv, 1, 5) && int(v.xp, 0, 1e6) && num(v.hp, 0, 200) && num(v.hurt, 0, t + 2880) && (v.soup === undefined || num(v.soup, 0, t + 2880)) && [v.weapon, v.armor].every((g) => g === undefined || int(g, 0, 2)))) return null;
   if (!Array.isArray(party) || party.length > 2 || new Set(party).size !== party.length || !party.every((v) => FOLK.includes(v as Npc))) return null;
   if (![gift, asked].every((o) => all(o, (k, v) => FOLK.includes(k as Npc) && int(v, 1, day)))) return null;
 

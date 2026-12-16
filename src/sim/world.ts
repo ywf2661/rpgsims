@@ -46,7 +46,7 @@ export type Side = { foe: number | null; pick: boolean; cd: number; lag: number;
 export type Fight = { side: Partial<Record<Id, Side>>; own: boolean; guard: number; cool: number; wall: number; won: FoeKind[]; got: number; cover: Npc | null; hold: Npc | null };
 export type Ask = 'chest' | 'lair'; // 보물 상자 앞, 던전 주인의 방 앞
 // 동료가 된 적 있는 마을 사람의 싸움 기록. hurt: 다 나을 때(t), 0이면 멀쩡하다. soup: 내가 국을 가져다준 다침(hurt)
-export type Mate = { lv: number; xp: number; hp: number; hurt: number; soup?: number };
+export type Mate = { lv: number; xp: number; hp: number; hurt: number; soup?: number; weapon?: number; armor?: number }; // weapon, armor: 내가 사 준 장비 단계(0~2)
 export type Log = { day: number; at: string; text: string; ids: Id[]; tone: -1 | 0 | 1; won?: { cave: boolean; kinds: FoeKind[] } }; // won: 나들이에서 이긴 싸움(돌아오면 묶는다)
 export type World = {
   seed: number; t: number; day: number; // t: 첫날 0시부터 흐른 분
@@ -101,7 +101,8 @@ export const mate = (w: World, id: Npc): Mate => (w.mates[id] ??= { lv: 1, xp: 0
 export const lvOf = (w: World, id: Id) => (id === 'me' ? w.lv : mate(w, id).lv);
 // 동료는 레벨이 오를 때마다 직업 스탯이 1씩 오른다
 export const statOf = (w: World, id: Id, k: Stat) => (id === 'me' ? stat(w, k) : CAST[id].stats[k] + (k === JOBS[CAST[id].job].stat ? lvOf(w, id) - 1 : 0));
-export const maxHpOf = (w: World, id: Id) => (id === 'me' ? maxHp(w) : 20 + statOf(w, id, 'vit') * 5 + lvOf(w, id) * 4);
+export const gearOf = (w: World, id: Id, k: 'weapon' | 'armor') => (id === 'me' ? w.gear[k] : mate(w, id)[k] ?? 0);
+export const maxHpOf = (w: World, id: Id) => (id === 'me' ? maxHp(w) : 20 + statOf(w, id, 'vit') * 5 + lvOf(w, id) * 4 + gearOf(w, id, 'armor') * 8);
 export const hpOf = (w: World, id: Id) => (id === 'me' ? w.hp : mate(w, id).hp);
 export function setHp(w: World, id: Id, v: number): void { const n = Math.max(0, Math.min(maxHpOf(w, id), v)); if (id === 'me') w.hp = n; else mate(w, id).hp = n; }
 // 오늘 잡지 않은 괴물을 제자리에 둔다
