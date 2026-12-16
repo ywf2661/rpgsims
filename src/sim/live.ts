@@ -41,7 +41,7 @@ function wants(w: World, p: Person): Want[] {
   const t = (k: Parameters<typeof has>[2], n: number) => (has(w, p, k) ? n : 0);
   const want: Want[] = [
     [14 + rnd(w) * 14, '', () => stroll(w, p)],
-    [(88 - p.social) * 0.9 + rnd(w) * 14 + (p.place === 'tavern' && h >= 17 ? 40 : 0), '', () => sit(w, p)],
+    [(88 - p.social) * 0.9 + rnd(w) * 14 + (p.place === 'tavern' && h >= 17 ? 40 : 0), p.place === 'village' ? 'sit' : '', () => sit(w, p)],
     [10 + rnd(w) * 10 + t('talky', 30), 'chat', () => visit(w, p)],
   ];
   const hungry = p.food < HUNGRY;
