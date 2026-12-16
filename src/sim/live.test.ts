@@ -1,15 +1,16 @@
 import { expect, test } from 'vitest';
 import { FOLK } from '../data/folk';
+import { wild } from '../data/places';
 import { away, serve, ticksFor } from './live';
 import { run, until, watch } from './testkit';
 import { createWorld } from './world';
 
-test('낮에는 넷이 나와 있고, 저녁에는 주점에 모이고, 밤에는 집에 있다', () => {
+test('낮에는 넷이 마을에, 둘은 모험을 나가 있고, 저녁에는 주점에 모이고, 밤에는 집에 있다', () => {
   const w = createWorld(1);
   for (let d = 2; d <= 5; d++) {
     until(w, d, 13);
-    expect(w.people.filter((p) => p.hidden === 'away').map((p) => p.id)).toEqual(FOLK.filter((id) => away(w, id)));
-    expect(w.people.filter((p) => !p.hidden)).toHaveLength(4);
+    expect(w.people.filter((p) => wild(p.place)).map((p) => p.id)).toEqual(FOLK.filter((id) => away(w, id)));
+    expect(w.people.filter((p) => !p.hidden && !wild(p.place))).toHaveLength(4);
     until(w, d, 19.5);
     expect(w.people.filter((p) => p.place === 'tavern' && !p.hidden).length).toBeGreaterThanOrEqual(3);
     until(w, d + 1, 2);

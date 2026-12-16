@@ -4,10 +4,10 @@ import { DRAFT } from '../data/hero';
 import { decode, encode } from '../save';
 import { stop } from './act';
 import { atlas, order } from './orders';
-import { run } from './testkit';
+import { alone, run } from './testkit';
 import { createWorld, me, type World } from './world';
 
-const fresh = () => { const w = createWorld(1, { ...DRAFT, name: '나린', traits: ['brave', 'kind'] }); w.t = 600; return w; };
+const fresh = () => { const w = createWorld(1, { ...DRAFT, name: '나린', traits: ['brave', 'kind'] }); w.t = 600; return alone(w); };
 const why = (w: World) => Object.fromEntries(atlas(w).map((a) => [a.to, a.why]));
 
 test('처음에는 집, 주점, 마을만 안다. 지금 있는 곳과 가 본 적 없는 곳은 못 고른다', () => {

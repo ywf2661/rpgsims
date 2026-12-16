@@ -8,7 +8,7 @@ import { decode, encode } from '../save';
 import { choose } from './den';
 import { maxHp, maxHpOf, retreat, spawn } from './fight';
 import { order } from './orders';
-import { run } from './testkit';
+import { alone, run } from './testkit';
 import { createWorld, grid, me, type World } from './world';
 
 const hero = (traits: Trait[], more: Partial<Hero> = {}): Hero => ({ ...DRAFT, name: '나린', traits, ...more });
@@ -24,6 +24,7 @@ function at(seed: number, place: 'meadow' | 'cave1' | 'cave2', x: number, z: num
   }
   w.dawn = 1;
   spawn(w);
+  alone(w);
   return w;
 }
 const finish = (w: World) => { for (let i = 0; i < 1200 && w.fight; i++) run(w, 0.5); };
@@ -218,7 +219,7 @@ test('놔두면 동료와 함께일 때 던전에도 가고, 혼자서는 안 �
       while (w.day <= 4) {
         run(w, 0.1);
         if (w.plea) w.plea = null;
-        if (w.ask) choose(w, ({ chest: 'careful', lair: 'go', share: 'even', quarrel: 'calm' } as const)[w.ask]);
+        if (w.ask) choose(w, ({ chest: 'careful', lair: 'go', share: 'even', quarrel: 'calm', meet: 'greet' } as const)[w.ask]);
         if (m.place === 'cave1' && was !== 'cave1') n++;
         was = m.place;
       }

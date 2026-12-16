@@ -4,7 +4,7 @@ import { FOLK } from '../data/folk';
 import { DRAFT, type Hero, type Trait } from '../data/hero';
 import { order } from './orders';
 import { tick } from './live';
-import { watch } from './testkit';
+import { reply, watch } from './testkit';
 import { createWorld, hour, me, rel, type World } from './world';
 
 const PAIRS: [Trait, Trait][] = [['timid', 'greedy'], ['brave', 'hot'], ['kind', 'talky'], ['quiet', 'easy']];
@@ -42,6 +42,7 @@ function court(w: World, id: (typeof FOLK)[number]): number {
       else if (!q.hidden && !order(w, { k: 'talk', to: id })) talks[w.day] = (talks[w.day] ?? 0) + 1;
     }
     tick(w);
+    reply(w);
     best = Math.max(best, rel(w, 'me', id));
   }
   return best;
@@ -66,6 +67,7 @@ function recruit(w: World, id: (typeof FOLK)[number]): number {
       else if ((talks[w.day] ?? 0) < 8 && !order(w, { k: 'talk', to: id })) talks[w.day] = (talks[w.day] ?? 0) + 1;
     }
     tick(w);
+    reply(w);
   }
   return w.party.length ? w.day : 99;
 }

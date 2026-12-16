@@ -4,6 +4,7 @@ import type { Kind } from '../data/furniture';
 import type { Goal, Need } from '../data/hero';
 import { CUE, MINE, SOUP, TALK, THANK, type Cue } from '../data/lines';
 import { CHEST, DOORS, GATE, PLACES, wild } from '../data/places';
+import { meet, venture } from './band';
 import { chestLeft, feud, peek } from './den';
 import { brawl, crew, mend } from './fight';
 import { next } from './orders';
@@ -38,8 +39,7 @@ export function ticksFor(acc: number, dt: number, speed: number): [n: number, ac
   while (acc >= DT - 1e-9) { acc -= DT; n++; }
   return [n, Math.max(0, acc)];
 }
-// 오늘 모험을 떠나는 날인가. 하루에 둘씩 번갈아 간다
-export const away = (w: World, id: Npc) => !w.party.includes(id) && (FOLK.indexOf(id) + w.day) % 3 === 0; // 동료는 따로 떠나지 않는다
+export { away } from './band';
 const wakeAt = (w: World, p: Person) => (has(w, p, 'easy') ? 8.5 : 7);
 const bedAt = (w: World, p: Person) => (has(w, p, 'timid') ? 20 : NIGHT) // 집에 들어갈 때;
 const cue = (w: World, p: Person, c: Cue) => say(p, pick(w, CUE[p.id][c]));
@@ -53,9 +53,9 @@ function decide(w: World, p: Person): void {
     if (p.place !== 'home') { travel(w, p, 'home'); return; }
     if ((h >= NIGHT || h < wakeAt(w, p)) && sleep(w, p)) return;
   }
-  if (p.id !== 'me' && away(w, p.id) && h >= 9 && h < 17) { goHide(w, p, 'away'); return; }
-  if (p.id !== 'me' && w.party.includes(p.id) && follow(w, p)) return;
-  if (wild(p.place)) { if (p.id === 'me') outside(w, p); else travel(w, p, 'village'); return; } // 파티를 떠난 사람은 혼자 돌아간다
+  if (p.id !== 'me' && (w.party.includes(p.id) || w.guests.includes(p.id)) && follow(w, p)) return;
+  if (p.id !== 'me' && venture(w, p)) return; // 모험을 떠난 사람은 바깥에서 괴물을 잡는다
+  if (wild(p.place)) { if (p.id === 'me') outside(w, p); else travel(w, p, 'village'); return; } // 파티를 떠났거나 모험을 마친 사람은 돌아간다
   const want = wants(w, p).map(([n, name, act]): Want => [n - (name === p.last ? SAME : 0), name, act]).sort((a, b) => b[0] - a[0]);
   const did = want.find(([, , act]) => act());
   p.last = did?.[1] ?? '';
@@ -367,13 +367,14 @@ export function tick(w: World): void {
     if (bed && p === my) heal(w, min * maxHp(w) * 0.0025);
     const s = p.steps[0];
     if (bed && s && 'bed' in s && s.dur === Infinity && p.sleep >= 100 && hour(w) >= wakeAt(w, p) && hour(w) < NIGHT) { s.left = 0; cue(w, p, 'morning'); }
+    if (bed && p === my && s && 'bed' in s && s.dur !== Infinity && w.hp >= maxHp(w)) s.left = 0; // 다 나으면 쉬다가 일어난다
     if (p === my && brawl(w, p)) continue;
     if (p !== my && w.fight?.side[p.id] && p.place === my?.place) continue; // 싸우는 동료는 brawl이 움직인다
     if (p.id !== 'me' && w.party.includes(p.id) && my && strayed(w, p)) stop(w, p);
     if (!p.steps.length && !(p.id === 'me' && next(w, p))) decide(w, p);
     step(p, min);
   }
-  if (my) { peek(w, my); feud(w, my); sickbed(w, my); }
+  if (my) { peek(w, my); feud(w, my); meet(w, my); sickbed(w, my); }
   for (const k in w.rel) w.rel[k] *= 1 - min * 0.0001; // 놔두면 하루에 1할 남짓 0으로 돌아간다
   if ((w.beat -= DT) <= 0) { w.beat = 1.7; talk(w); }
 }

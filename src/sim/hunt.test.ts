@@ -2,15 +2,16 @@
 import { expect, test } from 'vitest';
 import { DRAFT, type Goal, type Hero, type Trait } from '../data/hero';
 import { tick } from './live';
-import { until } from './testkit';
+import { reply, until } from './testkit';
 import { createWorld, me, type World } from './world';
 
 const hero = (traits: Trait[], goal: Goal = 'master'): Hero => ({ ...DRAFT, name: '나린', traits, goal });
-// 하루를 살면서 초원에 있던 시간(틱)과 잡은 괴물 수를 센다
+// 하루를 살면서 초원에 있던 시간(틱)과 내가 이긴 싸움 수를 센다(경험치가 오르면 이겼다)
 function day(w: World, d: number): { out: number; won: number } {
-  let [out, won, last] = [0, 0, w.slain.length];
+  const xp = () => w.lv * 1e6 + w.xp;
+  let [out, won, last] = [0, 0, xp()];
   const m = me(w)!;
-  while (w.day <= d) { tick(w); if (m.place === 'meadow') out++; if (w.slain.length > last) won++; last = w.slain.length; }
+  while (w.day <= d) { tick(w); reply(w); if (m.place === 'meadow') out++; if (xp() > last) won++; last = xp(); }
   return { out, won };
 }
 
@@ -43,6 +44,7 @@ test('혼자 놔두면 3레벨이 될 때까지 대왕슬라임에게 덤비지 
     const w = createWorld(s, hero(['brave', 'hot']));
     while (w.day <= 3) {
       tick(w);
+      reply(w);
       if (w.lv < 3) expect(w.foes.some((f) => f.kind === 'king' && f.mad), `시드 ${s}`).toBe(false);
     }
   }

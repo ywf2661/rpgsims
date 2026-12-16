@@ -1,16 +1,19 @@
 // 던전에서 멈추고 묻는 순간: 보물 상자 앞, 던전 주인의 방 앞. 한 번 나갈 때 종류마다 한 번 묻는다
 import { CHEST } from '../data/places';
 import { stop, travel } from './act';
+import { bandName, greet } from './band';
 import type { Npc } from '../data/folk';
 import { CUE, DEAL, GRUMBLE, TALK } from '../data/lines';
 import { J, bond, has, hpOf, log, maxHp, maxHpOf, me, nameOf, pick, rel, rnd, say, setHp, stat, type Ask, type Person, type World } from './world';
 
-export type Choice = 'careful' | 'quick' | 'leave' | 'go' | 'rest' | 'back' | 'even' | 'some' | 'keep' | 'first' | 'second' | 'calm';
+export type Choice = 'careful' | 'quick' | 'leave' | 'go' | 'rest' | 'back' | 'even' | 'some' | 'keep' | 'first' | 'second' | 'calm' | Meet;
+export type Meet = 'join' | 'greet' | 'race';
 export const CHOICES: Record<Ask, Partial<Record<Choice, string>>> = {
   chest: { careful: '조심히 연다', quick: '바로 연다', leave: '두고 간다' },
   lair: { go: '들어간다', rest: '한 시간 쉬고 들어간다', back: '돌아간다' },
   share: { even: '똑같이 나눈다', some: '조금씩 준다', keep: '내가 다 갖는다' },
   quarrel: { first: '', second: '', calm: '둘을 달랜다' }, // 이름은 options가 채운다
+  meet: { join: '함께 싸운다', greet: '인사만 한다', race: '먼저 잡으러 간다' },
 };
 // 지금 고를 수 있는 것과 그 글
 export function options(w: World): Partial<Record<Choice, string>> {
@@ -20,6 +23,7 @@ export function options(w: World): Partial<Record<Choice, string>> {
 }
 export function title(w: World): [title: string, more: string] {
   if (w.ask === 'quarrel') { const [a, b] = w.feud!.map(nameOf); return [`${J(a, '과', '와')} ${J(b, '이', '가')} 다퉈요.`, '누구 편을 들까요?']; }
+  if (w.ask === 'meet') return [`${bandName(w.band!)} 일행을 만났어요.`, '모험을 나온 마을 사람들이에요.'];
   if (w.ask === 'share') return ['은화를 어떻게 나눌까요?', `이번에 함께 ${w.cut!.n}닢을 벌었어요.`];
   return w.ask === 'chest' ? ['보물 상자가 있어요.', '함정이 있을지도 몰라요.'] : ['던전 주인의 방이에요.', '작은 용이 지키고 있어요.'];
 }
@@ -45,6 +49,7 @@ export function choose(w: World, c: Choice): boolean {
   if (a === 'chest') { if (c !== 'leave') open(w, m, c === 'careful'); return true; }
   if (a === 'share') { share(w, c as Share); return true; }
   if (a === 'quarrel') { side(w, c); return true; }
+  if (a === 'meet') { greet(w, c as Meet); return true; }
   if (c === 'rest') {
     w.t += REST;
     for (const id of ['me' as const, ...w.party.filter((q) => !w.mates[q]?.hurt)]) setHp(w, id, hpOf(w, id) + maxHpOf(w, id) / 3); // 뒤따라오는 동료도 함께 쉰다

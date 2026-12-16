@@ -7,7 +7,7 @@ import { until, watch } from './testkit';
 import { createWorld, me } from './world';
 
 const hero: Hero = { ...DRAFT, name: '나린', traits: ['talky', 'easy'] };
-// 엿새를 살면서 가구를 몇 번 썼는지
+// 엿새를 살면서 가구를 몇 번 썼는지. 시드 여덟 개를 더해 우연을 줄인다
 function live(traits: Trait[], seed: number, o: Partial<Hero> = {}): Partial<Record<Kind, number>> {
   const w = createWorld(seed, { ...hero, traits, ...o });
   const m = me(w)!;
@@ -16,7 +16,7 @@ function live(traits: Trait[], seed: number, o: Partial<Hero> = {}): Partial<Rec
   watch(w, 6, 'me', () => { const s = m.steps[0]; if (s?.k === 'use' && s !== cur) { cur = s; used[s.f.kind] = (used[s.f.kind] ?? 0) + 1; } });
   return used;
 }
-const sum = (t: Trait[], k: Kind, o?: Partial<Hero>) => [1, 2, 3, 4].reduce((n, s) => n + (live(t, s, o)[k] ?? 0), 0);
+const sum = (t: Trait[], k: Kind, o?: Partial<Hero>) => [1, 2, 3, 4, 5, 6, 7, 8].reduce((n, s) => n + (live(t, s, o)[k] ?? 0), 0);
 
 test('아무것도 안 시켜도 열흘을 산다', () => {
   for (const seed of [1, 2, 3]) {

@@ -12,7 +12,7 @@ export function listed(won: FoeKind[]): string {
 // 나들이가 끝났다. home: 쓰러져 실려 왔다(번 은화는 따로 적는다)
 // 함께 싸운 동료와 은화를 벌어 돌아왔으면 어떻게 나눌지 묻는다
 export function split(w: World): void {
-  const ids = w.went.filter((id) => w.party.includes(id));
+  const ids = w.went.filter((id) => w.party.includes(id) || w.guests.includes(id));
   if (w.trip <= 0 || !ids.length) return;
   w.cut = { n: w.trip, ids };
   w.ask = 'share';

@@ -4,7 +4,7 @@ import { START } from '../data/lines';
 import { decode, encode } from '../save';
 import { drink, guard, maxHp, raise, retreat, spare, spawn } from './fight';
 import { choices, order, walkHere } from './orders';
-import { run } from './testkit';
+import { alone, run } from './testkit';
 import { createWorld, me, type World } from './world';
 
 const hero = (traits: Trait[], more: Partial<Hero> = {}): Hero => ({ ...DRAFT, name: '나린', traits, ...more });
@@ -15,6 +15,7 @@ function field(seed: number, traits: Trait[], keep = [0], more: Partial<Hero> = 
   Object.assign(me(w)!, { place: 'meadow', x: 1.5, z: 10.5 });
   spawn(w);
   w.foes = w.foes.filter((f) => keep.includes(f.id));
+  alone(w);
   return w;
 }
 const go = (w: World, sec = 60) => { for (let i = 0; i < sec * 2 && !w.fight; i++) run(w, 0.5); };
