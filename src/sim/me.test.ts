@@ -48,7 +48,14 @@ test('은화가 없으면 주점에서 굶지 않고 집에 가서 먹는다', (
 test('놔둬도 하루에 8닢 넘게 쓰지 않는다', () => {
   const w = createWorld(2, { ...hero, traits: ['kind', 'talky'], needs: { food: 1, sleep: 0, social: 0 }, silver: 200 });
   let [gold, day, spent, most] = [w.gold, w.day, 0, 0];
-  watch(w, 8, 'me', () => { if (w.day !== day) { day = w.day; spent = 0; } if (w.gold < gold) { spent += gold - w.gold; most = Math.max(most, spent); } gold = w.gold; });
+  let hurt = w.hurt;
+  watch(w, 8, 'me', () => {
+    if (w.day !== day) { day = w.day; spent = 0; }
+    const fell = w.hurt !== hurt; // 쓰러져서 잃은 은화는 쓴 것이 아니다
+    hurt = w.hurt;
+    if (w.gold < gold && !fell) { spent += gold - w.gold; most = Math.max(most, spent); }
+    gold = w.gold;
+  });
   expect(most).toBeGreaterThan(0);
   expect(most).toBeLessThanOrEqual(8);
 });
@@ -70,3 +77,10 @@ test('졸리면 스스로 집에 가서 잔다', () => {
     expect(tired / awake, traits.join()).toBeLessThan(0.1);
   }
 }, 60_000);
+test('외로워도 집에 틀어박히지 않는다', () => {
+  const w = createWorld(4, { ...hero, traits: ['timid', 'greedy'] });
+  until(w, 2, 7);
+  me(w)!.social = 0;
+  until(w, 2, 12);
+  expect(me(w)!.place).not.toBe('home');
+});

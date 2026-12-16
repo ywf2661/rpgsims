@@ -66,4 +66,5 @@ export const START: Record<Trait, string[]> = {
   easy: ['아이고, 벌써 왔네.', '하나씩 해 보지, 뭐.'],
 };
 export const FLEE = '안 되겠다, 도망가자!';
+export const BACK = '여기까지만 하자.';
 export const LOOT = '은화부터 챙기자!';

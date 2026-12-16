@@ -7,7 +7,7 @@ import { DOORS, GATE, PLACES } from '../data/places';
 import { brawl } from './fight';
 import { next } from './orders';
 import { asleep, at, beside, find, go, near, seat, step, stop, travel, walkTo } from './act';
-import { DT, J, bond, dawn, has, hour, log, maxHp, me, nameOf, of, pick, pk, rel, rnd, say, sheet, slot, spawn, stat, type Furn, type Person, type World } from './world';
+import { DT, J, bond, dawn, has, hour, log, maxHp, me, nameOf, of, pick, pk, rel, rnd, say, sheet, slot, spawn, stat, type Foe, type Furn, type Person, type World } from './world';
 
 const HUNGRY = 62; // 이 아래로 내려가면 먹을 생각을 한다
 const TIRED = 25; // 이 아래로 내려가면 낮에도 집에 가서 눈을 붙인다
@@ -18,6 +18,8 @@ export const MEAL = 4; // 주점 밥값
 const BUDGET = 8; // 스스로 쓰는 은화는 하루에 이만큼까지
 export const WAGE = 12;
 const NIGHT = 23;
+const HUNT_END = 16; // 이때가 지나면 초원에서 돌아온다
+const KING_LV = 3; // 혼자서 대왕슬라임을 노리는 레벨
 const DRAIN = { [-1]: 0.7, 0: 1, 1: 1.4 }; // 욕구가 주는 빠르기
 
 // 실제 1초에 흐르는 게임 시간(분). 내가 자는 동안은 빨리 지나간다
@@ -48,10 +50,11 @@ function decide(w: World, p: Person): void {
     if ((h >= NIGHT || h < wakeAt(w, p)) && sleep(w, p)) return;
   }
   if (p.id !== 'me' && away(w, p.id) && h >= 9 && h < 17) { goHide(w, p, 'away'); return; }
-  // 초원에서는 쉬며 기다리다가, 지치거나 배가 고프면 돌아간다
+  // 초원에서는 괴물을 찾아가 싸운다. 지치거나, 배가 고프거나, 많이 다쳤거나, 늦었거나, 잡을 괴물이 없으면 돌아간다
   if (p.place === 'meadow') {
-    if (p.food < 15 || p.sleep < 15 || w.hp < maxHp(w) / 3) travel(w, p, 'village');
-    else p.steps.push({ k: 'stay', anim: 'idle', dur: 3 });
+    const f = prey(w, p);
+    if (p.food < 15 || p.sleep < 15 || w.hp < maxHp(w) / 2 || h >= HUNT_END || !f) travel(w, p, 'village');
+    else if (w.calm || !walkTo(w, p, [Math.floor(f.x), Math.floor(f.z)])) p.steps.push({ k: 'stay', anim: 'idle', dur: 3 });
     return;
   }
   const want = wants(w, p).map(([n, name, act]): Want => [n - (name === p.last ? SAME : 0), name, act]).sort((a, b) => b[0] - a[0]);
@@ -65,7 +68,8 @@ function wants(w: World, p: Person): Want[] {
   const g = (k: Goal, n: number) => (p.id === 'me' && w.hero?.goal === k ? n : 0);
   const want: Want[] = [
     [14 + rnd(w) * 14, '', () => stroll(w, p)],
-    [(88 - p.social) * 0.9 + rnd(w) * 14 + (p.place === 'tavern' && h >= 17 ? 40 : 0), p.place === 'village' ? 'sit' : '', () => sit(w, p)],
+    // 집에서는 혼자라 앉아도 외로움이 안 풀린다
+    [(p.place === 'home' ? 14 : (88 - p.social) * 0.9) + rnd(w) * 14 + (p.place === 'tavern' && h >= 17 ? 40 : 0), p.place === 'village' ? 'sit' : '', () => sit(w, p)],
     [10 + rnd(w) * 10 + t('talky', 30) + g('trader', 20), 'chat', () => visit(w, p)],
   ];
   const hungry = p.food < HUNGRY;
@@ -78,9 +82,20 @@ function wants(w: World, p: Person): Want[] {
     if (h >= 17) want.push([45 + rnd(w) * 20, '', () => travel(w, p, 'tavern')]);
     want.push([12 + rnd(w) * 12 + t('brave', 25) + g('master', 20) - (p.sleep < 50 ? 30 : 0), 'train', () => train(w, p)], [15 + rnd(w) * 15 + g('trader', 20), 'browse', () => browse(w, p)]);
     if (canWork(w, p)) want.push([10 + t('greedy', 35) + g('rich', 20), '', () => work(w, p)]);
+    if (p.id === 'me' && h >= 8 && h < HUNT_END - 1 && fit(w, p) && prey(w, p)) {
+      const n = 12 + rnd(w) * 15 + t('brave', 25) + t('hot', 15) + t('greedy', 12) + g('master', 25) + g('rich', 10) - t('timid', 20) - t('easy', 8);
+      want.push([n, 'hunt', () => travel(w, p, 'meadow')]);
+    }
   }
   return want;
 }
+// 혼자 잡으러 갈 괴물. 대왕슬라임은 3레벨부터 노린다
+function prey(w: World, p: Person): Foe | undefined {
+  const d = (f: Foe) => Math.hypot(f.x - p.x, f.z - p.z);
+  return w.foes.filter((f) => f.kind !== 'king' || w.lv >= KING_LV).sort((a, b) => d(a) - d(b))[0];
+}
+// 사냥을 나갈 만큼 멀쩡한가
+const fit = (w: World, p: Person) => !w.hurt && w.hp >= maxHp(w) * 0.6 && p.food >= 35 && p.sleep >= 35;
 function stroll(w: World, p: Person): boolean {
   const [x, z] = at(p);
   const { w: W, h: H } = PLACES[p.place];

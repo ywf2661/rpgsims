@@ -32,9 +32,10 @@ test.each([['마을에서', 2, 13], ['자는 중에', 3, 2], ['저녁에', 2, 19
 });
 test('앉아 있다 저장해도 다시 켠 뒤 시킨 일을 할 수 있다', () => {
   const w = some();
-  const f = w.furn.find((x) => x.kind === 'bench')!;
+  const f = w.furn.find((x) => x.kind === 'bench' && x.place === 'village')!;
   Object.assign(me(w)!, { place: 'village', steps: [], on: null, x: 13.5, z: 14.5 });
-  order(w, { k: 'use', f: f.id, act: 'sit' });
+  w.fight = null; // 낮이라 초원에서 싸우던 중일 수 있다
+  expect(order(w, { k: 'use', f: f.id, act: 'sit' })).toBeNull();
   run(w, 6);
   expect(me(w)!.on).not.toBeNull();
   const b = decode(encode(w))!;

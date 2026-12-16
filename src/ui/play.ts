@@ -176,7 +176,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
       if (run) [n, acc] = ticksFor(acc, dt, speed);
       while (n--) tick(w);
       if (w.note) { tell(w.note); w.note = ''; }
-      if (my.place !== place) { place = my.place; if (place === 'meadow' && w.lv === 1 && !w.xp) tell('괴물을 누르면 싸울 수 있어요. 가까이 가면 먼저 덤벼들어요.'); canvas.animate([{ opacity: 0 }, { opacity: 1 }], 350); save(); }
+      if (my.place !== place) { place = my.place; if (place === 'meadow' && w.lv === 1 && !w.xp) tell('놔두면 알아서 괴물을 찾아 싸워요. 괴물을 누르면 그 녀석부터 쳐요.'); canvas.animate([{ opacity: 0 }, { opacity: 1 }], 350); save(); }
       if (morning(w) !== day) { day = morning(w); save(); }
       view.draw(w, dt, run);
       draw();

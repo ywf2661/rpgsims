@@ -198,3 +198,12 @@ test('욕심이 많으면 싸우다가도 은화를 먼저 줍는다', () => {
   run(w, 3);
   expect([w.gold, !!w.fight]).toEqual([gold + 5, true]);
 });
+test('스스로 나선 싸움에서는 용감하지 않으면 많이 다치기 전에 물러난다', () => {
+  for (let s = 1; s <= 5; s++) {
+    const near = (t: Trait[]) => { const w = field(s, t, [5]); Object.assign(me(w)!, { x: 22, z: 6 }); go(w); expect(w.fight).not.toBeNull(); finish(w); return w; };
+    const quiet = near(['quiet', 'kind']);
+    expect([quiet.hurt, quiet.foes.length], `시드 ${s}`).toEqual([0, 1]);
+    expect(quiet.log[0].text).toContain('물러났다');
+    expect(near(['brave', 'kind']).hurt, `시드 ${s}`).toBeGreaterThan(0);
+  }
+});

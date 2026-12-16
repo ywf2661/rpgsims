@@ -36,8 +36,8 @@ export type Person = {
 };
 type Spot = { x: number; z: number };
 export type Foe = Spot & { id: number; kind: FoeKind; hp: number; dir: number; home: Spot; to: Spot; cd: number; hitT: number; mad: boolean }; // mad: 나와 싸우는 중
-// foe: 노리는 괴물, pick: 내가 골라 준 적인가, cd: 다음에 칠 때까지, lag: 시작이 늦는 동안, won: 잡은 괴물, got: 주운 은화, skill: 재주를 다시 쓸 때까지, wall: 막아서는 동안
-export type Fight = { foe: number | null; pick: boolean; cd: number; lag: number; guard: number; cool: number; hurtT: number; skill: number; wall: number; won: FoeKind[]; got: number };
+// foe: 노리는 괴물, pick: 내가 골라 준 적인가, own: 시키지 않았는데 스스로 나선 싸움인가, cd: 다음에 칠 때까지, lag: 시작이 늦는 동안, won: 잡은 괴물, got: 주운 은화, skill: 재주를 다시 쓸 때까지, wall: 막아서는 동안
+export type Fight = { foe: number | null; pick: boolean; own: boolean; cd: number; lag: number; guard: number; cool: number; hurtT: number; skill: number; wall: number; won: FoeKind[]; got: number };
 export type Log = { day: number; at: string; text: string; ids: Id[]; tone: -1 | 0 | 1 };
 export type World = {
   seed: number; t: number; day: number; // t: 첫날 0시부터 흐른 분

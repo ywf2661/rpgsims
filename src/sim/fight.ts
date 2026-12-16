@@ -1,7 +1,7 @@
 // 싸움: 괴물이 다가오면 알아서 싸운다. 지키기와 후퇴만 내가 정한다
 import { FOES, type FoeKind } from '../data/foes';
 import { JOBS, type Job, type Stat } from '../data/hero';
-import { FLEE, LOOT, START } from '../data/lines';
+import { BACK, FLEE, LOOT, START } from '../data/lines';
 import { PLACES } from '../data/places';
 import { stop, walkTo } from './act';
 import { DT, J, has, log, maxHp, pick, rnd, say, stat, type Foe, type Person, type World } from './world';
@@ -40,7 +40,7 @@ const pop = (w: World, x: number, z: number, text: string, mine: boolean) => { w
 function begin(w: World, m: Person): void {
   stop(w, m);
   w.busy = false; // 하던 일은 줄에 남아서 싸움이 끝나면 이어서 한다
-  w.fight = { foe: null, pick: false, cd: 0.3, lag: has(w, m, 'easy') ? 1 : 0, guard: 0, cool: 0, hurtT: 0, skill: 1, wall: 0, won: [], got: 0 };
+  w.fight = { foe: null, pick: false, own: !w.orders.length, cd: 0.3, lag: has(w, m, 'easy') ? 1 : 0, guard: 0, cool: 0, hurtT: 0, skill: 1, wall: 0, won: [], got: 0 };
   say(m, pick(w, START[pick(w, w.hero!.traits)]));
   if (has(w, m, 'talky')) for (const f of w.foes) if (dist(f, m) < SEE + 3) f.mad = true; // 말을 걸어 끌어온다
 }
@@ -132,6 +132,7 @@ export function brawl(w: World, m: Person): boolean {
     if (w.hp <= 0) { fall(w, m, f); return true; }
   }
   if (has(w, m, 'timid') && w.hp < maxHp(w) / 2) { say(m, FLEE); retreat(w); return true; }
+  if (F.own && !has(w, m, 'brave') && w.hp < maxHp(w) / 4) { say(m, BACK); retreat(w); return true; } // 시키지 않은 싸움에서는 알아서 몸을 사린다
   act(w, m);
   return true;
 }
