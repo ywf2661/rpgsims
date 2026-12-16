@@ -6,7 +6,7 @@ import { bare, grid, person, size, slot } from './world';
 
 test('모든 자리에 걸어갈 수 있고 가구가 겹치지 않는다', () => {
   const w = bare();
-  for (const id of ['home', 'tavern', 'village'] as const) {
+  for (const id of ['home', 'tavern', 'village', 'meadow'] as const) {
     const P = PLACES[id];
     const g = grid(w, id);
     const here = w.furn.filter((f) => f.place === id);

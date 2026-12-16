@@ -5,6 +5,7 @@ import { findPath, type Cell } from './path';
 import { DT, grid, has, rel, rnd, slot, type Act, type Furn, type Person, type World } from './world';
 
 const SPEED = 2.1; // 걷는 속도(칸/초)
+const ROAD = 30; // 마을과 초원 사이를 걷는 시간(분)
 
 export const at = (p: Person): Cell => [Math.max(0, Math.min(PLACES[p.place].w - 1, Math.floor(p.x))), Math.max(0, Math.min(PLACES[p.place].h - 1, Math.floor(p.z)))];
 export const asleep = (p: Person) => { const s = p.steps[0]; return !!s && 'bed' in s && !!s.bed && !!s.on; };
@@ -34,8 +35,9 @@ export function travel(w: World, p: Person, to: PlaceId): boolean {
     const exits = PLACES[from].exits;
     const e = exits.find((x) => x.to === to) ?? exits.find((x) => x.to === 'village');
     const path = e && findPath(grid(w, from), cell, e.cell);
+    const was = from;
     if (!path) return false;
-    legs.push({ k: 'walk', path }, { k: 'do', run() { Object.assign(p, { place: e.to, x: e.arrive[0] + 0.5, z: e.arrive[1] + 0.5 }); } });
+    legs.push({ k: 'walk', path }, { k: 'do', run() { Object.assign(p, { place: e.to, x: e.arrive[0] + 0.5, z: e.arrive[1] + 0.5 }); if (p.id === 'me' && (was === 'meadow' || e.to === 'meadow')) { w.t += ROAD; w.trip = 0; w.calm = 0; } } });
     [from, cell] = [e.to, e.arrive];
   }
   p.steps.push(...legs);

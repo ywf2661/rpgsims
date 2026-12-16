@@ -3,7 +3,8 @@ import * as T from 'three';
 import { DOORS, GATE, PLACES, type PlaceId } from '../data/places';
 import type { World } from '../sim/world';
 import type { Models } from './models';
-import { box, buildFurniture, canvas, color, daylight, tintGlass, type Stage } from './props';
+import { pad } from './meadow';
+import { box, buildFurniture, canvas, color, daylight, tintGlass, woods, type Stage } from './props';
 
 const { w: W, h: H, solid, exits } = PLACES.village;
 const PX = 32; // 한 칸의 바닥 그림 크기
@@ -126,26 +127,17 @@ export function buildVillage(m: Models, w: World): Stage {
   });
 
   // 나무와 덤불은 마을 밖에만 둔다. 앞쪽은 시야를 가리지 않게 낮은 덤불만
-  const trunk = color(0x6e4a2f);
-  const leaves = [0x4f7f3a, 0x5d8f41, 0x6b9c48].map(color);
-  const ball = new T.IcosahedronGeometry(1, 1);
-  let s = 9;
-  const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  const blob = (x: number, y: number, z: number, k: number, squash = 1) => {
-    const b = new T.Mesh(ball, leaves[Math.floor(r() * 3)]);
-    b.position.set(x, y, z);
-    b.scale.set(k, k * squash, k);
-    b.rotation.y = r() * 6;
-    b.castShadow = true;
-    root.add(b);
-  };
-  const tree = (x: number, z: number) => { const k = 0.9 + r() * 0.5; box(0.3, 1.7 * k, 0.3, x, 0.85 * k, z, trunk, root); blob(x, 2.3 * k, z, 1.15 * k); blob(x + 0.5 * k, 1.9 * k, z + 0.3 * k, 0.75 * k); };
+  const { r, blob, tree } = woods(root, 9);
   for (let i = -3; i < W + 8; i += 2.3) { tree(i + r(), -1.8 - r()); tree(i + r() * 2, -4.6 - r() * 2); }
   for (let i = 1; i < H + 8; i += 2.3) { tree(-1.8 - r(), i + r()); tree(-4.6 - r() * 2, i + r() * 2); }
   for (let i = 0; i < W; i += 1.9) blob(i + r(), 0.2, H + 0.6 + r() * 0.5, 0.45 + r() * 0.25, 0.8);
   for (let i = 0; i < H; i += 1.9) if (Math.abs(i - GATE[1]) > 2) blob(W + 0.6 + r() * 0.5, 0.2, i + r(), 0.45 + r() * 0.25, 0.8);
   // 마을 어귀의 기둥과 훈련장 울타리
-  for (const z of [GATE[1] - 1, GATE[1] + 2]) { box(0.3, 2, 0.3, W + 0.5, 1, z, timber, root); root.add(m.prop('Lantern_Wall', W + 0.5, 1.4, z + 0.17, 0, 0.8)); }
+  const gate = new T.Group();
+  gate.userData.exit = 'meadow';
+  for (const z of [GATE[1] - 1, GATE[1] + 2]) { box(0.3, 2, 0.3, W + 0.5, 1, z, timber, gate); gate.add(m.prop('Lantern_Wall', W + 0.5, 1.4, z + 0.17, 0, 0.8)); }
+  gate.add(pad(W + 1, GATE[1] + 0.5));
+  root.add(gate);
   root.add(m.prop('Prop_WoodenFence_Single', 20.5, 0, 11.9), m.prop('Prop_WoodenFence_Extension1', 22.5, 0, 11.9), m.prop('Prop_WoodenFence_Extension1', 24.5, 0, 11.9), m.prop('Prop_Wagon', 30.6, 0, 14.5, 2.6, 0.8));
   buildFurniture(m, root, w.furn, 'village');
   const lamp = new T.PointLight(0xffc070, 0, 14, 1.3);

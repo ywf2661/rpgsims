@@ -2,7 +2,7 @@
 import type { Cell } from '../sim/path';
 import type { Kind } from './furniture';
 
-export type PlaceId = 'home' | 'tavern' | 'village';
+export type PlaceId = 'home' | 'tavern' | 'village' | 'meadow';
 export type Exit = { to: PlaceId; cell: Cell; arrive: Cell }; // cell에서 나가면 to의 arrive에 선다
 type Place = {
   name: string; w: number; h: number;
@@ -23,8 +23,13 @@ export const PLACES: Record<PlaceId, Place> = {
   },
   village: {
     name: '마을', w: 28, h: 20, solid: [[2, 1, 7, 4], [11, 1, 4, 3], [17, 1, 4, 3], [22, 1, 4, 3], [2, 12, 5, 4]],
-    exits: [{ to: 'tavern', cell: [5, 5], arrive: [10, 0] }, { to: 'home', cell: [4, 16], arrive: [3, 0] }],
+    exits: [{ to: 'tavern', cell: [5, 5], arrive: [10, 0] }, { to: 'home', cell: [4, 16], arrive: [3, 0] }, { to: 'meadow', cell: [27, 10], arrive: [0, 10] }],
     furn: [['board', 9, 7, 0], ['stall', 15, 7, 0], ['stall', 20, 7, 0], ['bench', 13, 12, 0], ['bench', 13, 15, 2], ['dummy', 21, 13, 0], ['dummy', 24, 13, 0]],
+  },
+  meadow: {
+    name: '초원', w: 28, h: 20, solid: [],
+    exits: [{ to: 'village', cell: [0, 10], arrive: [27, 10] }],
+    furn: [],
   },
 };
 export const DOORS: Cell[] = [[12, 4], [18, 4], [23, 4]]; // 마을 사람 집의 문. 한 집에 둘씩 산다

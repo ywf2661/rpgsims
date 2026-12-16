@@ -1,24 +1,27 @@
 // 한 장면: 카메라, 빛, 지금 있는 장소, 사람, 말풍선. 세계를 읽어 그리기만 한다
 import * as T from 'three';
+import { FOES } from '../data/foes';
 import { JOBS } from '../data/hero';
 import type { Sheet } from '../data/folk';
 import { PLACES, type PlaceId } from '../data/places';
 import { asleep } from '../sim/act';
-import { me, sheet, type Id, type Person, type World } from '../sim/world';
+import { maxHp, me, sheet, type Id, type Person, type World } from '../sim/world';
 import type { Body, Models } from './models';
+import { beast, buildMeadow, type Beast } from './meadow';
 import { daylight, dusk, type Stage } from './props';
 import { buildRoom } from './room';
 import { buildVillage } from './village';
 
 const CAM = new T.Vector3(16, 16.8, 16);
-const ONCE = new Set(['pick', 'hit']); // 한 번만 하는 동작
+const ONCE = new Set(['pick', 'hit']);
+const outside = (p: PlaceId | null) => p === 'village' || p === 'meadow'; // 한 번만 하는 동작
 const SEAT = -0.02;
 const WARD: Pick<Sheet, 'job' | 'color'> = { job: 'warrior', color: 0 };
 
 type Wear = Pick<Sheet, 'job' | 'color'>;
 type Look = Body & { x: number; y: number; z: number; dir: number; cur: string; acts: Record<string, T.AnimationAction>; bowl: T.Group; bubble: HTMLElement; key: string };
 export type View = ReturnType<typeof createView>;
-export type Hit = { p: Person | null; f: number | null; exit: PlaceId | null }; // f: 가구 번호
+export type Hit = { p: Person | null; f: number | null; exit: PlaceId | null; foe: number | null }; // f: 가구 번호
 
 export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Models) {
   const R = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -53,7 +56,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
   let place: PlaceId | null = null;
   function enter(to: PlaceId, w: World): void {
     if (place) stages[place]!.root.visible = false;
-    const s = (stages[to] ??= to === 'village' ? buildVillage(m, w) : buildRoom(m, w, to));
+    const s = (stages[to] ??= to === 'village' ? buildVillage(m, w) : to === 'meadow' ? buildMeadow(m) : buildRoom(m, w, to));
     s.root.visible = true;
     sc.add(s.root);
     place = to;
@@ -142,6 +145,63 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
     for (const t of tags) t.b.style.transform = `translate(${Math.round(t.x)}px,${Math.round(t.y)}px) translate(-50%,-100%)`;
   }
 
+  // ── 괴물, 은화, 떠오르는 숫자 ──
+  type Mob = Beast & { tag: HTMLElement; fill: HTMLElement; x: number; z: number; dir: number; left: number };
+  const mobs = new Map<number, Mob>();
+  const coins: T.Mesh[] = [];
+  const gold = new T.MeshLambertMaterial({ color: 0xe9e4da, emissive: 0x55524a });
+  const coinGeo = new T.CylinderGeometry(0.13, 0.13, 0.05, 12);
+  const bar = (): [HTMLElement, HTMLElement] => { const tag = document.createElement('div'); const fill = document.createElement('i'); tag.className = 'hp'; tag.append(fill); says.append(tag); return [tag, fill]; };
+  let mine: [HTMLElement, HTMLElement] | null = null;
+  const put = (e: HTMLElement, x: number, y: number, z: number) => { const [a, b] = toScreen(x, y, z); e.style.transform = `translate(${Math.round(a)}px,${Math.round(b)}px) translate(-50%,-100%)`; };
+  function scrap(id: number, o: Mob): void { sc.remove(o.root); o.skin.dispose(); o.tag.remove(); mobs.delete(id); }
+  let time = 0;
+  function drawFoes(w: World, dt: number, run: boolean): void {
+    if (run) time += dt;
+    const here = place === 'meadow';
+    for (const [id, o] of mobs) if (!here || !w.foes.some((f) => f.id === id)) scrap(id, o);
+    const k = 1 - Math.exp(-dt * 12);
+    if (here) for (const f of w.foes) {
+      let o = mobs.get(f.id);
+      if (!o) {
+        const [tag, fill] = bar();
+        o = { ...beast(f.kind), tag, fill, x: f.x, z: f.z, dir: f.dir, left: f.hp };
+        sc.add(o.root);
+        mobs.set(f.id, o);
+      }
+      if (f.hp < o.left) { o.left = f.hp; o.skin.emissive.set(0xff5a3c); }
+      o.skin.emissive.multiplyScalar(Math.exp(-dt * 9));
+      o.x += (f.x - o.x) * k;
+      o.z += (f.z - o.z) * k;
+      const turn = f.dir - o.dir;
+      o.dir += Math.atan2(Math.sin(turn), Math.cos(turn)) * k;
+      o.root.position.set(o.x, 0, o.z);
+      o.root.rotation.y = o.dir;
+      o.move(time + f.id, o.skin.emissive.r > 0.3 ? 1 : 0);
+      o.tag.hidden = !f.mad;
+      o.fill.style.width = `${Math.max(0, (f.hp / FOES[f.kind].hp) * 100)}%`;
+      put(o.tag, o.x, o.high, o.z);
+    }
+    const my = looks.get('me');
+    mine ??= bar();
+    mine[0].classList.add('mine');
+    mine[0].hidden = !w.fight || !my;
+    if (w.fight && my) { mine[1].style.width = `${Math.max(0, (w.hp / maxHp(w)) * 100)}%`; put(mine[0], my.x, 2, my.z); }
+    while (coins.length < w.drops.length) { const c = new T.Mesh(coinGeo, gold); c.castShadow = true; coins.push(c); sc.add(c); }
+    coins.forEach((c, i) => { const d = w.drops[i]; c.visible = here && !!d; if (d) { c.position.set(d.x, 0.2, d.z); c.rotation.set(Math.PI / 2, 0, time * 3); } });
+    for (const p of w.pops.splice(0)) {
+      if (!here) continue;
+      const e = document.createElement('div');
+      e.className = p.mine ? 'pop mine' : 'pop';
+      const b = document.createElement('b');
+      b.textContent = p.text;
+      e.append(b);
+      says.append(e);
+      put(e, p.x, 1.5, p.z);
+      setTimeout(() => e.remove(), 800);
+    }
+  }
+
   // ── 카메라와 빛 ──
   let vw = 0;
   let vh = 0;
@@ -156,7 +216,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
   function drawCamera(to: PlaceId, focus: Person | null, dt: number): void {
     const jump = resize();
     const { w: W, h: H } = PLACES[to];
-    const room = to !== 'village';
+    const room = !outside(to);
     const tall = vw / vh;
     // 실내는 되도록 한눈에 들어오고(넓은 방을 좁은 화면으로 보면 내 쪽으로 조금 따라온다), 마을은 나를 따라다니며 일부만 보인다
     const fit = Math.max((W + H) * 0.76, ((W + H) * 0.44 + 4.4) * tall);
@@ -178,7 +238,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
   function drawLight(w: World): void {
     const day = daylight(w);
     sky.color.copy(a.set(0xa8b8e8).lerp(b.set(0xfff4e4), day));
-    sky.intensity = place === 'village' ? 0.95 + day * 1.15 : 1.45 + day * 0.6;
+    sky.intensity = outside(place) ? 0.95 + day * 1.15 : 1.45 + day * 0.6;
     sun.color.copy(a.set(0x9fb2ff).lerp(b.set(0xffe9c8), day).lerp(b.set(0xffab6b), dusk(w) * 0.6));
     sun.intensity = 1.1 + day * 1.3;
     sun.target.position.copy(at);
@@ -215,6 +275,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
       for (const [id, o] of looks) if (!w.people.some((q) => q.id === id)) drop(id, o); // 다른 칸을 열었다
       drawCamera(to, my, dt);
       drawPeople(w, dt, run);
+      drawFoes(w, dt, run);
       drawLight(w);
       stages[to]!.update(w, my, dt);
       const o = my && looks.get('me');
@@ -237,6 +298,13 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
         const e = Math.hypot(a - px, b - py);
         if (e < d) { d = e; best = q; }
       }
+      let foe: number | null = null;
+      let near = 40;
+      for (const [id, q] of mobs) {
+        const [a, b] = toScreen(q.x, q.high / 2, q.z);
+        const e = Math.hypot(a - px, b - py);
+        if (e < near) { near = e; foe = id; }
+      }
       // 손가락은 굵다. 딱 맞지 않으면 둘레도 본다
       let o: T.Object3D | null = null;
       for (const [a, b] of [[0, 0], [0, -10], [0, 10], [-10, 0], [10, 0]]) {
@@ -245,7 +313,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
         while (o && o.userData.f === undefined && !o.userData.exit) o = o.parent;
         if (o) break;
       }
-      return { p: best, f: o?.userData.f ?? null, exit: o?.userData.exit || null };
+      return { p: best, f: o?.userData.f ?? null, exit: o?.userData.exit || null, foe };
     },
     floor(x: number, y: number): { x: number; z: number } | null { aim(x, y); return ray.ray.intersectPlane(ground, new T.Vector3()); },
     mark(x: number, z: number): void { tap.position.x = x; tap.position.z = z; tap.material.opacity = 1; },
@@ -267,7 +335,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
       eye.updateProjectionMatrix();
       R.render(stand, eye);
     },
-    poseEnd(): void { for (const o of looks.values()) o.bubble.hidden = true; vw = 0; },
+    poseEnd(): void { for (const [id, o] of mobs) scrap(id, o); if (mine) mine[0].hidden = true; for (const o of looks.values()) o.bubble.hidden = true; vw = 0; },
     face(h: Wear): string {
       const key = h.job + h.color;
       const old = faces.get(key);

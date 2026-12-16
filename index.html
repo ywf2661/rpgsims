@@ -82,6 +82,21 @@
       .low { position: fixed; left: 8px; right: 8px; bottom: calc(38dvh + 8px); display: grid; gap: 8px; pointer-events: none; }
       .folded .low { bottom: calc(60px + env(safe-area-inset-bottom)); }
       .toast { justify-self: center; background: var(--ink); border-radius: 10px; padding: 8px 14px; font-size: 15px; text-align: center; }
+      .duel { display: flex; gap: 8px; justify-content: center; }
+      .duel[hidden] { display: none; }
+      .duel button { pointer-events: auto; min-width: 124px; min-height: 48px; background: var(--wine); font-weight: 700; }
+      .duel button:disabled { opacity: 1; background: var(--deep); }
+      .stats { display: flex; flex-wrap: wrap; gap: 6px; }
+      .stats button { font-size: 14px; }
+      .stats button:disabled { opacity: 1; background: none; padding: 0 6px; min-height: 0; }
+      .hp { position: absolute; left: 0; top: 0; width: 46px; height: 7px; padding: 1px; background: #0d2a30; border-radius: 4px; }
+      .hp[hidden] { display: none; }
+      .hp i { display: block; height: 100%; background: #ff7a59; border-radius: 3px; }
+      .hp.mine i { background: #8fd07a; }
+      .pop { position: absolute; left: 0; top: 0; }
+      .pop b { display: block; color: #fff; font-size: 19px; text-shadow: 0 0 3px #000, 0 1px 3px #000; animation: rise 0.8s ease-out forwards; }
+      .pop.mine b { color: #ffc9b8; }
+      @keyframes rise { from { transform: translateY(0); } to { transform: translateY(-34px); opacity: 0; } }
       .queue { display: flex; gap: 6px; flex-wrap: wrap; }
       .queue button { pointer-events: auto; background: #123a41d9; font-size: 14px; }
       .queue button:first-child { background: var(--cream); color: var(--ink); }
@@ -129,7 +144,7 @@
         .folded .sheet { top: auto; background: var(--teal); border-radius: 12px 0 0; }
         .folded .low { right: 368px; bottom: 8px; }
       }
-      @media (prefers-reduced-motion: reduce) { .menu { animation: none; } }
+      @media (prefers-reduced-motion: reduce) { .menu { animation: none; } .pop b { animation-name: none; } }
     </style>
   </head>
   <body>

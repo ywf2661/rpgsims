@@ -1,9 +1,9 @@
 // 진행 저장: 칸 셋. 저장은 깨지거나 손댔을 수 있어서 읽을 때 전부 확인한다
 import { FOLK } from './data/folk';
-import { isHero } from './data/hero';
+import { STATS, isHero } from './data/hero';
 import { PLACES, type PlaceId } from './data/places';
 import { at } from './sim/act';
-import { LOG_MAX, createWorld, grid, person, pk, type Id, type Log, type Person, type World } from './sim/world';
+import { LOG_MAX, createWorld, dawn, grid, maxHp, person, pk, spawn, type Id, type Log, type Person, type World } from './sim/world';
 
 const VERSION = 1;
 const KEY = 'rpgsims';
@@ -14,6 +14,7 @@ const IDS: Id[] = [...FOLK, 'me'];
 export function encode(w: World): string {
   return JSON.stringify({
     v: VERSION, seed: w.seed, t: w.t, day: w.day, hero: w.hero, gold: w.gold, spent: w.spent, rel: w.rel, log: w.log, told: w.told, met: w.met,
+    hp: w.hp, lv: w.lv, xp: w.xp, up: w.up, hurt: w.hurt, slain: w.slain, dawn: w.dawn, trip: w.trip,
     people: w.people.map(({ id, place, x, z, hidden, food, sleep, social, jobs, treat }) => ({ id, place, x, z, hidden, food, sleep, social, jobs, treat })),
   });
 }
@@ -39,8 +40,18 @@ export function decode(raw: string): World | null {
   if (!Array.isArray(d.log) || d.log.length > LOG_MAX || !d.log.every((l) => obj(l) && int(l.day, 1, day) && text(l.at, 20) && text(l.text, 200) && int(l.tone, -1, 1) && Array.isArray(l.ids) && l.ids.every(isId))) return null;
   if (!Array.isArray(d.people) || d.people.length !== IDS.length) return null;
 
+  // 싸우기가 생기기 전의 저장에는 없는 값들
+  const { hp, lv = 1, xp = 0, up = {}, hurt = 0, slain = [], dawn: sun, trip = 0 } = d;
+  if (!int(lv, 1, 5) || !int(xp, 0, 1e6) || !num(hurt, 0, t + 2880) || !int(trip, 0, 1e9)) return null;
+  if (!all(up, (k, v) => Object.hasOwn(STATS, k) && int(v, 0, lv - 1)) || Object.values(up as Record<string, number>).reduce((a, b) => a + b, 0) > lv - 1) return null;
+  if (!Array.isArray(slain) || !slain.every((v) => int(v, 0, 99)) || (sun !== undefined && !int(sun, -1, day))) return null;
+
   const w = createWorld(1, d.hero);
-  Object.assign(w, { seed: d.seed, t, day, gold: d.gold, spent: d.spent, rel: d.rel, log: d.log as Log[], told: d.told, met: d.met });
+  Object.assign(w, { seed: d.seed, t, day, gold: d.gold, spent: d.spent, rel: d.rel, log: d.log as Log[], told: d.told, met: d.met, lv, xp, up, hurt, slain, trip });
+  w.dawn = sun ?? dawn(w);
+  if (hp !== undefined && !num(hp, 0, maxHp(w))) return null;
+  w.hp = hp ?? maxHp(w);
+  spawn(w);
   const people: Person[] = [];
   for (const p of d.people) {
     if (!obj(p) || !isId(p.id) || people.some((q) => q.id === p.id) || !Object.hasOwn(PLACES, String(p.place)) || !['', 'home', 'away'].includes(p.hidden as string) || (p.id === 'me' && p.hidden)) return null;

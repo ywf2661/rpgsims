@@ -1,27 +1,30 @@
 // 시킨 일. 줄을 세워 하나씩 하고, 다 끝나면 잠시 뒤에 스스로 움직인다
 import type { Npc } from '../data/folk';
+import { FOES } from '../data/foes';
 import type { Kind } from '../data/furniture';
 import type { PlaceId } from '../data/places';
 import { go, stop, travel, walkTo } from './act';
 import { MEAL, WAGE, approach, browse, busy, canWork, metLately, serve, sleep, train, warmth, work } from './live';
 import { walkable } from './path';
-import { DT, grid, me, nameOf, slot, type Furn, type Person, type World } from './world';
+import { DT, J, grid, me, nameOf, slot, type Foe, type Furn, type Person, type World } from './world';
 
 export type UseAct = 'sit' | 'eat' | 'sleep' | 'train' | 'work' | 'browse';
 export type Order =
   | { k: 'walk'; place: PlaceId; x: number; z: number }
   | { k: 'go'; to: PlaceId }
   | { k: 'use'; f: number; act: UseAct } // f: 가구의 id
-  | { k: 'talk'; to: Npc };
-export type Target = { p: Person } | { f: Furn } | { exit: PlaceId };
+  | { k: 'talk'; to: Npc }
+  | { k: 'fight'; foe: number };
+export type Target = { p: Person } | { f: Furn } | { exit: PlaceId } | { foe: Foe };
 
 const MAX = 4;
 const REST = 8; // 시킨 일이 끝나고 스스로 움직이기까지(실제 초)
 const SIT = 30;
+const FIGHTING = '싸우는 중이에요. 물러나려면 후퇴를 누르세요.';
 const FAR = '멀리 가 버렸어요.';
 const ACT: Record<Kind, UseAct | null> = { bed: 'sleep', long: 'sit', small: 'sit', bench: 'sit', pot: 'eat', counter: 'eat', dummy: 'train', stall: 'browse', board: 'work', keg: null };
 const NAME: Record<UseAct, string> = { sit: '앉아 있기', eat: '밥 먹기', sleep: '잠자기', train: '훈련하기', work: '일하기', browse: '구경하기' };
-const GO: Record<PlaceId, string> = { home: '집에 들어가기', tavern: '주점에 들어가기', village: '마을로 나가기' };
+const GO: Record<PlaceId, string> = { home: '집에 들어가기', tavern: '주점에 들어가기', village: '마을로 나가기', meadow: '초원으로 나가기' };
 
 const furn = (w: World, id: number) => w.furn.find((f) => f.id === id);
 const other = (w: World, id: Npc) => w.people.find((p) => p.id === id)!;
@@ -30,7 +33,8 @@ const open = (f: Furn) => f.by.some((b) => !b || b === 'me'); // 내가 쓰던 �
 // 지금 못 하는 이유. 할 수 있으면 null
 function why(w: World, o: Order): string | null {
   const m = me(w)!;
-  if (o.k === 'go') return null;
+  if (o.k === 'go') return o.to === 'meadow' && w.hurt ? '다친 데가 나을 때까지는 쉬어야 해요.' : null;
+  if (o.k === 'fight') return w.foes.some((f) => f.id === o.foe) && m.place === 'meadow' ? null : '이미 없어졌어요.';
   if (o.k === 'walk') return m.place === o.place && walkable(grid(w, o.place), o.x, o.z) ? null : '거기로는 갈 수 없어요.';
   if (o.k === 'talk') {
     const q = other(w, o.to);
@@ -45,13 +49,16 @@ function why(w: World, o: Order): string | null {
   if (f.kind === 'counter' && w.gold < MEAL) return '은화가 모자라요.';
   return open(f) ? null : o.act === 'sit' ? '자리가 없어요.' : '다른 사람이 쓰고 있어요.';
 }
-export function nameOfOrder(_w: World, o: Order): string {
+export function nameOfOrder(w: World, o: Order): string {
+  if (o.k === 'fight') return `${J(FOES[w.foes.find((f) => f.id === o.foe)?.kind ?? 'slime'].name, '과', '와')} 싸우기`;
+  if (o.k === 'go' && o.to === 'village' && me(w)!.place === 'meadow') return '마을로 돌아가기';
   return o.k === 'walk' ? '걸어가기' : o.k === 'go' ? GO[o.to] : o.k === 'talk' ? `${nameOf(o.to)}에게 말 걸기` : NAME[o.act];
 }
 // 누른 것에 할 수 있는 일
 export function choices(w: World, t: Target): { text: string; order: Order; why: string | null }[] {
   const add = (o: Order, text = nameOfOrder(w, o)) => [{ text, order: o, why: why(w, o) }];
   if ('exit' in t) return add({ k: 'go', to: t.exit });
+  if ('foe' in t) return add({ k: 'fight', foe: t.foe.id }, w.fight ? '이 녀석부터 치기' : '싸우기');
   if ('p' in t) return t.p.id === 'me' ? [] : add({ k: 'talk', to: t.p.id }, '말 걸기');
   const act = ACT[t.f.kind];
   if (!act) return [];
@@ -61,6 +68,13 @@ export function choices(w: World, t: Target): { text: string; order: Order; why:
 
 // 줄에 넣는다. 못 넣으면 이유를 돌려준다
 export function order(w: World, o: Order): string | null {
+  if (w.fight) {
+    const f = o.k === 'fight' && w.foes.find((q) => q.id === o.foe);
+    if (!f) return FIGHTING;
+    f.mad = true;
+    Object.assign(w.fight, { foe: f.id, pick: true });
+    return null;
+  }
   if (w.orders.length >= MAX) return '네 가지까지만 시킬 수 있어요.';
   const no = w.orders.length ? null : why(w, o); // 앞에 할 일이 있으면 그때 가서 다시 본다
   if (no) return no;
@@ -70,6 +84,7 @@ export function order(w: World, o: Order): string | null {
 }
 // 땅을 누르면 걷는다. 거듭 누르면 쌓지 않고 마지막에 누른 곳으로 바꾸되, 못 가는 곳이면 가던 길을 그대로 간다
 export function walkHere(w: World, x: number, z: number): string | null {
+  if (w.fight) return FIGHTING;
   const o: Order = { k: 'walk', place: me(w)!.place, x, z };
   const no = why(w, o);
   if (no) return no;
@@ -98,6 +113,7 @@ export function next(w: World, p: Person): boolean {
 function begin(w: World, p: Person, o: Order): boolean {
   if (o.k === 'walk') return walkTo(w, p, [o.x, o.z]);
   if (o.k === 'go') return p.place === o.to || travel(w, p, o.to);
+  if (o.k === 'fight') { const f = w.foes.find((q) => q.id === o.foe)!; return walkTo(w, p, [Math.floor(f.x), Math.floor(f.z)]); }
   if (o.k === 'talk') return approach(w, p, other(w, o.to), warmth(w, p), () => { w.note = why(w, o) ?? FAR; });
   const f = furn(w, o.f)!;
   switch (o.act) {

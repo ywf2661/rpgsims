@@ -4,9 +4,10 @@ import type { Kind } from '../data/furniture';
 import type { Goal, Need } from '../data/hero';
 import { CUE, MINE, TALK, type Cue } from '../data/lines';
 import { DOORS, GATE, PLACES } from '../data/places';
+import { brawl } from './fight';
 import { next } from './orders';
 import { asleep, at, beside, find, go, near, seat, step, stop, travel, walkTo } from './act';
-import { DT, J, bond, has, hour, log, me, nameOf, of, pick, pk, rel, rnd, say, sheet, slot, type Furn, type Person, type World } from './world';
+import { DT, J, bond, dawn, has, hour, log, maxHp, me, nameOf, of, pick, pk, rel, rnd, say, sheet, slot, spawn, stat, type Furn, type Person, type World } from './world';
 
 const HUNGRY = 62; // 이 아래로 내려가면 먹을 생각을 한다
 const TIRED = 25; // 이 아래로 내려가면 낮에도 집에 가서 눈을 붙인다
@@ -47,6 +48,12 @@ function decide(w: World, p: Person): void {
     if ((h >= NIGHT || h < wakeAt(w, p)) && sleep(w, p)) return;
   }
   if (p.id !== 'me' && away(w, p.id) && h >= 9 && h < 17) { goHide(w, p, 'away'); return; }
+  // 초원에서는 쉬며 기다리다가, 지치거나 배가 고프면 돌아간다
+  if (p.place === 'meadow') {
+    if (p.food < 15 || p.sleep < 15 || w.hp < maxHp(w) / 3) travel(w, p, 'village');
+    else p.steps.push({ k: 'stay', anim: 'idle', dur: 3 });
+    return;
+  }
   const want = wants(w, p).map(([n, name, act]): Want => [n - (name === p.last ? SAME : 0), name, act]).sort((a, b) => b[0] - a[0]);
   const did = want.find(([, , act]) => act());
   p.last = did?.[1] ?? '';
@@ -63,6 +70,7 @@ function wants(w: World, p: Person): Want[] {
   ];
   const hungry = p.food < HUNGRY;
   if (p.id === 'me' && p.sleep < TIRED) want.push([(100 - p.sleep) * 1.25, '', () => (p.place === 'home' ? sleep(w, p) : travel(w, p, 'home'))]);
+  if (p.id === 'me' && w.hp < maxHp(w) / 3 && p.sleep < 90) want.push([60, '', () => (p.place === 'home' ? sleep(w, p) : travel(w, p, 'home'))]);
   if (hungry) want.push([(100 - p.food) * 1.25, '', () => eat(w, p)]);
   if (p.place === 'home' && h < bedAt(w, p) && !hungry) want.push([50, '', () => travel(w, p, 'village')]);
   if (p.place === 'tavern' && h < 17 && !hungry) want.push([50, '', () => travel(w, p, 'village')]);
@@ -144,9 +152,10 @@ export function serve(w: World, p: Person, auto: boolean, f?: Furn): boolean {
     },
   });
 }
+const heal = (w: World, n: number) => { w.hp = Math.min(maxHp(w), w.hp + n); };
 // 그릇을 들고 식탁을 고른다. 자리가 없으면 서서 먹는다
 function dine(w: World, p: Person, n: number): void {
-  const full = () => { p.food = Math.min(100, p.food + n); p.bowl = false; };
+  const full = () => { p.food = Math.min(100, p.food + n); p.bowl = false; if (p.id === 'me') heal(w, maxHp(w) / 4); };
   p.bowl = true;
   const s = seat(w, p, true);
   if (s && go(w, p, ...s, { anim: 'sit', eat: true, dur: 11, hold: 'bowl', done: full })) { p.seat = slot(...s); return; }
@@ -209,7 +218,7 @@ export function approach(w: World, p: Person, q: Person, warm: number, fail?: ()
   return true;
 }
 // 다가가서 거는 말은 앉아서 나누는 말보다 가까워진다. 내 매력은 여기에 든다
-export const warmth = (w: World, p: Person) => (p.id === 'me' ? 4 + Math.floor(w.hero!.stats.cha / 2) : 3);
+export const warmth = (w: World, p: Person) => (p.id === 'me' ? 4 + Math.floor(stat(w, 'cha') / 2) : 3);
 // 말 한 번 섞기. warm: 잘 풀렸을 때 가까워지는 만큼
 export function chat(w: World, p: Person, q: Person, warm: number): void {
   const bad = rel(w, p.id, q.id) < -12;
@@ -240,9 +249,12 @@ function talk(w: World): void {
 
 export function tick(w: World): void {
   const min = DT * pace(w);
-  const h0 = hour(w);
   w.t += min;
-  if (hour(w) < h0) { w.day++; w.spent = 0; for (const p of w.people) p.jobs = 0; }
+  const day = Math.floor(w.t / 1440) + 1;
+  if (day > w.day) { w.day = day; w.spent = 0; for (const p of w.people) p.jobs = 0; }
+  const my = me(w);
+  if (my && my.place !== 'meadow' && dawn(w) !== w.dawn) { w.dawn = dawn(w); w.slain = []; spawn(w); }
+  if (w.hurt && w.t >= w.hurt) { w.hurt = 0; log(w, '다친 데가 다 나았다.', ['me'], 1); }
   for (const p of w.people) {
     if (p.sayT > 0 && (p.sayT -= DT) <= 0) p.say = '';
     if (p.later && (p.later.t -= DT) <= 0) say(p, p.later.text, 2);
@@ -253,8 +265,10 @@ export function tick(w: World): void {
     fade('food', bed ? 0.014 : 0.07);
     fade('social', bed ? 0.016 : 0.08);
     fade('sleep', bed ? -0.25 : 0.065);
+    if (bed && p === my) heal(w, min * maxHp(w) * 0.0025);
     const s = p.steps[0];
     if (bed && s && 'bed' in s && p.sleep >= 100 && hour(w) >= wakeAt(w, p) && hour(w) < NIGHT) { s.left = 0; cue(w, p, 'morning'); }
+    if (p === my && brawl(w, p)) continue;
     if (!p.steps.length && !(p.id === 'me' && next(w, p))) decide(w, p);
     step(p, min);
   }

@@ -25,6 +25,24 @@ export function canvas(w: number, h: number, draw: (g: CanvasRenderingContext2D,
   return t;
 }
 
+// 나무와 덤불
+export function woods(root: T.Object3D, s: number) {
+  const trunk = color(0x6e4a2f);
+  const leaves = [0x4f7f3a, 0x5d8f41, 0x6b9c48].map(color);
+  const ball = new T.IcosahedronGeometry(1, 1);
+  const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const blob = (x: number, y: number, z: number, k: number, squash = 1) => {
+    const b = new T.Mesh(ball, leaves[Math.floor(r() * 3)]);
+    b.position.set(x, y, z);
+    b.scale.set(k, k * squash, k);
+    b.rotation.y = r() * 6;
+    b.castShadow = true;
+    root.add(b);
+  };
+  const tree = (x: number, z: number) => { const k = 0.9 + r() * 0.5; box(0.3, 1.7 * k, 0.3, x, 0.85 * k, z, trunk, root); blob(x, 2.3 * k, z, 1.15 * k); blob(x + 0.5 * k, 1.9 * k, z + 0.3 * k, 0.75 * k); };
+  return { r, blob, tree };
+}
+
 // 낮이면 1, 밤이면 0 / 노을이 짙을수록 1
 export const daylight = (w: World) => { const h = hour(w); return Math.max(0, Math.min(1, h < 12 ? (h - 5.5) / 2 : (20.5 - h) / 3)); };
 export const dusk = (w: World) => { const h = hour(w); return h > 16 && h < 21 ? 1 - Math.abs(h - 18.5) / 2.5 : 0; };
