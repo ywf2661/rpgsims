@@ -3,7 +3,7 @@ import { until } from '../sim/testkit';
 import { tick } from '../sim/live';
 import { createWorld } from '../sim/world';
 import { FOLK } from './folk';
-import { ASK, BRING, CUE, DEAL, GRUMBLE, MINE, RUN, SOUP, TALK, THANK } from './lines';
+import { ASK, BRING, CUE, DEAL, GRUMBLE, MINE, QUIT, SULK, RUN, SOUP, TALK, THANK } from './lines';
 
 const MAX = 14;
 test('대사 수와 길이', () => {
@@ -11,7 +11,7 @@ test('대사 수와 길이', () => {
     const { good, bad } = TALK[id];
     expect([good.length, bad.length], id).toEqual([10, 5]);
     expect(new Set([...good, ...bad]).size, id).toBe(15);
-    for (const s of [...good, ...bad, ...Object.values(CUE[id]).flat(), ...Object.values(DEAL[id]), RUN[id], SOUP[id], GRUMBLE[id]]) expect(s.length, s).toBeLessThanOrEqual(MAX);
+    for (const s of [...good, ...bad, ...Object.values(CUE[id]).flat(), ...Object.values(DEAL[id]), RUN[id], SOUP[id], GRUMBLE[id], SULK[id], QUIT[id]]) expect(s.length, s).toBeLessThanOrEqual(MAX);
   }
 });
 test('내가 먼저 하는 말도 14자를 넘지 않는다', () => { for (const s of [...Object.values(ASK), THANK, BRING]) expect(s.length, s).toBeLessThanOrEqual(MAX); });

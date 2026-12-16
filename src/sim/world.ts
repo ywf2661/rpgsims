@@ -4,6 +4,7 @@ import { KINDS, type Kind } from '../data/furniture';
 import { JOBS, type Hero, type Job, type Stat, type Trait } from '../data/hero';
 import { DEN, FOES, type FoeKind } from '../data/foes';
 import { DOORS, GATE, PLACES, type PlaceId, type Wild } from '../data/places';
+import { QUIT, SULK } from '../data/lines';
 import type { Order } from './orders';
 import type { Cell, Grid } from './path';
 
@@ -169,6 +170,18 @@ export const level = (v: number) => LEVELS.find(([n]) => v >= n)![1];
 export const pk = (a: Id, b: Id) => [a, b].sort().join('-');
 export const rel = (w: World, a: Id, b: Id) => w.rel[pk(a, b)] ?? 0;
 // 느긋한 사람이 끼면 덜 틀어진다
+const SULKY = 10; // 동료와의 사이가 이 아래로 떨어지면 투덜거린다
+// 동료와의 사이가 나빠지면 투덜거리고, 0 아래면 떠난다
+function sour(w: World, id: Id | null, v: number, n: number): void {
+  if (!id || id === 'me' || !w.party.includes(id) || n >= v) return;
+  const q = w.people.find((p) => p.id === id)!;
+  const line = (text: string) => { q.later = { t: 1.4, text, to: 'me', tone: -1 }; };
+  if (n < 0) {
+    w.party = w.party.filter((p) => p !== id);
+    line(QUIT[id]);
+    log(w, `${J(nameOf(id), '이', '가')} 정이 떨어져 파티를 떠났다.`, ['me', id], -1);
+  } else if (v >= SULKY && n < SULKY) line(SULK[id]);
+}
 export function bond(w: World, a: Id, b: Id, d: number): void {
   if (d < 0 && (has(w, { id: a }, 'easy') || has(w, { id: b }, 'easy'))) d /= 2;
   const k = pk(a, b);
@@ -176,6 +189,7 @@ export function bond(w: World, a: Id, b: Id, d: number): void {
   const n = Math.max(-100, Math.min(100, v + d));
   const l = level(n);
   w.rel[k] = n;
+  sour(w, a === 'me' ? b : b === 'me' ? a : null, v, n);
   if (l === level(v) || w.day - (w.told[k + l] ?? -9) < 4) return; // 같은 말은 나흘에 한 번만
   w.told[k + l] = w.day;
   const up = n > v;

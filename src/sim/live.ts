@@ -55,7 +55,7 @@ function decide(w: World, p: Person): void {
   }
   if (p.id !== 'me' && away(w, p.id) && h >= 9 && h < 17) { goHide(w, p, 'away'); return; }
   if (p.id !== 'me' && w.party.includes(p.id) && follow(w, p)) return;
-  if (wild(p.place)) { outside(w, p); return; }
+  if (wild(p.place)) { if (p.id === 'me') outside(w, p); else travel(w, p, 'village'); return; } // 파티를 떠난 사람은 혼자 돌아간다
   const want = wants(w, p).map(([n, name, act]): Want => [n - (name === p.last ? SAME : 0), name, act]).sort((a, b) => b[0] - a[0]);
   const did = want.find(([, , act]) => act());
   p.last = did?.[1] ?? '';
