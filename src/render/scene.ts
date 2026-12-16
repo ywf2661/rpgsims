@@ -1,0 +1,298 @@
+// 한 장면: 카메라, 빛, 지금 있는 장소, 사람, 말풍선. 세계를 읽어 그리기만 한다
+import * as T from 'three';
+import { JOBS } from '../data/hero';
+import type { Sheet } from '../data/folk';
+import { PLACES, type PlaceId } from '../data/places';
+import { asleep } from '../sim/act';
+import { me, sheet, type Id, type Person, type World } from '../sim/world';
+import type { Body, Models } from './models';
+import { daylight, dusk, type Stage } from './props';
+import { buildRoom } from './room';
+import { buildVillage } from './village';
+
+const CAM = new T.Vector3(16, 16.8, 16);
+const ONCE = new Set(['pick', 'hit']); // 한 번만 하는 동작
+const SEAT = -0.02;
+const WARD: Pick<Sheet, 'job' | 'color'> = { job: 'warrior', color: 0 };
+
+type Wear = Pick<Sheet, 'job' | 'color'>;
+type Look = Body & { x: number; y: number; z: number; dir: number; cur: string; acts: Record<string, T.AnimationAction>; bowl: T.Group; bubble: HTMLElement; key: string };
+export type View = ReturnType<typeof createView>;
+export type Hit = { p: Person | null; f: number | null; exit: PlaceId | null }; // f: 가구 번호
+
+export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Models) {
+  const R = new T.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  R.shadowMap.enabled = true;
+  R.shadowMap.type = T.PCFShadowMap;
+  R.setPixelRatio(Math.min(2, devicePixelRatio));
+  const sc = new T.Scene();
+  const cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 90);
+
+  const sky = new T.HemisphereLight(0xffffff, 0x8a6a58, 1.5);
+  const sun = new T.DirectionalLight(0xffffff, 2);
+  sun.castShadow = true;
+  const shadow = innerWidth < 700 ? 1024 : 2048;
+  sun.shadow.mapSize.set(shadow, shadow);
+  Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 1, far: 50 });
+  sun.shadow.bias = -0.0006;
+  sun.shadow.normalBias = 0.04;
+  const ringOf = (a: number, b: number, c: number, y: number) => {
+    const r = new T.Mesh(new T.RingGeometry(a, b, 32), new T.MeshBasicMaterial({ color: c, transparent: true }));
+    r.rotation.x = -Math.PI / 2;
+    r.position.y = y;
+    r.visible = false;
+    sc.add(r);
+    return r;
+  };
+  const spot = ringOf(0.36, 0.43, 0xff7a59, 0.03); // 나
+  const tap = ringOf(0.2, 0.3, 0xfff1df, 0.035); // 누른 자리
+  sc.add(sky, sun, sun.target);
+
+  // ── 장소 ──
+  const stages: Partial<Record<PlaceId, Stage>> = {};
+  let place: PlaceId | null = null;
+  function enter(to: PlaceId, w: World): void {
+    if (place) stages[place]!.root.visible = false;
+    const s = (stages[to] ??= to === 'village' ? buildVillage(m, w) : buildRoom(m, w, to));
+    s.root.visible = true;
+    sc.add(s.root);
+    place = to;
+    vw = 0; // 카메라를 바로 옮긴다
+    tap.visible = false;
+  }
+
+  // ── 사람 ──
+  const looks = new Map<Id, Look>();
+  function lookOf(w: World, q: Person): Look {
+    const { job, color } = sheet(w, q.id) ?? WARD;
+    const key = job + color;
+    const old = looks.get(q.id);
+    if (old?.key === key) return old;
+    if (old) drop(q.id, old);
+    const body = m.person(JOBS[job].model, color);
+    const bowl = m.prop('Mug', 0, 0.25, 0.1, 0, 1.9);
+    bowl.rotation.x = Math.PI / 2;
+    body.bone.Fist_R.add(bowl);
+    const bubble = document.createElement('div');
+    bubble.className = 'bub';
+    says.append(bubble);
+    sc.add(body.root);
+    const o: Look = { ...body, x: q.x, y: 0, z: q.z, dir: q.dir, cur: '', acts: {}, bowl, bubble, key };
+    looks.set(q.id, o);
+    return o;
+  }
+  function drop(id: Id, o: Look): void { sc.remove(o.root); o.bubble.remove(); looks.delete(id); }
+  function play(o: Pick<Look, 'acts' | 'mixer' | 'cur'>, clip: string, speed: number): void {
+    const a = (o.acts[clip] ??= o.mixer.clipAction(m.clips[clip]));
+    a.timeScale = speed;
+    if (o.cur === clip) return;
+    a.reset().setLoop(ONCE.has(clip) ? T.LoopOnce : T.LoopRepeat, Infinity);
+    a.clampWhenFinished = true;
+    a.fadeIn(0.22).play();
+    o.acts[o.cur]?.fadeOut(0.22);
+    o.cur = clip;
+  }
+  const v = new T.Vector3();
+  const toScreen = (x: number, y: number, z: number): [number, number] => { v.set(x, y, z).project(cam); return [((v.x + 1) / 2) * canvas.clientWidth, ((1 - v.y) / 2) * canvas.clientHeight]; };
+  const shown = (q: Person) => q.place === place && !q.hidden;
+
+  function drawPeople(w: World, dt: number, run: boolean): void {
+    const tags: { b: HTMLElement; hw: number; h: number; x: number; y: number }[] = [];
+    const f = 1 - Math.exp(-dt * 12);
+    for (const q of w.people) {
+      const o = lookOf(w, q);
+      o.bubble.hidden = true;
+      const seen = shown(q);
+      if (!seen || !o.root.visible) { o.x = q.x; o.z = q.z; o.dir = q.dir; } // 없다가 나타나면 미끄러지지 않고 그 자리에 선다
+      o.root.visible = seen;
+      if (!seen) continue;
+      const lie = q.anim === 'lay';
+      const sit = q.anim === 'sit';
+      const s = q.steps[0];
+      const clip = sit ? (q.say || (s && 'eat' in s && s.eat) ? 'sittalk' : 'sit') : q.anim === 'idle' && q.say ? 'talk' : m.clips[q.anim] ? q.anim : 'idle';
+      play(o, clip, clip === 'walk' ? 1.25 : lie ? 0 : 1);
+      if (Math.hypot(o.x - q.x, o.z - q.z) > 4) { o.x = q.x; o.z = q.z; }
+      o.x += (q.x - o.x) * f;
+      o.z += (q.z - o.z) * f;
+      o.y += ((lie ? 0.5 : sit ? SEAT : 0) - o.y) * f;
+      const turn = q.dir - o.dir;
+      o.dir += Math.atan2(Math.sin(turn), Math.cos(turn)) * f;
+      o.root.position.set(o.x, o.y, o.z);
+      o.root.rotation.y = o.dir;
+      if (o.weapon) o.weapon.visible = q.hold === 'weapon';
+      o.bowl.visible = q.hold === 'bowl' || q.bowl;
+      if (run) o.mixer.update(dt);
+
+      const zz = asleep(q);
+      const text = zz ? '쿨쿨' : q.say;
+      if (!text) continue;
+      o.bubble.hidden = false;
+      if (o.bubble.textContent !== text) o.bubble.textContent = text;
+      o.bubble.classList.toggle('zz', zz);
+      const [x, y] = toScreen(o.x, o.y + (lie ? 0.9 : sit ? 1.75 : 2.05), o.z);
+      const hw = o.bubble.offsetWidth / 2 + 4;
+      if (x < -20 || x > canvas.clientWidth + 20 || y < 0 || y > canvas.clientHeight + 60) { o.bubble.hidden = true; continue; } // 화면 밖 사람의 말은 안 보인다
+      tags.push({ b: o.bubble, hw, h: o.bubble.offsetHeight + 3, x: Math.max(hw, Math.min(canvas.clientWidth - hw, x)), y });
+    }
+    // 겹치면 뒤엣것을 위로 민다. 맨 위에서 막히면 아래쪽 것이 내려간다
+    tags.sort((a, b) => b.y - a.y);
+    tags.forEach((t, i) => { for (let k = 0; k < i; k++) { const o = tags[k]; if (Math.abs(o.x - t.x) < o.hw + t.hw - 4 && t.y > o.y - o.h && t.y - t.h < o.y) { t.y = o.y - o.h; k = -1; } } });
+    let top = 60; // 위쪽 줄 아래
+    for (const t of tags.reverse()) { if (t.y - t.h < top) { t.y = top + t.h; top = t.y; } }
+    for (const t of tags) t.b.style.transform = `translate(${Math.round(t.x)}px,${Math.round(t.y)}px) translate(-50%,-100%)`;
+  }
+
+  // ── 카메라와 빛 ──
+  let vw = 0;
+  let vh = 0;
+  const at = new T.Vector3();
+  function resize(): boolean {
+    const [cw, ch] = [canvas.clientWidth || 1, canvas.clientHeight || 1];
+    if (cw === vw && ch === vh) return false;
+    [vw, vh] = [cw, ch];
+    R.setSize(cw, ch, false);
+    return true;
+  }
+  function drawCamera(to: PlaceId, focus: Person | null, dt: number): void {
+    const jump = resize();
+    const { w: W, h: H } = PLACES[to];
+    const room = to !== 'village';
+    const tall = vw / vh;
+    // 실내는 한눈에 들어오고, 마을은 나를 따라다니며 일부만 보인다
+    const wide = room ? Math.max((W + H) * 0.76, ((W + H) * 0.44 + 4.4) * tall) : Math.max(13, 11.5 * tall);
+    const keep = (x: number, n: number) => Math.max(4, Math.min(n - 4, x));
+    if (room) v.set(W / 2, 0.8, H / 2);
+    else v.set(keep(focus?.x ?? W / 2, W), 0.8, keep(focus?.z ?? H / 2, H));
+    at.lerp(v, jump ? 1 : 1 - Math.exp(-dt * 4));
+    const hw = wide / 2;
+    Object.assign(cam, { left: -hw, right: hw, top: hw / tall, bottom: -hw / tall });
+    cam.updateProjectionMatrix();
+    cam.position.copy(at).add(CAM);
+    cam.lookAt(at);
+    cam.updateMatrixWorld();
+  }
+  const a = new T.Color();
+  const b = new T.Color();
+  function drawLight(w: World): void {
+    const day = daylight(w);
+    sky.color.copy(a.set(0xa8b8e8).lerp(b.set(0xfff4e4), day));
+    sky.intensity = place === 'village' ? 0.95 + day * 1.15 : 1.45 + day * 0.6;
+    sun.color.copy(a.set(0x9fb2ff).lerp(b.set(0xffe9c8), day).lerp(b.set(0xffab6b), dusk(w) * 0.6));
+    sun.intensity = 1.1 + day * 1.3;
+    sun.target.position.copy(at);
+    sun.position.copy(at).add(v.set(7, 15, 5.5));
+  }
+
+  // ── 손가락이 가리키는 것 ──
+  const ray = new T.Raycaster();
+  const ground = new T.Plane(new T.Vector3(0, 1, 0), 0);
+  function aim(x: number, y: number): [number, number] {
+    const r = canvas.getBoundingClientRect();
+    ray.setFromCamera(new T.Vector2(((x - r.left) / r.width) * 2 - 1, 1 - ((y - r.top) / r.height) * 2), cam);
+    return [x - r.left, y - r.top];
+  }
+
+  // ── 한 사람만: 캐릭터 만들기와 얼굴 그림 ──
+  function studio(): T.Scene {
+    const s = new T.Scene();
+    const l = new T.DirectionalLight(0xfff0dd, 2);
+    l.position.set(2, 3, 4);
+    s.add(l, new T.HemisphereLight(0xffffff, 0xa08070, 2.2));
+    return s;
+  }
+  const stand = studio();
+  const eye = new T.PerspectiveCamera(24, 1, 0.1, 20);
+  let model: { key: string; o: Pick<Look, 'acts' | 'mixer' | 'cur' | 'root'> } | null = null;
+  const faces = new Map<string, string>();
+
+  return {
+    draw(w: World, dt: number, run: boolean): void {
+      const my = me(w) ?? null;
+      const to = my?.place ?? 'village';
+      if (to !== place) enter(to, w);
+      for (const [id, o] of looks) if (!w.people.some((q) => q.id === id)) drop(id, o); // 다른 칸을 열었다
+      drawCamera(to, my, dt);
+      drawPeople(w, dt, run);
+      drawLight(w);
+      stages[to]!.update(w, my, dt);
+      const o = my && looks.get('me');
+      spot.visible = !!o && !my.hidden && my.anim !== 'lay';
+      if (o) { spot.position.x = o.x; spot.position.z = o.z; }
+      tap.material.opacity -= dt * 1.4;
+      tap.visible = tap.material.opacity > 0;
+      tap.scale.setScalar(1.6 - tap.material.opacity * 0.6);
+      R.render(sc, cam);
+    },
+    // 화면 좌표(clientX, clientY)에 있는 사람, 가구, 문. 나는 빼고 본다
+    hit(w: World, x: number, y: number): Hit {
+      const [px, py] = aim(x, y);
+      let best: Person | null = null;
+      let d = 30;
+      for (const q of w.people) {
+        const o = looks.get(q.id);
+        if (!o || !shown(q) || q.id === 'me') continue;
+        const [a, b] = toScreen(o.x, 1, o.z);
+        const e = Math.hypot(a - px, b - py);
+        if (e < d) { d = e; best = q; }
+      }
+      let o: T.Object3D | null = (place && ray.intersectObject(stages[place]!.root, true)[0]?.object) ?? null;
+      while (o && o.userData.f === undefined && o.userData.exit === undefined) o = o.parent;
+      return { p: best, f: o?.userData.f ?? null, exit: o?.userData.exit || null };
+    },
+    floor(x: number, y: number): { x: number; z: number } | null { aim(x, y); return ray.ray.intersectPlane(ground, new T.Vector3()); },
+    mark(x: number, z: number): void { tap.position.x = x; tap.position.z = z; tap.material.opacity = 1; },
+    // 캐릭터 만들기: 한 사람만 크게
+    pose(h: Wear, turn: number, dt: number): void {
+      const key = h.job + h.color;
+      if (model?.key !== key) {
+        if (model) stand.remove(model.o.root);
+        model = { key, o: { ...m.person(JOBS[h.job].model, h.color), acts: {}, cur: '' } };
+        stand.add(model.o.root);
+        play(model.o, 'idle', 1);
+      }
+      resize();
+      model.o.root.rotation.y = turn;
+      model.o.mixer.update(dt);
+      eye.aspect = vw / vh;
+      eye.position.set(0, 1.5, 5.6);
+      eye.lookAt(0, 0.98, 0);
+      eye.updateProjectionMatrix();
+      R.render(stand, eye);
+    },
+    poseEnd(): void { for (const o of looks.values()) o.bubble.hidden = true; vw = 0; },
+    face(h: Wear): string {
+      const key = h.job + h.color;
+      const old = faces.get(key);
+      if (old) return old;
+      const n = 112;
+      const s = studio();
+      const o = m.person(JOBS[h.job].model, h.color);
+      if (o.weapon) o.weapon.visible = false;
+      s.add(o.root);
+      o.mixer.clipAction(m.clips.idle).play();
+      o.mixer.update(0.3);
+      const c = new T.PerspectiveCamera(24, 1, 0.1, 20);
+      c.position.set(1.1, 1.75, 2.7);
+      c.lookAt(0, 1.47, 0.05);
+      const target = new T.WebGLRenderTarget(n, n, { samples: 4 });
+      target.texture.colorSpace = T.SRGBColorSpace;
+      const px = new Uint8Array(n * n * 4);
+      R.setRenderTarget(target);
+      R.setClearAlpha(0);
+      R.clear();
+      R.render(s, c);
+      R.readRenderTargetPixels(target, 0, 0, n, n, px);
+      R.setRenderTarget(null);
+      target.dispose();
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = n;
+      const g = cv.getContext('2d')!;
+      const im = g.createImageData(n, n);
+      for (let y = 0; y < n; y++) im.data.set(px.subarray((n - 1 - y) * n * 4, (n - y) * n * 4), y * n * 4); // 위아래를 바로잡는다
+      g.putImageData(im, 0, 0);
+      const url = cv.toDataURL();
+      faces.set(key, url);
+      return url;
+    },
+  };
+}

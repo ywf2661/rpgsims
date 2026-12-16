@@ -20,9 +20,16 @@
       button:hover { background: #0c2f35; }
       button[aria-pressed='true'] { background: var(--cream); color: var(--ink); }
       :focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+      #view, #says { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+      #view { touch-action: none; }
+      #says { pointer-events: none; overflow: hidden; }
+      .bub { position: absolute; left: 0; top: 0; max-width: 210px; width: max-content; background: var(--cream); color: var(--ink); border-radius: 10px; padding: 3px 9px; font-size: 14px; line-height: 1.35; }
+      .bub.zz { background: none; color: var(--cream); opacity: 0.85; }
     </style>
   </head>
   <body>
+    <canvas id="view"></canvas>
+    <div id="says"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
