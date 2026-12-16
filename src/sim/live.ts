@@ -152,6 +152,7 @@ function dine(w: World, p: Person, n: number): void {
 }
 // 인심 좋은 사람이 하루 한 번 남의 밥값을 낸다
 function treat(w: World, p: Person): boolean {
+  if (p.treat === w.day) return false; // 오늘 낸 사람에게 바로 되갚지 않는다
   const q = w.people.find((o) => o !== p && o.place === p.place && !o.hidden && has(w, o, 'kind') && o.treat !== w.day && (o.id !== 'me' || thrifty(w)));
   if (!q) return false;
   if (q.id === 'me') { w.gold -= MEAL; w.spent += MEAL; }

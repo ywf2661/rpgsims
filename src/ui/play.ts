@@ -1,0 +1,172 @@
+// 사는 화면: 누르면 하고, 놔두면 산다
+import { FOLK } from '../data/folk';
+import { KINDS } from '../data/furniture';
+import { GOALS, JOBS, NEEDS, STATS, TRAITS, keys, type Goal, type Need } from '../data/hero';
+import { PLACES } from '../data/places';
+import type { View } from '../render/scene';
+import type { Saves } from '../save';
+import { tick, ticksFor } from '../sim/live';
+import { cancel, choices, nameOfOrder, order, type Order, type Target } from '../sim/orders';
+import { clock, level, me, nameOf, rel, sheet, type World } from '../sim/world';
+import { el, refill, tabs } from './el';
+
+const LOW = 25;
+const COMPLAINT: Record<Need, string> = { food: '배가 고파요', sleep: '졸려요', social: '외로워요' };
+const SPEEDS = [['멈춤', 0], ['보통', 1], ['빨리', 3]] as const;
+type Tab = 'log' | 'info';
+const morning = (w: World) => Math.floor((w.t - 8 * 60) / 1440);
+
+// onMenu: 메뉴를 눌렀다(저장은 해 둔 뒤에 부른다)
+export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves, slot: number, onMenu: () => void) {
+  const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
+  const my = me(w)!;
+  const hero = w.hero!;
+  let speed = 1;
+  let acc = 0;
+  let held = false; // 저장 칸을 고르는 중
+  let warned = false;
+
+  // ── 위 ──
+  const time = el('b');
+  const gold = el('span');
+  const lows = el('div', { className: 'lows' });
+  const top = el('header', {}, el('div', {}, time, gold), el('button', { type: 'button', onclick: () => { save(); onMenu(); } }, '메뉴'));
+  // ── 아래 ──
+  const queue = el('div', { className: 'queue' });
+  const toast = el('p', { className: 'toast', role: 'status', hidden: true });
+  let tab: Tab | null = 'log';
+  const bar = tabs<Tab>({ log: '일지', info: '내 정보' }, (k) => { tab = tab === k ? null : k; show(); }); // 한 번 더 누르면 접힌다
+  const gears = SPEEDS.map(([name, s]) => el('button', { type: 'button', onclick: () => { speed = s; show(); } }, name));
+  const journal = el('ul', { className: 'journal' });
+  const bars = keys(NEEDS).map((n) => ({ n, bar: el('meter', { min: 0, max: 100, low: LOW, high: LOW, optimum: 100, 'aria-label': NEEDS[n] }) }));
+  const ties = el('ul', { className: 'ties' });
+  const goal = el('select', { 'aria-label': '인생 목표' }, ...keys(GOALS).map((g) => el('option', { value: g, selected: g === hero.goal }, GOALS[g].name)));
+  const goalNote = el('small', {}, GOALS[hero.goal].note);
+  goal.onchange = () => { hero.goal = goal.value as Goal; goalNote.textContent = GOALS[hero.goal].note; save(); };
+  const info = el('div', { className: 'info' },
+    el('div', { className: 'card' }, el('img', { src: view.face(hero), alt: '' }), el('div', {}, el('b', {}, hero.name), el('small', {}, JOBS[hero.job].name), el('small', {}, hero.traits.map((t) => TRAITS[t].name).join(', ')))),
+    ...bars.map(({ n, bar }) => el('div', { className: 'row' }, el('span', { className: 'label' }, NEEDS[n]), bar)),
+    el('h2', {}, '스탯'), el('p', {}, keys(STATS).map((s) => `${STATS[s]} ${hero.stats[s]}`).join(' · ')),
+    el('h2', {}, '인생 목표'), goal, goalNote,
+    el('h2', {}, '마을 사람들과의 사이'), ties);
+  const panel = el('div', { className: 'body' }, journal, info);
+  const sheetBox = el('section', { className: 'sheet' }, el('div', { className: 'bar' }, bar.bar, el('div', { className: 'gears', role: 'group', 'aria-label': '시간' }, ...gears)), panel);
+  const box = el('div', { className: 'play' }, top, lows, el('div', { className: 'low' }, toast, queue), sheetBox);
+
+  function show(): void {
+    bar.show(tab as Tab);
+    journal.hidden = tab !== 'log';
+    info.hidden = tab !== 'info';
+    document.body.classList.toggle('folded', !tab);
+    gears.forEach((b, i) => b.setAttribute('aria-pressed', String(SPEEDS[i][1] === speed)));
+  }
+  let hush = 0;
+  function tell(text: string): void {
+    toast.textContent = text;
+    toast.hidden = false;
+    clearTimeout(hush);
+    hush = setTimeout(() => (toast.hidden = true), 2200 + text.length * 70);
+  }
+  function save(): void {
+    if (held || saves.save(slot, w) || warned) return;
+    warned = true;
+    tell('저장하지 못했어요. 이 창을 닫으면 지금까지 한 일이 사라져요.');
+  }
+
+  // ── 누르기 ──
+  let menu: HTMLElement | null = null;
+  function close(): void { menu?.remove(); menu = null; }
+  function give(o: Order): void {
+    // 땅을 거듭 누르면 걷기를 쌓지 않고 마지막에 누른 곳으로 간다
+    const l = w.orders.length - 1;
+    if (o.k === 'walk' && w.orders[l]?.k === 'walk') cancel(w, l);
+    const no = order(w, o);
+    if (no) tell(no);
+    drawQueue();
+  }
+  function open(x: number, y: number, title: string, note: string, t: Target): void {
+    const list = el('div', { className: 'menu', role: 'menu' }, el('p', {}, el('b', {}, title), note ? el('small', {}, note) : null),
+      ...choices(w, t).map((c) => el('button', { type: 'button', role: 'menuitem', disabled: !!c.why, onclick: () => { close(); give(c.order); } }, c.text, c.why ? el('small', {}, c.why) : null)));
+    menu = el('div', { className: 'veil' }, list);
+    menu.onpointerdown = (e) => { if (e.target === menu) { e.preventDefault(); close(); } };
+    root.append(menu);
+    list.style.left = `${Math.max(8, Math.min(innerWidth - list.offsetWidth - 8, x + 10))}px`;
+    list.style.top = `${Math.max(8, Math.min(innerHeight - list.offsetHeight - 8, y - list.offsetHeight / 2))}px`;
+    list.querySelector('button')?.focus({ preventScroll: true });
+  }
+  function press(x: number, y: number): void {
+    const { p, f: id, exit } = view.hit(w, x, y);
+    if (p) return open(x, y, nameOf(p.id), level(rel(w, 'me', p.id)), { p });
+    const f = w.furn.find((q) => q.id === id);
+    if (f && choices(w, { f }).length) return open(x, y, KINDS[f.kind].name, '', { f });
+    if (exit) return open(x, y, my.place === 'village' ? PLACES[exit].name : '문', '', { exit });
+    const g = view.floor(x, y);
+    if (!g) return;
+    view.mark(g.x, g.z);
+    give({ k: 'walk', place: my.place, x: Math.floor(g.x), z: Math.floor(g.z) });
+  }
+  let from: [number, number] | null = null;
+  const down = (e: PointerEvent) => { from = e.isPrimary && e.button === 0 ? [e.clientX, e.clientY] : null; };
+  const up = (e: PointerEvent) => { if (from && e.isPrimary && Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 12) press(e.clientX, e.clientY); from = null; };
+  const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
+  const hide = () => { if (document.hidden) save(); };
+  canvas.addEventListener('pointerdown', down);
+  canvas.addEventListener('pointerup', up);
+  addEventListener('keydown', key);
+  document.addEventListener('visibilitychange', hide);
+
+  // ── 그리기 ──
+  // 값이 바뀐 것만 다시 그린다
+  const seen = new Map<string, string>();
+  const changed = (k: string, v: string) => seen.get(k) !== v && !!seen.set(k, v);
+  function drawQueue(): void {
+    const names = w.orders.map((o) => nameOfOrder(w, o));
+    if (changed('queue', names.join('|'))) refill(queue, ...names.map((n, i) => el('button', { type: 'button', 'data-k': `q${i}`, 'aria-label': `${n} 취소`, onclick: () => { cancel(w, i); drawQueue(); } }, `${n} ✕`)));
+  }
+  function draw(): void {
+    const at = `${w.day}일째 ${clock(w)}`;
+    if (changed('time', at)) time.textContent = at;
+    if (changed('gold', String(w.gold))) gold.textContent = `은화 ${w.gold}닢`;
+    const low = keys(NEEDS).filter((n) => my[n] < LOW).map((n) => COMPLAINT[n]);
+    if (changed('low', low.join())) lows.replaceChildren(...low.map((t) => el('span', {}, t)));
+    drawQueue();
+    const last = w.log[0]; // 새 것이 앞에 있다
+    if (last && changed('log', `${w.log.length}${last.day}${last.at}${last.text}`)) journal.replaceChildren(...w.log.map((l) => el('li', { className: l.tone > 0 ? 'good' : l.tone < 0 ? 'bad' : '' }, el('small', {}, `${l.day}일째 ${l.at}`), l.text)));
+    if (tab !== 'info') return;
+    for (const { n, bar } of bars) bar.value = Math.round(my[n]);
+    const known = FOLK.map((id) => ({ id, v: rel(w, 'me', id) })).sort((a, b) => b.v - a.v);
+    if (changed('ties', known.map((k) => k.id + level(k.v)).join())) ties.replaceChildren(...known.map(({ id, v }) => el('li', {}, el('img', { src: view.face(sheet(w, id)), alt: '' }), nameOf(id), el('small', {}, v ? level(v) : '아직 잘 몰라요'))));
+  }
+  let place = my.place;
+  let day = morning(w);
+  root.append(box);
+  document.body.classList.add('playing');
+  show();
+  draw();
+  if (w.log.length < 2) tell('땅이나 물건, 사람을 눌러 보세요. 가만히 두면 알아서 지내요.');
+
+  return {
+    update(dt: number): void {
+      const run = !menu && !held && speed > 0;
+      let n = 0;
+      if (run) [n, acc] = ticksFor(acc, dt, speed);
+      while (n--) tick(w);
+      if (w.note) { tell(w.note); w.note = ''; }
+      if (my.place !== place) { place = my.place; canvas.animate([{ opacity: 0 }, { opacity: 1 }], 350); save(); }
+      if (morning(w) !== day) { day = morning(w); save(); }
+      view.draw(w, dt, run);
+      draw();
+    },
+    hold(v: boolean): void { held = v; close(); },
+    end(): void {
+      close();
+      box.remove();
+      clearTimeout(hush);
+      document.body.classList.remove('playing', 'folded');
+      canvas.removeEventListener('pointerdown', down);
+      canvas.removeEventListener('pointerup', up);
+      removeEventListener('keydown', key);
+      document.removeEventListener('visibilitychange', hide);
+    },
+  };
+}

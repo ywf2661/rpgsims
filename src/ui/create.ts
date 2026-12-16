@@ -7,7 +7,8 @@ const TABS = { job: '직업', trait: '성격', need: '욕구', stat: '스탯', g
 type Tab = keyof typeof TABS;
 const PACE = [[-1, '천천히 줄어요'], [0, '보통'], [1, '빨리 줄어요']] as const;
 
-export function createHero(root: HTMLElement, view: View): Promise<Hero | null> {
+// news: 처음에 알릴 말
+export function createHero(root: HTMLElement, view: View, news = ''): Promise<Hero | null> {
   return new Promise((done) => {
     let h: Hero = structuredClone(DRAFT);
     let tab: Tab = 'job';
@@ -117,6 +118,7 @@ export function createHero(root: HTMLElement, view: View): Promise<Hero | null> 
     canvas.addEventListener('pointermove', spin);
     root.append(box);
     draw();
+    if (news) error.textContent = news;
     requestAnimationFrame(frame);
   });
 }

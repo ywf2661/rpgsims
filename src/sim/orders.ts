@@ -41,7 +41,7 @@ function why(w: World, o: Order): string | null {
   const f = furn(w, o.f);
   if (!f || f.place !== m.place) return '여기서는 할 수 없어요.';
   if (o.act === 'work' && m.jobs >= 2) return '오늘 일거리는 다 했어요.';
-  if (o.act === 'work' && !canWork(w, m)) return '밤에는 일거리가 없어요.';
+  if (o.act === 'work' && !canWork(w, m)) return '일거리는 낮에만 있어요.';
   if (f.kind === 'counter' && w.gold < MEAL) return '은화가 모자라요.';
   return open(f) ? null : '자리가 없어요.';
 }

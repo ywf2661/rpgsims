@@ -2,8 +2,10 @@
 import { loadModels } from './render/models';
 import { createView } from './render/scene';
 import { openSaves } from './save';
-import { createWorld } from './sim/world';
+import { createWorld, type World } from './sim/world';
 import { createHero } from './ui/create';
+import { createPlay } from './ui/play';
+import { pickSlot } from './ui/slots';
 
 const $ = <E extends HTMLElement>(s: string) => document.querySelector<E>(s)!;
 const gate = $('#gate');
@@ -22,12 +24,38 @@ async function start(): Promise<void> {
   const view = createView($<HTMLCanvasElement>('#view'), $('#says'), await loadModels(import.meta.env.BASE_URL));
   gate.hidden = true;
   const saves = openSaves(localStorage);
-  const slot = saves.last();
-  const hero = await createHero($('#ui'), view);
-  if (!hero) return;
-  const w = createWorld(Date.now() | 0, hero);
-  saves.save(slot, w);
-  const frame = () => { view.draw(w, 0.016, true); requestAnimationFrame(frame); };
-  frame();
+  const ui = $('#ui');
+  for (let slot = saves.last(); ; ) {
+    const { w, broken } = saves.load(slot);
+    const hero = w ? null : await createHero(ui, view, broken ? '저장한 내용이 깨져서 열 수 없어요. 새로 시작해 주세요.' : '');
+    if (!w && !hero) { slot = await pickSlot(ui, saves, null); continue; }
+    saves.setLast(slot);
+    slot = await live(w ?? createWorld(Date.now() | 0, hero), slot);
+  }
+
+  // 다른 칸을 고를 때까지 산다
+  function live(w: World, slot: number): Promise<number> {
+    saves.save(slot, w);
+    if (import.meta.env.DEV) Object.assign(window, { __w: w, __v: view });
+    return new Promise((done) => {
+      let on = true;
+      const play = createPlay(ui, w, view, saves, slot, async () => {
+        play.hold(true);
+        const to = await pickSlot(ui, saves, slot);
+        if (to === slot && saves.list()[slot]) return play.hold(false);
+        on = false;
+        play.end();
+        done(to);
+      });
+      let last = performance.now();
+      const frame = (now: number) => {
+        if (!on) return;
+        play.update(Math.min(0.1, (now - last) / 1000));
+        last = now;
+        requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+    });
+  }
 }
 start().catch((e) => { console.error(e); fail('게임을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.', true); });

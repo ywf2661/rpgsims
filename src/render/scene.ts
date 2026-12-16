@@ -158,10 +158,12 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
     const { w: W, h: H } = PLACES[to];
     const room = to !== 'village';
     const tall = vw / vh;
-    // 실내는 한눈에 들어오고, 마을은 나를 따라다니며 일부만 보인다
-    const wide = room ? Math.max((W + H) * 0.76, ((W + H) * 0.44 + 4.4) * tall) : Math.max(13, 11.5 * tall);
+    // 실내는 되도록 한눈에 들어오고(넓은 방을 좁은 화면으로 보면 내 쪽으로 조금 따라온다), 마을은 나를 따라다니며 일부만 보인다
+    const fit = Math.max((W + H) * 0.76, ((W + H) * 0.44 + 4.4) * tall);
+    const wide = room ? Math.min(fit, Math.max(12.5, 11.5 * tall)) : Math.max(13, 11.5 * tall);
     const keep = (x: number, n: number) => Math.max(4, Math.min(n - 4, x));
-    if (room) v.set(W / 2, 0.8, H / 2);
+    const lean = room && focus ? Math.min(0.6, (fit / wide - 1) * 2) : 0;
+    if (room) v.set(W / 2 + ((focus?.x ?? 0) - W / 2) * lean, 0.8, H / 2 + ((focus?.z ?? 0) - H / 2) * lean);
     else v.set(keep(focus?.x ?? W / 2, W), 0.8, keep(focus?.z ?? H / 2, H));
     at.lerp(v, jump ? 1 : 1 - Math.exp(-dt * 4));
     const hw = wide / 2;
@@ -235,8 +237,14 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
         const e = Math.hypot(a - px, b - py);
         if (e < d) { d = e; best = q; }
       }
-      let o: T.Object3D | null = (place && ray.intersectObject(stages[place]!.root, true)[0]?.object) ?? null;
-      while (o && o.userData.f === undefined && o.userData.exit === undefined) o = o.parent;
+      // 손가락은 굵다. 딱 맞지 않으면 둘레도 본다
+      let o: T.Object3D | null = null;
+      for (const [a, b] of [[0, 0], [0, -10], [0, 10], [-10, 0], [10, 0]]) {
+        aim(x + a, y + b);
+        o = (place && ray.intersectObject(stages[place]!.root, true)[0]?.object) ?? null;
+        while (o && o.userData.f === undefined && !o.userData.exit) o = o.parent;
+        if (o) break;
+      }
       return { p: best, f: o?.userData.f ?? null, exit: o?.userData.exit || null };
     },
     floor(x: number, y: number): { x: number; z: number } | null { aim(x, y); return ray.ray.intersectPlane(ground, new T.Vector3()); },

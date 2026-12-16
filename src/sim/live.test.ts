@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { FOLK } from '../data/folk';
-import { away, ticksFor } from './live';
+import { away, serve, ticksFor } from './live';
 import { run, until, watch } from './testkit';
 import { createWorld } from './world';
 
@@ -67,4 +67,12 @@ test('한 가지 일만 되풀이하지 않고, 저녁 주점에서는 앉아 �
   });
   expect(seated / seen).toBeGreaterThan(0.5);
   expect(again / total).toBeLessThan(0.1);
+});
+test('오늘 남의 밥값을 낸 사람에게 바로 되갚지 않는다', () => {
+  const w = createWorld(3);
+  const two = ['sera', 'rowen'].map((id) => w.people.find((p) => p.id === id)!);
+  w.people = two; // 둘 다 인심이 좋다
+  for (const p of two) { Object.assign(p, { place: 'tavern', x: 2.5 + two.indexOf(p) * 2, z: 2.5, steps: [], food: 50 }); serve(w, p, true); }
+  run(w, 20);
+  expect(w.log.filter((l) => l.text.includes('밥값'))).toHaveLength(1);
 });
