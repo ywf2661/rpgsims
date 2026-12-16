@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 import type { Npc } from '../data/folk';
 import { DRAFT, type Hero, type Trait } from '../data/hero';
 import { decode, encode } from '../save';
-import { hpOf, lvOf, maxHpOf, spawn } from './fight';
+import { answer, hpOf, lvOf, maxHpOf, pleaWhy, spawn } from './fight';
 import { order } from './orders';
 import { run, until } from './testkit';
 import { createWorld, me, rel, type World } from './world';
@@ -111,4 +111,51 @@ test('동료의 레벨과 다친 때는 저장되고, 예전 저장은 1레벨�
   const d = JSON.parse(encode(w));
   delete d.mates;
   expect(lvOf(decode(JSON.stringify(d))!, 'dorga')).toBe(1);
+});
+
+// ── 멈추고 묻는 순간: 동료가 위험할 때 ──
+// 대왕슬라임 앞에서 도르가가 막 위험해지려는 참
+function danger(seed = 7): World {
+  const w = field(seed, ['dorga'], [5], ['kind', 'quiet']); // 용감하면 위험한 동료 앞을 저절로 막는다
+  order(w, { k: 'fight', foe: 5 });
+  go(w);
+  const d = who(w, 'dorga');
+  Object.assign(d, { x: w.foes[0].x - 1, z: w.foes[0].z });
+  w.mates.dorga = { lv: 1, xp: 0, hp: maxHpOf(w, 'dorga') * 0.27, hurt: 0 };
+  for (let i = 0; i < 200 && !w.plea; i++) run(w, 0.1);
+  return w;
+}
+test('동료 체력이 4분의 1 아래로 떨어지면 시간이 멈추고 묻는다. 한 번 나갈 때 한 번만', () => {
+  const w = danger();
+  expect(w.plea).toBe('dorga');
+  const t = w.t;
+  run(w, 2);
+  expect(w.t).toBe(t);
+  expect(pleaWhy(w, 'potion')).toBe('물약이 없어요.');
+  w.potion = 1;
+  const hp = hpOf(w, 'dorga');
+  expect(answer(w, 'potion')).toBe(true);
+  expect([w.plea, w.potion, hpOf(w, 'dorga')]).toEqual([null, 0, hp + maxHpOf(w, 'dorga') / 2]);
+  w.mates.dorga!.hp = maxHpOf(w, 'dorga') * 0.27;
+  run(w, 5);
+  expect(w.plea).toBeNull();
+});
+test('막아서면 사이가 8 오르고, 그 뒤로는 동료 대신 내가 맞는다', () => {
+  const w = danger();
+  const r = rel(w, 'me', 'dorga');
+  answer(w, 'cover');
+  expect(Math.round(rel(w, 'me', 'dorga') - r)).toBe(8);
+  const [mine, hers] = [w.hp, hpOf(w, 'dorga')];
+  run(w, 6);
+  expect(hpOf(w, 'dorga')).toBeGreaterThanOrEqual(hers);
+  expect(w.hp).toBeLessThan(mine);
+});
+test('버티라고 했는데 쓰러지면 사이가 8 내려간다', () => {
+  const w = danger();
+  const r = rel(w, 'me', 'dorga');
+  answer(w, 'hold');
+  w.mates.dorga!.hp = 1;
+  for (let i = 0; i < 100 && hpOf(w, 'dorga') > 0; i++) run(w, 0.1);
+  expect(Math.round(rel(w, 'me', 'dorga') - r)).toBe(-8);
+  expect(w.log.some((l) => l.text === '버티라고 했지만 도르가가 쓰러졌다.')).toBe(true);
 });

@@ -51,7 +51,7 @@ const standing = (s: Side | undefined) => !!s && !s.down && !s.out;
 
 function begin(w: World, team: Person[]): void {
   w.busy = false; // 하던 일은 줄에 남아서 싸움이 끝나면 이어서 한다
-  const F: Fight = { side: {}, own: !w.orders.length, guard: 0, cool: 0, wall: 0, won: [], got: 0 };
+  const F: Fight = { side: {}, own: !w.orders.length, guard: 0, cool: 0, wall: 0, won: [], got: 0, cover: null, hold: null };
   w.fight = F;
   for (const p of team) { stop(w, p); F.side[p.id] = newSide(w, p); }
   say(team[0], pick(w, START[pick(w, w.hero!.traits)]));
@@ -149,7 +149,8 @@ function toward(p: { x: number; z: number; dir: number }, to: { x: number; z: nu
 }
 // 괴물이 칠 사람: 가장 가까운 사람. 그 사람이 많이 다쳤으면 곁의 용감한 사람이 막아선다
 function target(w: World, f: Foe, up: Person[]): Person | undefined {
-  const t = [...up].sort((a, b) => dist(a, f) - dist(b, f))[0];
+  let t = [...up].sort((a, b) => dist(a, f) - dist(b, f))[0];
+  if (t && t.id === w.fight!.cover && up[0]?.id === 'me') t = up[0]; // 내가 막아선 동료 대신 나를 친다
   if (!t || hpOf(w, t.id) >= maxHpOf(w, t.id) / 3) return t;
   return up.find((p) => p !== t && has(w, p, 'brave') && dist(p, t) < 3) ?? t;
 }
@@ -182,8 +183,12 @@ export function brawl(w: World, m: Person): boolean {
     setHp(w, t.id, hpOf(w, t.id) - n);
     pop(w, t.x, t.z, `-${n}`, true);
     if (!has(w, t, 'easy') && !F.guard) { s.hurtT = 0.25; s.cd += 0.15; } // 느긋하면 맞아도 안 끊긴다
-    if (hpOf(w, t.id) > 0) continue;
+    if (hpOf(w, t.id) > 0) {
+      if (t.id !== 'me' && !w.pled && hpOf(w, t.id) < maxHpOf(w, t.id) / 4) { w.plea = t.id as Npc; w.pled = true; return true; } // 멈추고 묻는다
+      continue;
+    }
     s.down = true;
+    if (F.hold === t.id) { bond(w, 'me', t.id, -8); log(w, `버티라고 했지만 ${J(nameOf(t.id), '이', '가')} 쓰러졌다.`, ['me', t.id], -1); }
     Object.assign(t, { anim: 'lay', hold: null, say: '' });
     if (!up().length) { fall(w, team, f); return true; }
   }
@@ -214,6 +219,8 @@ function act(w: World, m: Person, S: Side): void {
   m.hold = 'weapon';
   m.anim = S.hurtT ? 'hit' : 'idle';
   if (S.lag) return;
+  const ward = m.id === 'me' && F.cover && w.people.find((p) => p.id === F.cover);
+  if (ward && dist(m, ward) > 1.2) { toward(m, ward, run); m.anim = 'run'; return; } // 막아선 동료 곁으로 간다
   // 욕심이 많으면 싸우다가도 은화부터 줍는다
   const coin = has(w, m, 'greedy') && w.drops[0];
   if (coin) {
@@ -282,6 +289,33 @@ function roam(w: World, f: Foe): void {
   f.hitT = 0;
   if ((f.cd -= DT) <= 0) { f.cd = 2 + rnd(w) * 4; f.to = { x: f.home.x + rnd(w) * 3 - 1.5, z: f.home.z + rnd(w) * 3 - 1.5 }; }
   toward(f, f.to, FOES[f.kind].speed * 0.5 * DT);
+}
+// ── 멈추고 묻는 순간: 동료가 위험할 때 ──
+export type Answer = 'cover' | 'potion' | 'hold';
+export const ANSWERS: Record<Answer, string> = { cover: '내가 막아선다', potion: '물약을 준다', hold: '버티라고 한다' };
+export const pleaWhy = (w: World, a: Answer): string | null => (a === 'potion' && !w.potion ? '물약이 없어요.' : null);
+// 고른 대로 하고 시간을 다시 흐르게 한다. 고를 수 없으면 false
+export function answer(w: World, a: Answer): boolean {
+  const id = w.plea;
+  if (!id || !w.fight || pleaWhy(w, a)) return false;
+  const m = w.people.find((p) => p.id === 'me')!;
+  const n = nameOf(id);
+  if (a === 'cover') {
+    w.fight.cover = id;
+    bond(w, 'me', id, 8);
+    say(m, '내 뒤로 와!');
+    log(w, `${n} 앞을 막아섰다.`, ['me', id], 1);
+  } else if (a === 'potion') {
+    w.potion--;
+    setHp(w, id, hpOf(w, id) + maxHpOf(w, id) / 2);
+    say(m, '이거 마셔!');
+    log(w, `${n}에게 물약을 건넸다.`, ['me', id], 1);
+  } else {
+    w.fight.hold = id;
+    say(m, '조금만 버텨!');
+  }
+  w.plea = null;
+  return true;
 }
 // 동료가 다 나았는가. 낫는 때가 지나면 체력을 채운다
 export function mend(w: World): void {

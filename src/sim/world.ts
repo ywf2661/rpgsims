@@ -39,7 +39,8 @@ export type Foe = Spot & { id: number; kind: FoeKind; hp: number; dir: number; h
 // 싸우는 한 사람. foe: 노리는 괴물, pick: 내가 골라 준 적인가, cd: 다음에 칠 때까지, lag: 시작이 늦는 동안, skill: 재주를 다시 쓸 때까지, down: 쓰러졌다, out: 물러나 있다
 export type Side = { foe: number | null; pick: boolean; cd: number; lag: number; hurtT: number; skill: number; down: boolean; out: boolean };
 // own: 시키지 않았는데 스스로 나선 싸움인가, wall: 막아서는 동안, won: 잡은 괴물, got: 주운 은화
-export type Fight = { side: Partial<Record<Id, Side>>; own: boolean; guard: number; cool: number; wall: number; won: FoeKind[]; got: number };
+// cover: 내가 대신 막아 주는 동료, hold: 버티라고 한 동료
+export type Fight = { side: Partial<Record<Id, Side>>; own: boolean; guard: number; cool: number; wall: number; won: FoeKind[]; got: number; cover: Npc | null; hold: Npc | null };
 // 동료가 된 적 있는 마을 사람의 싸움 기록. hurt: 다 나을 때(t), 0이면 멀쩡하다
 export type Mate = { lv: number; xp: number; hp: number; hurt: number };
 export type Log = { day: number; at: string; text: string; ids: Id[]; tone: -1 | 0 | 1 };
@@ -56,6 +57,7 @@ export type World = {
   foes: Foe[]; slain: number[]; dawn: number; fight: Fight | null; calm: number; trip: number; // slain: 오늘 잡은 괴물, trip: 이번에 초원에서 번 은화
   gear: { weapon: number; armor: number }; potion: number; // 단계 0~2, 물약 수
   party: Npc[]; gift: Partial<Record<Npc, number>>; asked: Partial<Record<Npc, number>>; // 동료(둘까지), 선물한 날, 파티 제안을 거절당한 날
+  plea: Npc | null; pled: boolean; // 위험해서 어떻게 할지 묻는 동료(답할 때까지 시간이 멈춘다), 이번에 나와서 이미 물었나
   mates: Partial<Record<Npc, Mate>>; cheer: [day: number, n: number]; // cheer: 오늘 함께 이긴 횟수(사이가 오르는 것은 하루 세 번까지)
   shots: (Spot & { tx: number; tz: number; job: Job })[]; // 날아가는 것(화면이 비운다)
   drops: (Spot & { n: number })[]; pops: (Spot & { text: string; mine: boolean })[]; // pops: 떠오르는 숫자(화면이 비운다)
@@ -67,7 +69,7 @@ export function bare(seed = 7): World {
   let id = 1;
   const furn = (Object.keys(PLACES) as PlaceId[]).flatMap((place) => PLACES[place].furn.map(([kind, x, z, r]): Furn => ({ id: id++, place, kind, x, z, r, by: KINDS[kind].slots.map(() => null) })));
   return { seed, t: 17.4 * 60, day: 1, people: [], furn, rel: {}, log: [], told: {}, met: {}, recent: [], beat: 0, hero: null, gold: 0, spent: 0, orders: [], busy: false, idle: 0, note: '',
-    hp: 0, lv: 1, xp: 0, up: {}, hurt: 0, foes: [], slain: [], dawn: 0, fight: null, calm: 0, trip: 0, drops: [], pops: [], shots: [], gear: { weapon: 0, armor: 0 }, potion: 0, party: [], gift: {}, asked: {}, mates: {}, cheer: [0, 0] };
+    hp: 0, lv: 1, xp: 0, up: {}, hurt: 0, foes: [], slain: [], dawn: 0, fight: null, calm: 0, trip: 0, drops: [], pops: [], shots: [], gear: { weapon: 0, armor: 0 }, potion: 0, party: [], gift: {}, asked: {}, mates: {}, cheer: [0, 0], plea: null, pled: false };
 }
 export const person = (id: Id, place: PlaceId, [x, z]: Cell): Person => ({
   id, place, x: x + 0.5, z: z + 0.5, dir: 0, food: 60, sleep: 80, social: 50, steps: [], on: null, seat: null, anim: 'idle', hold: null, bowl: false,

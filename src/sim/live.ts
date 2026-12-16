@@ -294,6 +294,7 @@ function talk(w: World): void {
 }
 
 export function tick(w: World): void {
+  if (w.plea) return; // 답할 때까지 멈춘다
   const min = DT * pace(w);
   w.t += min;
   const day = Math.floor(w.t / 1440) + 1;

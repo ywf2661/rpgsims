@@ -124,6 +124,7 @@
       .menu p { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 0 4px; }
       .menu button { background: var(--teal); text-align: left; }
       .menu button:disabled { opacity: 1; color: #8fb0ae; }
+      .menu.ask { left: 0; right: 0; margin-inline: auto; top: 28%; min-width: 240px; } /* 멈추고 묻는 창은 가운데 */
       @keyframes pop { from { opacity: 0; transform: scale(0.94); } }
       dialog { border: 0; border-radius: 16px; background: var(--teal); color: inherit; width: min(440px, 94vw); padding: 18px; }
       dialog::backdrop { background: #000a; }

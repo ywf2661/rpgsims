@@ -6,10 +6,10 @@ import { GOALS, JOBS, NEEDS, STATS, TRAITS, keys, type Goal, type Need } from '.
 import { PLACES } from '../data/places';
 import type { View } from '../render/scene';
 import type { Saves } from '../save';
-import { drink, guard, maxHp, need, raise, retreat, spare } from '../sim/fight';
+import { ANSWERS, answer, drink, guard, hpOf, maxHp, maxHpOf, need, pleaWhy, raise, retreat, spare, type Answer } from '../sim/fight';
 import { tick, ticksFor } from '../sim/live';
 import { cancel, choices, nameOfOrder, order, walkHere, type Target } from '../sim/orders';
-import { clock, level, me, nameOf, rel, sheet, stat, type World } from '../sim/world';
+import { J, clock, level, me, nameOf, rel, sheet, stat, type World } from '../sim/world';
 import { el, refill, tabs } from './el';
 
 const LOW = 25;
@@ -100,6 +100,17 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     list.style.top = `${Math.max(8, Math.min(innerHeight - list.offsetHeight - 8, y - list.offsetHeight / 2))}px`;
     list.querySelector('button')?.focus({ preventScroll: true });
   }
+  // 동료가 위험하면 시간을 멈추고 묻는다. 고를 때까지 닫히지 않는다
+  function ask(): void {
+    const id = w.plea!;
+    const text = (a: Answer) => (a === 'potion' ? `${ANSWERS[a]} · ${w.potion}병` : ANSWERS[a]);
+    const list = el('div', { className: 'menu ask', role: 'alertdialog', 'aria-label': `${J(nameOf(id), '이', '가')} 위험해요` },
+      el('p', {}, el('b', {}, `${J(nameOf(id), '이', '가')} 위험해요!`), el('small', {}, `체력 ${Math.ceil(hpOf(w, id))}/${maxHpOf(w, id)}`)),
+      ...(Object.keys(ANSWERS) as Answer[]).map((a) => { const no = pleaWhy(w, a); return el('button', { type: 'button', disabled: !!no, onclick: () => { if (answer(w, a)) { close(); draw(); } } }, text(a), no ? el('small', {}, no) : null); }));
+    menu = el('div', { className: 'veil' }, list);
+    root.append(menu);
+    list.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true });
+  }
   function press(x: number, y: number): void {
     const { p, f: id, exit, foe } = view.hit(w, x, y);
     const q = w.foes.find((f) => f.id === foe);
@@ -176,6 +187,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
       let n = 0;
       if (run) [n, acc] = ticksFor(acc, dt, speed);
       while (n--) tick(w);
+      if (w.plea && !menu) ask();
       if (w.note) { tell(w.note); w.note = ''; }
       if (my.place !== place) { place = my.place; if (place === 'meadow' && w.lv === 1 && !w.xp) tell('놔두면 알아서 괴물을 찾아 싸워요. 괴물을 누르면 그 녀석부터 쳐요.'); canvas.animate([{ opacity: 0 }, { opacity: 1 }], 350); save(); }
       if (morning(w) !== day) { day = morning(w); save(); }

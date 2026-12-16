@@ -37,7 +37,7 @@ export function travel(w: World, p: Person, to: PlaceId): boolean {
     const path = e && findPath(grid(w, from), cell, e.cell);
     const was = from;
     if (!path) return false;
-    legs.push({ k: 'walk', path }, { k: 'do', run() { Object.assign(p, { place: e.to, x: e.arrive[0] + 0.5, z: e.arrive[1] + 0.5 }); if (p.id === 'me' && (was === 'meadow' || e.to === 'meadow')) { w.t += ROAD; w.trip = 0; w.calm = 0; } } });
+    legs.push({ k: 'walk', path }, { k: 'do', run() { Object.assign(p, { place: e.to, x: e.arrive[0] + 0.5, z: e.arrive[1] + 0.5 }); if (p.id === 'me' && (was === 'meadow' || e.to === 'meadow')) { w.t += ROAD; w.trip = 0; w.calm = 0; w.pled = false; } } });
     [from, cell] = [e.to, e.arrive];
   }
   p.steps.push(...legs);
