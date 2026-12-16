@@ -9,6 +9,7 @@ import { asleep, at, beside, find, go, near, seat, step, stop, travel, walkTo } 
 import { DT, J, bond, has, hour, log, me, nameOf, of, pick, pk, rel, rnd, say, sheet, slot, type Furn, type Person, type World } from './world';
 
 const HUNGRY = 62; // 이 아래로 내려가면 먹을 생각을 한다
+const TIRED = 25; // 이 아래로 내려가면 낮에도 집에 가서 눈을 붙인다
 const SAME = 25; // 바로 전에 한 일은 덜 하고 싶다
 const CHAT_GAP = 60; // 같은 사람에게 다시 다가가 말을 걸기까지(게임 시간 분)
 
@@ -61,12 +62,13 @@ function wants(w: World, p: Person): Want[] {
     [10 + rnd(w) * 10 + t('talky', 30) + g('trader', 20), 'chat', () => visit(w, p)],
   ];
   const hungry = p.food < HUNGRY;
+  if (p.id === 'me' && p.sleep < TIRED) want.push([(100 - p.sleep) * 1.25, '', () => (p.place === 'home' ? sleep(w, p) : travel(w, p, 'home'))]);
   if (hungry) want.push([(100 - p.food) * 1.25, '', () => eat(w, p)]);
   if (p.place === 'home' && h < bedAt(w, p) && !hungry) want.push([50, '', () => travel(w, p, 'village')]);
   if (p.place === 'tavern' && h < 17 && !hungry) want.push([50, '', () => travel(w, p, 'village')]);
   if (p.place === 'village') {
     if (h >= 17) want.push([45 + rnd(w) * 20, '', () => travel(w, p, 'tavern')]);
-    want.push([12 + rnd(w) * 12 + t('brave', 25) + g('master', 20), 'train', () => train(w, p)], [15 + rnd(w) * 15 + g('trader', 20), 'browse', () => browse(w, p)]);
+    want.push([12 + rnd(w) * 12 + t('brave', 25) + g('master', 20) - (p.sleep < 50 ? 30 : 0), 'train', () => train(w, p)], [15 + rnd(w) * 15 + g('trader', 20), 'browse', () => browse(w, p)]);
     if (canWork(w, p)) want.push([10 + t('greedy', 35) + g('rich', 20), '', () => work(w, p)]);
   }
   return want;
@@ -93,7 +95,7 @@ const one = (w: World, p: Person, kind: Kind, only?: Furn) => { const s = find(w
 export function train(w: World, p: Person, f?: Furn): boolean {
   const s = one(w, p, 'dummy', f);
   const sword = sheet(w, p.id).job === 'warrior';
-  return !!s && go(w, p, ...s, { anim: sword ? 'sword' : 'kata', hold: sword ? 'weapon' : undefined, dur: 7, done() { p.sleep = Math.max(0, p.sleep - 5); } });
+  return !!s && go(w, p, ...s, { anim: sword ? 'sword' : 'kata', hold: sword ? 'weapon' : undefined, dur: 7, done() { p.sleep = Math.max(0, p.sleep - 2); } });
 }
 export function browse(w: World, p: Person, f?: Furn): boolean {
   const s = one(w, p, 'stall', f);
@@ -250,7 +252,7 @@ export function tick(w: World): void {
     const fade = (k: Need, n: number) => { p[k] = Math.max(0, Math.min(100, p[k] - min * n * (n > 0 && p.id === 'me' ? DRAIN[w.hero!.needs[k]] : 1))); };
     fade('food', bed ? 0.014 : 0.07);
     fade('social', bed ? 0.016 : 0.08);
-    fade('sleep', bed ? -0.25 : 0.083);
+    fade('sleep', bed ? -0.25 : 0.065);
     const s = p.steps[0];
     if (bed && s && 'bed' in s && p.sleep >= 100 && hour(w) >= wakeAt(w, p) && hour(w) < NIGHT) { s.left = 0; cue(w, p, 'morning'); }
     if (!p.steps.length && !(p.id === 'me' && next(w, p))) decide(w, p);

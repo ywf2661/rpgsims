@@ -82,7 +82,7 @@ export const hour = (w: World) => (w.t / 60) % 24;
 export function clock(w: World): string {
   const h = Math.floor(hour(w));
   const m = Math.floor((w.t % 60) / 10) * 10;
-  return `${h < 6 ? '새벽' : h < 12 ? '아침' : h < 17 ? '낮' : h < 21 ? '저녁' : '밤'} ${h % 12 || 12}시${m ? ` ${m}분` : ''}`;
+  return `${!h ? '밤' : h < 6 ? '새벽' : h < 10 ? '아침' : h < 12 ? '오전' : h < 13 ? '낮' : h < 18 ? '오후' : h < 21 ? '저녁' : '밤'} ${h % 12 || 12}시${m ? ` ${m}분` : ''}`;
 }
 
 // ── 말과 일지 ──
@@ -99,7 +99,13 @@ export function names(ps: Person[]): string {
   const a = ps.map((p) => nameOf(p.id));
   return a.length === 2 ? `${J(a[0], '과', '와')} ${a[1]}` : a.join(', ');
 }
+// 내가 못 본 일은 아는 사람의 일만 들은 말로 적는다
 export function log(w: World, text: string, ids: Id[] = [], tone: -1 | 0 | 1 = 0): void {
+  const m = me(w);
+  if (m && !ids.includes('me') && !w.people.some((p) => ids.includes(p.id) && p.place === m.place)) {
+    if (!ids.some((id) => pk('me', id) in w.rel)) return;
+    text = text.replace(/다\.$/, '다고 한다.');
+  }
   w.log.unshift({ day: w.day, at: clock(w), text, ids, tone });
   if (w.log.length > LOG_MAX) w.log.pop();
 }

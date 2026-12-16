@@ -33,9 +33,9 @@ export const TRAITS: Record<Trait, { name: string; note: string; not: Trait }> =
 export const STATS: Record<Stat, string> = { str: '힘', dex: '민첩', wis: '지혜', vit: '체력', cha: '매력' };
 export const NEEDS: Record<Need, string> = { food: '배부름', sleep: '기운', social: '어울림' };
 export const GOALS: Record<Goal, { name: string; note: string }> = {
-  master: { name: '던전마스터', note: '모든 던전을 차지해요. 틈틈이 훈련해요.' },
-  rich: { name: '부자', note: '큰돈을 모아요. 일거리를 자주 찾아요.' },
-  trader: { name: '거상', note: '온 세상을 누비며 장사해요. 시장과 사람을 좋아해요.' },
+  master: { name: '던전마스터', note: '모든 던전의 주인이 되는 게 꿈이에요. 틈틈이 훈련해요.' },
+  rich: { name: '부자', note: '큰돈을 모으는 게 꿈이에요. 일거리를 자주 찾아요.' },
+  trader: { name: '거상', note: '온 세상을 누비는 상인이 꿈이에요. 시장과 사람을 좋아해요.' },
 };
 
 export const POINTS = 12;

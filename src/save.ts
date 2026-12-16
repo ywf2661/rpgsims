@@ -68,10 +68,11 @@ function stand(w: World, p: Person): void {
 }
 
 // 브라우저가 저장을 막았거나 꽉 찼어도 게임은 돌아가야 해서, 던지지 않고 false나 null로 알린다
-export function openSaves(box: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>) {
+// 저장소를 꺼내는 것부터 막혀 있을 수 있어서 쓸 때마다 꺼낸다
+export function openSaves(box: () => Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>) {
   const key = (i: number) => `${KEY}-${i}`;
-  const read = (k: string) => { try { return box.getItem(k); } catch { return null; } };
-  const write = (k: string, v: string) => { try { box.setItem(k, v); return true; } catch { return false; } };
+  const read = (k: string) => { try { return box().getItem(k); } catch { return null; } };
+  const write = (k: string, v: string) => { try { box().setItem(k, v); return true; } catch { return false; } };
   return {
     list: () => Array.from({ length: SLOTS }, (_, i) => { const raw = read(key(i)); const w = raw === null ? null : decode(raw); return w && { day: w.day, gold: w.gold, name: w.hero!.name }; }),
     load(i: number): { w: World | null; broken: boolean } {
@@ -82,7 +83,7 @@ export function openSaves(box: Pick<Storage, 'getItem' | 'setItem' | 'removeItem
       return { w, broken };
     },
     save: (i: number, w: World) => write(key(i), encode(w)),
-    clear(i: number): void { try { box.removeItem(key(i)); } catch { /* 막힌 저장소면 지울 것도 없다 */ } },
+    clear(i: number): void { try { box().removeItem(key(i)); } catch { /* 막힌 저장소면 지울 것도 없다 */ } },
     last: () => { const n = Number(read(`${KEY}-last`)); return int(n, 0, SLOTS - 1) ? n : 0; },
     setLast: (i: number) => void write(`${KEY}-last`, String(i)),
   };

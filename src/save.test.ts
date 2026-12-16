@@ -55,7 +55,8 @@ test.each([
 ])('이상한 저장은 null: %s', (_, raw) => expect(decode(raw)).toBeNull());
 
 test('저장하고, 칸마다 따로 읽고, 지운다', () => {
-  const s = openSaves(box());
+  const b = box();
+  const s = openSaves(() => b);
   const w = some();
   expect(s.save(1, w)).toBe(true);
   expect(s.list()).toEqual([null, { day: 3, gold: w.gold, name: '<b>나' }, null]);
@@ -69,17 +70,21 @@ test('저장하고, 칸마다 따로 읽고, 지운다', () => {
 });
 test('깨진 저장은 따로 남긴다', () => {
   const b = box({ 'rpgsims-0': '{oops' });
-  const s = openSaves(b);
+  const s = openSaves(() => b);
   expect(s.load(0)).toEqual({ w: null, broken: true });
   expect(b.getItem('rpgsims-0-broken')).toBe('{oops');
 });
 test('꽉 차거나 막힌 저장소', () => {
   const no = () => { throw Error('막힘'); };
-  const s = openSaves({ getItem: no, setItem: no, removeItem: no });
+  const s = openSaves(() => ({ getItem: no, setItem: no, removeItem: no }));
   expect(s.save(0, some())).toBe(false);
   expect(s.list()).toEqual([null, null, null]);
   expect(s.load(0)).toEqual({ w: null, broken: false });
   expect(s.last()).toBe(0);
   s.setLast(1);
   s.clear(0);
+});
+test('저장소를 꺼내는 것부터 막혀 있어도 게임은 시작된다', () => {
+  const s = openSaves(() => { throw Error('SecurityError'); });
+  expect([s.last(), s.load(0), s.list(), s.save(0, some())]).toEqual([0, { w: null, broken: false }, [null, null, null], false]);
 });

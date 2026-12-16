@@ -3,7 +3,7 @@ import type { PlaceId } from '../data/places';
 import { DRAFT } from '../data/hero';
 import { asleep, stop } from './act';
 import { approach, tick } from './live';
-import { cancel, choices, nameOfOrder, order, type Order } from './orders';
+import { cancel, choices, nameOfOrder, order, walkHere, type Order } from './orders';
 import { run, until } from './testkit';
 import { createWorld, hour, me, pk, rel, type Person, type World } from './world';
 
@@ -161,4 +161,21 @@ test('남이 말을 걸어도 시킨 일은 끊기지 않는다', () => {
 test('같은 시드와 같은 지시면 같은 결과', () => {
   const play = () => { const { w, q } = noon(); order(w, { k: 'talk', to: q.id as 'fin' }); run(w, 200); return [w.log, w.rel, w.gold]; };
   expect(play()).toEqual(play());
+});
+test('못 가는 땅을 잘못 눌러도 가던 길을 간다. 갈 수 있는 땅이면 그리로 바꾼다', () => {
+  const { w, m } = noon();
+  expect(walkHere(w, 20, 10)).toBeNull();
+  run(w, 0.5);
+  expect(walkHere(w, 3, 2)).toBe('거기로는 갈 수 없어요.');
+  expect(w.orders).toHaveLength(1);
+  expect(walkHere(w, 18, 10)).toBeNull();
+  expect(w.orders).toHaveLength(1);
+  run(w, 5);
+  expect(cell(m)).toEqual([18, 10]);
+});
+test('남이 쓰는 물건은 남이 쓰고 있다고 알린다', () => {
+  const { w } = noon();
+  const f = w.furn.find((f) => f.kind === 'dummy')!;
+  f.by[0] = 'fin';
+  expect(choices(w, { f })[0].why).toBe('다른 사람이 쓰고 있어요.');
 });

@@ -3,7 +3,7 @@ import { until } from '../sim/testkit';
 import { tick } from '../sim/live';
 import { createWorld } from '../sim/world';
 import { FOLK } from './folk';
-import { CUE, TALK } from './lines';
+import { CUE, MINE, TALK } from './lines';
 
 const MAX = 14;
 test('대사 수와 길이', () => {
@@ -33,4 +33,9 @@ test('말을 걸면 대답하고, 같은 말이 금방 되풀이되지 않는다
   expect(said.length).toBeGreaterThan(20);
   expect(replies).toBeGreaterThan(said.length * 0.5);
   said.forEach((s, i) => expect(said.slice(Math.max(0, i - 4), i)).not.toContain(s));
+});
+test('먼저 하는 말은 묻거나 시키지 않고, 대답은 무엇에든 맞는 맞장구다', () => {
+  const ask = /\?$|세요$|봐요$|게나$|같이 가요$|[^제]가 할게|말해$|보내$/;
+  for (const s of [...FOLK.flatMap((id) => TALK[id].good), ...Object.values(MINE).flatMap((t) => t.good)]) expect(s).not.toMatch(ask);
+  for (const c of Object.values(CUE)) for (const s of c.yes) expect(s).not.toMatch(/그러게|그럼|역시|그건 그래|그렇지|그렇고말고|정말 그래/); // 남의 일에 맞다고 하면 이상하다
 });

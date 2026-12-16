@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import type { Kind } from '../data/furniture';
 import { DRAFT, type Hero, type Trait } from '../data/hero';
-import { stop } from './act';
+import { asleep, stop } from './act';
 import { pace, tick } from './live';
 import { until, watch } from './testkit';
 import { createWorld, me } from './world';
@@ -60,3 +60,13 @@ test('밤에는 내 침대에서 자고 시간이 빨라진다', () => {
   expect(me(w)!.anim).not.toBe('lay');
   expect(me(w)!.sleep).toBeGreaterThan(80);
 });
+test('졸리면 스스로 집에 가서 잔다', () => {
+  for (const traits of [['brave', 'hot'], ['quiet', 'easy']] as Trait[][]) {
+    let [tired, awake] = [0, 0];
+    for (const seed of [1, 2, 3]) {
+      const w = createWorld(seed, { ...hero, traits });
+      watch(w, 14, 'me', () => { const m = me(w)!; if (asleep(m)) return; awake++; if (m.sleep < 25) tired++; });
+    }
+    expect(tired / awake, traits.join()).toBeLessThan(0.1);
+  }
+}, 60_000);

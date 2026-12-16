@@ -43,7 +43,7 @@ function why(w: World, o: Order): string | null {
   if (o.act === 'work' && m.jobs >= 2) return '오늘 일거리는 다 했어요.';
   if (o.act === 'work' && !canWork(w, m)) return '일거리는 낮에만 있어요.';
   if (f.kind === 'counter' && w.gold < MEAL) return '은화가 모자라요.';
-  return open(f) ? null : '자리가 없어요.';
+  return open(f) ? null : o.act === 'sit' ? '자리가 없어요.' : '다른 사람이 쓰고 있어요.';
 }
 export function nameOfOrder(_w: World, o: Order): string {
   return o.k === 'walk' ? '걸어가기' : o.k === 'go' ? GO[o.to] : o.k === 'talk' ? `${nameOf(o.to)}에게 말 걸기` : NAME[o.act];
@@ -56,7 +56,7 @@ export function choices(w: World, t: Target): { text: string; order: Order; why:
   const act = ACT[t.f.kind];
   if (!act) return [];
   const o: Order = { k: 'use', f: t.f.id, act };
-  return add(o, t.f.kind === 'counter' ? `밥 사 먹기 · ${MEAL}닢` : t.f.kind === 'board' ? `두 시간 일하기 · ${WAGE}닢` : t.f.kind === 'pot' ? '국 떠먹기' : undefined);
+  return add(o, t.f.kind === 'counter' ? `밥 사 먹기 · ${MEAL}닢` : t.f.kind === 'board' ? `두 시간 일하고 ${WAGE}닢 받기` : t.f.kind === 'pot' ? '국 떠먹기' : undefined);
 }
 
 // 줄에 넣는다. 못 넣으면 이유를 돌려준다
@@ -67,6 +67,15 @@ export function order(w: World, o: Order): string | null {
   if (!w.busy) stop(w, me(w)!); // 스스로 하던 일은 그만둔다
   w.orders.push(o);
   return null;
+}
+// 땅을 누르면 걷는다. 거듭 누르면 쌓지 않고 마지막에 누른 곳으로 바꾸되, 못 가는 곳이면 가던 길을 그대로 간다
+export function walkHere(w: World, x: number, z: number): string | null {
+  const o: Order = { k: 'walk', place: me(w)!.place, x, z };
+  const no = why(w, o);
+  if (no) return no;
+  const l = w.orders.length - 1;
+  if (w.orders[l]?.k === 'walk') cancel(w, l);
+  return order(w, o);
 }
 export function cancel(w: World, i: number): void {
   if (i === 0 && w.busy) { stop(w, me(w)!); w.busy = false; w.idle = 0; }

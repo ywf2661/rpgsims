@@ -6,7 +6,7 @@ import { PLACES } from '../data/places';
 import type { View } from '../render/scene';
 import type { Saves } from '../save';
 import { tick, ticksFor } from '../sim/live';
-import { cancel, choices, nameOfOrder, order, type Order, type Target } from '../sim/orders';
+import { cancel, choices, nameOfOrder, order, walkHere, type Target } from '../sim/orders';
 import { clock, level, me, nameOf, rel, sheet, type World } from '../sim/world';
 import { el, refill, tabs } from './el';
 
@@ -21,7 +21,8 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
   const canvas = document.querySelector<HTMLCanvasElement>('#view')!;
   const my = me(w)!;
   const hero = w.hero!;
-  let speed = 1;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches; // 움직임을 줄이려는 사람에게는 멈춘 채 시작한다
+  let speed = calm ? 0 : 1;
   let acc = 0;
   let held = false; // 저장 칸을 고르는 중
   let warned = false;
@@ -76,17 +77,13 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
   // ── 누르기 ──
   let menu: HTMLElement | null = null;
   function close(): void { menu?.remove(); menu = null; }
-  function give(o: Order): void {
-    // 땅을 거듭 누르면 걷기를 쌓지 않고 마지막에 누른 곳으로 간다
-    const l = w.orders.length - 1;
-    if (o.k === 'walk' && w.orders[l]?.k === 'walk') cancel(w, l);
-    const no = order(w, o);
+  function give(no: string | null): void {
     if (no) tell(no);
     drawQueue();
   }
   function open(x: number, y: number, title: string, note: string, t: Target): void {
     const list = el('div', { className: 'menu', role: 'menu' }, el('p', {}, el('b', {}, title), note ? el('small', {}, note) : null),
-      ...choices(w, t).map((c) => el('button', { type: 'button', role: 'menuitem', disabled: !!c.why, onclick: () => { close(); give(c.order); } }, c.text, c.why ? el('small', {}, c.why) : null)));
+      ...choices(w, t).map((c) => el('button', { type: 'button', role: 'menuitem', disabled: !!c.why, onclick: () => { close(); give(order(w, c.order)); } }, c.text, c.why ? el('small', {}, c.why) : null)));
     menu = el('div', { className: 'veil' }, list);
     menu.onpointerdown = (e) => { if (e.target === menu) { e.preventDefault(); close(); } };
     root.append(menu);
@@ -103,7 +100,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     const g = view.floor(x, y);
     if (!g) return;
     view.mark(g.x, g.z);
-    give({ k: 'walk', place: my.place, x: Math.floor(g.x), z: Math.floor(g.z) });
+    give(walkHere(w, Math.floor(g.x), Math.floor(g.z)));
   }
   let from: [number, number] | null = null;
   const down = (e: PointerEvent) => { from = e.isPrimary && e.button === 0 ? [e.clientX, e.clientY] : null; };
@@ -144,7 +141,8 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
   document.body.classList.add('playing');
   show();
   draw();
-  if (w.log.length < 2) tell('땅이나 물건, 사람을 눌러 보세요. 가만히 두면 알아서 지내요.');
+  if (calm) tell('시간이 멈춰 있어요. 보통을 누르면 흘러가요.');
+  else if (w.log.length < 2) tell('땅이나 물건, 사람을 눌러 보세요. 가만히 두면 알아서 지내요.');
 
   return {
     update(dt: number): void {

@@ -23,12 +23,12 @@ async function start(): Promise<void> {
   if (!document.createElement('canvas').getContext('webgl2')) return fail('이 브라우저에서는 3D 화면을 볼 수 없어요.', false);
   const view = createView($<HTMLCanvasElement>('#view'), $('#says'), await loadModels(import.meta.env.BASE_URL));
   gate.hidden = true;
-  const saves = openSaves(localStorage);
+  const saves = openSaves(() => localStorage);
   const ui = $('#ui');
   for (let slot = saves.last(); ; ) {
     const { w, broken } = saves.load(slot);
     const hero = w ? null : await createHero(ui, view, broken ? '저장한 내용이 깨져서 열 수 없어요. 새로 시작해 주세요.' : '');
-    if (!w && !hero) { slot = await pickSlot(ui, saves, null); continue; }
+    if (!w && !hero) { slot = (await pickSlot(ui, saves, null))!; continue; }
     saves.setLast(slot);
     slot = await live(w ?? createWorld(Date.now() | 0, hero), slot);
   }
@@ -42,7 +42,7 @@ async function start(): Promise<void> {
       const play = createPlay(ui, w, view, saves, slot, async () => {
         play.hold(true);
         const to = await pickSlot(ui, saves, slot);
-        if (to === slot && saves.list()[slot]) return play.hold(false);
+        if (to === null) return play.hold(false);
         on = false;
         play.end();
         done(to);
