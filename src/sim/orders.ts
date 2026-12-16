@@ -3,7 +3,7 @@ import { FOLK, type Npc } from '../data/folk';
 import { FOES } from '../data/foes';
 import type { Kind } from '../data/furniture';
 import { BRING, DEAL } from '../data/lines';
-import { DOORS, wild, type PlaceId } from '../data/places';
+import { DOORS, PLACES, wild, type PlaceId } from '../data/places';
 import { go, stop, travel, walkTo } from './act';
 import { MEAL, WAGE, approach, browse, busy, canWork, chat, metLately, serve, sleep, train, warmth, work } from './live';
 import { GIFT, TREAT, dealt, dealWhy } from './deal';
@@ -118,6 +118,14 @@ export function choices(w: World, t: Target): { text: string; order: Order; why:
   return add(o, t.f.kind === 'counter' ? `밥 사 먹기 · ${MEAL}닢` : t.f.kind === 'board' ? `두 시간 일하고 ${WAGE}닢 받기` : t.f.kind === 'pot' ? '국 떠먹기' : undefined);
 }
 
+// 지도에서 고를 수 있는 곳. 가 본 곳만 가고, 던전 2층은 걸어서만 간다
+export function atlas(w: World): { to: PlaceId; why: string | null }[] {
+  const m = me(w)!;
+  return (Object.keys(PLACES) as PlaceId[]).map((to) => ({
+    to,
+    why: to === m.place ? '지금 여기 있어요.' : !w.been.includes(to) ? '아직 가 본 적이 없어요.' : to === 'cave2' ? '걸어서만 갈 수 있어요.' : why(w, { k: 'go', to }),
+  }));
+}
 // 줄에 넣는다. 못 넣으면 이유를 돌려준다
 export function order(w: World, o: Order): string | null {
   if (w.fight) {

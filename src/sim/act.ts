@@ -53,6 +53,7 @@ export function travel(w: World, p: Person, to: PlaceId): boolean {
     legs.push({ k: 'walk', path }, { k: 'do', run() {
       Object.assign(p, { place: e.to, x: e.arrive[0] + 0.5, z: e.arrive[1] + 0.5 });
       if (p.id !== 'me') return;
+      if (!w.been.includes(e.to)) w.been.push(e.to);
       if (was === 'meadow' || e.to === 'meadow') w.t += ROAD;
       if (wild(was) && !wild(e.to)) wrap(w); // 나들이에서 돌아왔다
       if (wild(was) !== wild(e.to)) Object.assign(w, { trip: 0, pled: false, seen: [] });

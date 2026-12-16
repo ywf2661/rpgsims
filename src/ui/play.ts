@@ -9,7 +9,7 @@ import type { Saves } from '../save';
 import { ANSWERS, answer, drink, guard, hpOf, maxHp, maxHpOf, need, pleaWhy, raise, retreat, spare, type Answer } from '../sim/fight';
 import { CHOICES, TITLE, choose, type Choice } from '../sim/den';
 import { tick, ticksFor } from '../sim/live';
-import { cancel, choices, nameOfOrder, order, walkHere, type Target } from '../sim/orders';
+import { atlas, cancel, choices, nameOfOrder, order, walkHere, type Target } from '../sim/orders';
 import { J, clock, level, me, nameOf, rel, sheet, stat, type World } from '../sim/world';
 import { el, refill, tabs } from './el';
 
@@ -17,7 +17,7 @@ const LOW = 25;
 const COMPLAINT: Record<Need, string> = { food: '배가 고파요', sleep: '졸려요', social: '외로워요' };
 const SPEEDS = [['멈춤', 0], ['보통', 1], ['빨리', 3]] as const;
 const GEAR = ['기본', '새것', '최고급'];
-type Tab = 'log' | 'info';
+type Tab = 'map' | 'log' | 'info';
 const morning = (w: World) => Math.floor((w.t - 8 * 60) / 1440);
 
 // onMenu: 메뉴를 눌렀다(저장은 해 둔 뒤에 부른다)
@@ -43,9 +43,10 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
   const bottle = el('button', { type: 'button', onclick: () => { drink(w); draw(); } });
   const duel = el('div', { className: 'duel', hidden: true }, shield, bottle, el('button', { type: 'button', onclick: () => { retreat(w); draw(); } }, '후퇴'));
   let tab: Tab | null = 'log';
-  const bar = tabs<Tab>({ log: '일지', info: '내 정보' }, (k) => { tab = tab === k ? null : k; show(); }); // 한 번 더 누르면 접힌다
+  const bar = tabs<Tab>({ map: '지도', log: '일지', info: '내 정보' }, (k) => { tab = tab === k ? null : k; show(); }); // 한 번 더 누르면 접힌다
   const gears = SPEEDS.map(([name, s]) => el('button', { type: 'button', onclick: () => { speed = s; show(); } }, name));
   const journal = el('ul', { className: 'journal' });
+  const map = el('ul', { className: 'atlas' });
   const bars = keys(NEEDS).map((n) => ({ n, bar: el('meter', { min: 0, max: 100, low: LOW, high: LOW, optimum: 100, 'aria-label': NEEDS[n] }) }));
   const ties = el('ul', { className: 'ties' });
   const goal = el('select', { 'aria-label': '인생 목표' }, ...keys(GOALS).map((g) => el('option', { value: g, selected: g === hero.goal }, GOALS[g].name)));
@@ -60,12 +61,13 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     el('h2', {}, '스탯'), growth, stats, kit,
     el('h2', {}, '인생 목표'), goal, goalNote,
     el('h2', {}, '마을 사람들과의 사이'), ties);
-  const panel = el('div', { className: 'body' }, journal, info);
+  const panel = el('div', { className: 'body' }, map, journal, info);
   const sheetBox = el('section', { className: 'sheet' }, el('div', { className: 'bar' }, bar.bar, el('div', { className: 'gears', role: 'group', 'aria-label': '시간' }, ...gears)), panel);
   const box = el('div', { className: 'play' }, top, lows, el('div', { className: 'low' }, toast, duel, queue), sheetBox);
 
   function show(): void {
     bar.show(tab as Tab);
+    map.hidden = tab !== 'map';
     journal.hidden = tab !== 'log';
     info.hidden = tab !== 'info';
     document.body.classList.toggle('folded', !tab);
@@ -172,6 +174,10 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     drawQueue();
     const last = w.log[0]; // 새 것이 앞에 있다
     if (last && changed('log', `${w.log.length}${last.day}${last.at}${last.text}`)) journal.replaceChildren(...w.log.map((l) => el('li', { className: l.tone > 0 ? 'good' : l.tone < 0 ? 'bad' : '' }, el('small', {}, `${l.day}일째 ${l.at}`), l.text)));
+    if (tab === 'map') {
+      const a = atlas(w);
+      if (changed('map', a.map((x) => x.to + x.why).join())) map.replaceChildren(...a.map(({ to, why }) => el('li', {}, el('button', { type: 'button', disabled: !!why, onclick: () => give(order(w, { k: 'go', to })) }, PLACES[to].name, why ? el('small', {}, why) : null))));
+    }
     if (tab !== 'info') return;
     if (changed('kit', JSON.stringify([w.gear, w.potion]))) kit.textContent = `무기 ${GEAR[w.gear.weapon]} · 갑옷 ${GEAR[w.gear.armor]} · 물약 ${w.potion}병`;
     const more = spare(w);
