@@ -1,5 +1,6 @@
 // 진행 저장: 칸 셋. 저장은 깨지거나 손댔을 수 있어서 읽을 때 전부 확인한다
 import { FOLK, type Npc } from './data/folk';
+import { FOES } from './data/foes';
 import { STATS, isHero } from './data/hero';
 import { PLACES, type PlaceId } from './data/places';
 import { at } from './sim/act';
@@ -37,7 +38,7 @@ export function decode(raw: string): World | null {
   const pairs = new Set(IDS.flatMap((a) => IDS.filter((b) => a !== b).map((b) => pk(a, b))));
   if (!all(d.rel, (k, v) => pairs.has(k) && num(v, -100, 100)) || !all(d.met, (k, v) => pairs.has(k) && num(v, 0, t))) return null;
   if (!all(d.told, (k, v) => text(k, 40) && int(v, 1, day))) return null;
-  if (!Array.isArray(d.log) || d.log.length > LOG_MAX || !d.log.every((l) => obj(l) && int(l.day, 1, day) && text(l.at, 20) && text(l.text, 200) && int(l.tone, -1, 1) && Array.isArray(l.ids) && l.ids.every(isId))) return null;
+  if (!Array.isArray(d.log) || d.log.length > LOG_MAX || !d.log.every((l) => obj(l) && int(l.day, 1, day) && text(l.at, 20) && text(l.text, 200) && int(l.tone, -1, 1) && Array.isArray(l.ids) && l.ids.every(isId) && (l.won === undefined || (obj(l.won) && typeof l.won.cave === 'boolean' && Array.isArray(l.won.kinds) && l.won.kinds.every((k) => Object.hasOwn(FOES, k)))))) return null;
   if (!Array.isArray(d.people) || d.people.length !== IDS.length) return null;
 
   // 싸우기가 생기기 전의 저장에는 없는 값들

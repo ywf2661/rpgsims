@@ -6,7 +6,7 @@ import { PLACES } from '../data/places';
 import { step, travel } from './act';
 import { decode, encode } from '../save';
 import { choose } from './den';
-import { maxHpOf, retreat, spawn } from './fight';
+import { maxHp, maxHpOf, retreat, spawn } from './fight';
 import { order } from './orders';
 import { run } from './testkit';
 import { createWorld, grid, me, type World } from './world';
@@ -228,3 +228,36 @@ test('놔두면 동료와 함께일 때 던전에도 가고, 혼자서는 안 �
   expect(visits([])).toBe(0);
   expect(visits(['dorga', 'rowen'])).toBeGreaterThanOrEqual(3);
 }, 60000);
+
+// ── 나들이에서 돌아오면 일지를 묶는다 ──
+test('나들이에서 돌아오면 싸울 때마다 적은 줄을 몇 줄로 묶는다', () => {
+  const w = at(8, 'meadow', 2, 10, [], ['brave', 'kind'], { stats: { ...DRAFT.stats, str: 8, vit: 8 } });
+  w.hp = 200;
+  w.foes = w.foes.filter((f) => [0, 1, 2].includes(f.id)); // 슬라임 둘, 박쥐 하나
+  for (const id of [0, 1, 2]) { order(w, { k: 'fight', foe: id }); for (let i = 0; i < 400 && w.foes.some((f) => f.id === id); i++) run(w, 0.5); }
+  expect(w.log.filter((l) => l.text.includes('물리치고')).length).toBeGreaterThanOrEqual(2);
+  const trip = w.trip;
+  order(w, { k: 'go', to: 'village' });
+  for (let i = 0; i < 600 && me(w)!.place !== 'village'; i++) run(w, 0.5);
+  const texts = w.log.map((l) => l.text);
+  expect(texts.filter((t) => t.includes('물리치고'))).toEqual([]);
+  expect(texts).toContain('초원에서 슬라임 두 마리와 박쥐 한 마리를 물리쳤다.');
+  expect(texts).toContain(`모두 합쳐 은화 ${trip}닢을 벌었다.`);
+});
+test('쓰러져 실려 와도 잡은 것은 묶어 적는다', () => {
+  const w = at(9, 'cave1', 4, 12);
+  w.foes = w.foes.filter((f) => f.place === 'cave1');
+  w.hp = 400;
+  run(w, 2);
+  for (let i = 0; i < 400 && !w.log.some((l) => l.text.includes('물리치고')); i++) run(w, 0.5);
+  w.hp = maxHp(w);
+  for (let i = 0; i < 400 && !w.fight; i++) run(w, 0.5); // 다음 싸움에서 쓰러진다
+  w.hp = 1;
+  for (const f of w.foes) f.hp = 999;
+  for (let i = 0; i < 400 && me(w)!.place !== 'home'; i++) run(w, 0.5);
+  expect(w.hurt).toBeGreaterThan(0);
+  const texts = w.log.map((l) => l.text);
+  expect(texts.filter((t) => t.includes('물리치고'))).toEqual([]);
+  expect(texts.some((t) => /^던전에서 .+ 물리쳤다\.$/.test(t))).toBe(true);
+  expect(texts.some((t) => t.startsWith('모두 합쳐'))).toBe(false);
+});

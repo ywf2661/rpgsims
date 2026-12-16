@@ -47,7 +47,7 @@ export type Fight = { side: Partial<Record<Id, Side>>; own: boolean; guard: numb
 // 동료가 된 적 있는 마을 사람의 싸움 기록. hurt: 다 나을 때(t), 0이면 멀쩡하다
 export type Ask = 'chest' | 'lair'; // 보물 상자 앞, 던전 주인의 방 앞
 export type Mate = { lv: number; xp: number; hp: number; hurt: number };
-export type Log = { day: number; at: string; text: string; ids: Id[]; tone: -1 | 0 | 1 };
+export type Log = { day: number; at: string; text: string; ids: Id[]; tone: -1 | 0 | 1; won?: { cave: boolean; kinds: FoeKind[] } }; // won: 나들이에서 이긴 싸움(돌아오면 묶는다)
 export type World = {
   seed: number; t: number; day: number; // t: 첫날 0시부터 흐른 분
   people: Person[]; furn: Furn[]; rel: Record<string, number>; log: Log[];

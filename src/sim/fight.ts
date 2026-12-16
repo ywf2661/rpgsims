@@ -1,11 +1,12 @@
 // 싸움: 괴물이 다가오면 나와 동료가 알아서 싸운다. 지키기와 후퇴만 내가 정한다
 import type { Npc } from '../data/folk';
-import { FOES, type FoeKind } from '../data/foes';
+import { FOES } from '../data/foes';
 import { JOBS, type Job, type Stat } from '../data/hero';
 import { BACK, FLEE, LOOT, RUN, START } from '../data/lines';
 import { PLACES, wild, type PlaceId } from '../data/places';
 import { stop, walkTo } from './act';
 import { walkable, type Grid } from './path';
+import { listed, wrap } from './tale';
 import { DT, J, bond, grid, has, hpOf, log, lvOf, mate, maxHp, maxHpOf, nameOf, pick, rnd, say, setHp, sheet, statOf, type Fight, type Foe, type Person, type Side, type World } from './world';
 export { hpOf, lvOf, maxHp, maxHpOf, spawn } from './world';
 
@@ -18,7 +19,6 @@ const SKILL = 10; // 재주를 다시 쓰기까지
 const TRICK: Record<Job, string> = { warrior: '막아서기', monk: '밀쳐내기', ranger: '꿰뚫기', rogue: '뒤치기', wizard: '불덩이', cleric: '치유' };
 const LV_MAX = 5;
 const CHEER = 3; // 함께 이겨서 가까워지는 것은 하루에 이만큼까지
-const COUNT = ['한', '두', '세', '네', '다섯', '여섯'];
 const exitOf = (place: PlaceId) => PLACES[place].exits[0].cell; // 들어온 길
 
 export const need = (lv: number) => lv * 60; // 다음 레벨까지
@@ -82,17 +82,12 @@ export function retreat(w: World): void {
   for (const p of team) walkTo(w, p, exitOf(p.place));
   log(w, got ? `은화 ${got}닢만 챙기고 싸움에서 물러났다.` : '싸움에서 물러났다.', ['me'], 0);
 }
-// 슬라임 두 마리와 박쥐 한 마리
-function listed(won: FoeKind[]): string {
-  if (won.length === 1) return FOES[won[0]].name;
-  const a = [...new Set(won)].map((k) => `${FOES[k].name} ${COUNT[won.filter((q) => q === k).length - 1]} 마리`);
-  return a.length === 2 ? `${J(a[0], '과', '와')} ${a[1]}` : a.join(', ');
-}
 function win(w: World, team: Person[]): void {
   for (const d of [...w.drops]) take(w, d);
   const { won, got, side } = w.fight!;
   leave(w, team);
   log(w, `${J(listed(won), '을', '를')} 물리치고 은화 ${got}닢을 주웠다.`, ['me'], 1);
+  w.log[0].won = { cave: team[0].place !== 'meadow', kinds: won };
   const xp = won.reduce((n, k) => n + FOES[k].xp, 0);
   for (const p of team) if (side[p.id]?.down) setHp(w, p.id, Math.ceil(maxHpOf(w, p.id) / 4)); // 쓰러졌던 사람도 일어난다
   w.xp += xp;
@@ -120,6 +115,7 @@ function win(w: World, team: Person[]): void {
 }
 // 모두 쓰러지면 내 집에서 눈을 뜬다. 죽지 않는다. 동료는 자기 집에서 다음 날 저녁까지 쉰다
 function fall(w: World, team: Person[], f: Foe): void {
+  wrap(w, true);
   const lost = Math.floor(w.trip / 2);
   const down = team.filter((p) => p.id !== 'me' && w.fight!.side[p.id]?.down);
   leave(w, team);

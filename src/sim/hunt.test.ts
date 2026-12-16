@@ -6,13 +6,12 @@ import { until } from './testkit';
 import { createWorld, me, type World } from './world';
 
 const hero = (traits: Trait[], goal: Goal = 'master'): Hero => ({ ...DRAFT, name: '나린', traits, goal });
-// 하루를 살면서 초원에 있던 시간(틱)과 이긴 싸움 수를 센다
+// 하루를 살면서 초원에 있던 시간(틱)과 잡은 괴물 수를 센다
 function day(w: World, d: number): { out: number; won: number } {
-  let out = 0;
-  const logs = w.log.length;
+  let [out, won, last] = [0, 0, w.slain.length];
   const m = me(w)!;
-  while (w.day <= d) { tick(w); if (m.place === 'meadow') out++; }
-  return { out, won: w.log.slice(0, w.log.length - logs).filter((l) => l.text.includes('물리치고')).length };
+  while (w.day <= d) { tick(w); if (m.place === 'meadow') out++; if (w.slain.length > last) won++; last = w.slain.length; }
+  return { out, won };
 }
 
 test('용감하면 놔둬도 낮에 초원에 나가 괴물을 잡고, 밤에는 집에 있다', () => {
