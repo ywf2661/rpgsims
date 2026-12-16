@@ -160,7 +160,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
     const tall = vw / vh;
     // 실내는 되도록 한눈에 들어오고(넓은 방을 좁은 화면으로 보면 내 쪽으로 조금 따라온다), 마을은 나를 따라다니며 일부만 보인다
     const fit = Math.max((W + H) * 0.76, ((W + H) * 0.44 + 4.4) * tall);
-    const wide = room ? Math.min(fit, Math.max(12.5, 11.5 * tall)) : Math.max(13, 11.5 * tall);
+    const wide = room ? (vw < 600 ? Math.min(fit, 12.5) : fit) : Math.max(13, 11.5 * tall);
     const keep = (x: number, n: number) => Math.max(4, Math.min(n - 4, x));
     const lean = room && focus ? Math.min(0.6, (fit / wide - 1) * 2) : 0;
     if (room) v.set(W / 2 + ((focus?.x ?? 0) - W / 2) * lean, 0.8, H / 2 + ((focus?.z ?? 0) - H / 2) * lean);

@@ -126,7 +126,8 @@ export function bond(w: World, a: Id, b: Id, d: number): void {
   w.told[k + l] = w.day;
   const up = n > v;
   const two = `${J(nameOf(a), '과', '와')} ${nameOf(b)}`;
-  log(w, l === '아는 사이' ? `${two}, ${up ? '서먹함이 좀 풀렸다.' : '예전만 못하다.'}` : `${J(two, '이', '가')} ${J(l, '이', '가')} 됐다.`, [a, b], up ? 1 : -1);
+  const eased = { '아는 사이': '서먹함', '서먹한 사이': '앙금' }[l];
+  log(w, up && eased ? `${two} 사이의 ${J(eased, '이', '가')} 좀 풀렸다.` : !up && (l === '친구' || l === '아는 사이') ? `${two} 사이가 예전만 못하다.` : `${J(two, '이', '가')} ${J(l, '이', '가')} 됐다.`, [a, b], up ? 1 : -1);
 }
 
 // ── 가구 자리 ──

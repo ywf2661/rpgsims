@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { J, bare, bond, level, names, person, rel, type Id } from './world';
+import { J, bare, bond, createWorld, level, names, person, pk, rel, type Id } from './world';
 
 test('조사는 받침에 맞춘다', () => {
   expect(J('핀', '이', '가')).toBe('핀이');
@@ -31,4 +31,13 @@ test('사이는 ±100을 넘지 않고, 단계가 바뀌면 일지에 남는다'
   expect(w.log[0].text).toBe('나와 핀이 서먹한 사이가 됐다.');
   bond(w, 'fin', 'sera', 500);
   expect(rel(w, 'sera', 'fin')).toBe(100);
+});
+test('사이가 좋아질 때와 나빠질 때, 같은 이름의 사이라도 다르게 적는다', () => {
+  const said = (from: number, d: number) => { const w = createWorld(1); w.rel[pk('fin', 'sera')] = from; bond(w, 'fin', 'sera', d); return w.log[0]?.text; };
+  expect(said(20, 10)).toBe('핀과 세라가 친구가 됐다.');
+  expect(said(62, -10)).toBe('핀과 세라 사이가 예전만 못하다.');
+  expect(said(30, -10)).toBe('핀과 세라 사이가 예전만 못하다.');
+  expect(said(-10, -10)).toBe('핀과 세라가 서먹한 사이가 됐다.');
+  expect(said(-50, 10)).toBe('핀과 세라 사이의 앙금이 좀 풀렸다.');
+  expect(said(-15, 10)).toBe('핀과 세라 사이의 서먹함이 좀 풀렸다.');
 });

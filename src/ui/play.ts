@@ -107,11 +107,12 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
   }
   let from: [number, number] | null = null;
   const down = (e: PointerEvent) => { from = e.isPrimary && e.button === 0 ? [e.clientX, e.clientY] : null; };
-  const up = (e: PointerEvent) => { if (from && e.isPrimary && Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 12) press(e.clientX, e.clientY); from = null; };
+  // pointerup이 아니라 click에서 연다. 손을 뗄 때 열면 그 손짓이 방금 뜬 메뉴까지 누른다
+  const up = (e: MouseEvent) => { if (from && Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 12) press(e.clientX, e.clientY); from = null; };
   const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
   const hide = () => { if (document.hidden) save(); };
   canvas.addEventListener('pointerdown', down);
-  canvas.addEventListener('pointerup', up);
+  canvas.addEventListener('click', up);
   addEventListener('keydown', key);
   document.addEventListener('visibilitychange', hide);
 
@@ -164,7 +165,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
       clearTimeout(hush);
       document.body.classList.remove('playing', 'folded');
       canvas.removeEventListener('pointerdown', down);
-      canvas.removeEventListener('pointerup', up);
+      canvas.removeEventListener('click', up);
       removeEventListener('keydown', key);
       document.removeEventListener('visibilitychange', hide);
     },
