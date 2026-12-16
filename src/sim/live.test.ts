@@ -57,13 +57,14 @@ test('한 가지 일만 되풀이하지 않고, 저녁 주점에서는 앉아 �
       if (p.hidden) continue;
       if (p.place === 'tavern') { seen++; if (p.on && p.seat) seated++; }
       const s = p.steps[0];
-      if (p.place !== 'village' || !s || s.k !== 'use' || cur.get(p.id) === s) continue;
+      if (p.place !== 'village' || !s || s.k === 'walk' || s.k === 'do' || cur.get(p.id) === s) continue;
       cur.set(p.id, s);
+      const what = s.k === 'use' ? s.f.kind : s.anim; // 서성이거나 말을 건 것도 다른 일로 친다
       total++;
-      if (last.get(p.id) === s.f.kind) again++;
-      last.set(p.id, s.f.kind);
+      if (s.k === 'use' && last.get(p.id) === what) again++;
+      last.set(p.id, what);
     }
   });
   expect(seated / seen).toBeGreaterThan(0.5);
-  expect(again / total).toBeLessThan(0.35);
+  expect(again / total).toBeLessThan(0.1);
 });
