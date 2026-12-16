@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import type { PlaceId } from '../data/places';
 import { DRAFT } from '../data/hero';
 import { asleep, stop } from './act';
-import { approach, tick } from './live';
+import { approach, chat, tick } from './live';
 import { cancel, choices, nameOfOrder, order, walkHere, type Order } from './orders';
 import { run, until } from './testkit';
 import { createWorld, hour, me, pk, rel, type Person, type World } from './world';
@@ -153,7 +153,7 @@ test('남이 말을 걸어도 시킨 일은 끊기지 않는다', () => {
   run(w, 1);
   stop(w, q);
   Object.assign(q, { x: m.x, z: m.z });
-  expect(approach(w, q, m, 3)).toBe(true);
+  expect(approach(w, q, m, () => chat(w, q, m, 3))).toBe(true);
   for (let i = 0; i < 120 && w.orders.length; i++) tick(w);
   expect(w.met).toHaveProperty(pk('me', q.id)); // 말은 정말로 걸었다
   expect(cell(m)).toEqual([26, 17]);

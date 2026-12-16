@@ -65,6 +65,17 @@ export const START: Record<Trait, string[]> = {
   hot: ['너, 오늘 잘 걸렸어!', '이 녀석이 진짜!'],
   easy: ['아이고, 벌써 왔네.', '하나씩 해 보지, 뭐.'],
 };
+// 사람에게 하는 일. me는 내가 먼저 하는 말, 나머지는 그 사람의 대답
+export type Reply = 'meal' | 'gift' | 'join' | 'nojoin' | 'mend' | 'worse' | 'part';
+export const DEAL: Record<Npc, Record<Reply, string>> = {
+  dorga: { meal: '잘 먹겠다!', gift: '오, 고맙다!', join: '좋아, 같이 가자!', nojoin: '아직은 아니야', mend: '그래, 나도 미안하다', worse: '말 다 했냐?', part: '그래, 또 보자' },
+  miren: { meal: '잘 먹을게요', gift: '고맙게 받을게요', join: '네, 함께 갈게요', nojoin: '조금 더 생각할게요', mend: '저도 잘못했어요', worse: '더 할 말 없어요', part: '그동안 즐거웠어요' },
+  sera: { meal: '고마워요, 잘 먹을게요', gift: '어머, 저한테요?', join: '저라도 괜찮다면요', nojoin: '아직은 좀 무서워요', mend: '저도 미안했어요', worse: '그렇게 말하지 마세요', part: '네, 그동안 고마웠어요' },
+  fin: { meal: '공짜 밥이다!', gift: '이런 건 사양 안 해', join: '몫은 잘 챙겨 줘', nojoin: '글쎄, 남는 게 있나?', mend: '알았어, 없던 일로 해', worse: '어이없네, 진짜', part: '아쉽네, 또 불러' },
+  azel: { meal: '허허, 잘 먹겠네', gift: '이거 참 고맙구먼', join: '그럼 같이 가 보세', nojoin: '다음에 생각해 보겠네', mend: '허허, 내가 졌네', worse: '고얀 사람 같으니', part: '그럼 쉬러 가겠네' },
+  rowen: { meal: '덕분에 잘 먹을게요', gift: '정말 고마워요', join: '기꺼이 함께할게요', nojoin: '다음에 꼭 갈게요', mend: '저도 마음 풀게요', worse: '너무하시네요', part: '언제든 불러 주세요' },
+};
+export const ASK = { meal: '같이 먹자', gift: '이거 받아', ask: '같이 다닐래?', argue: '얘기 좀 하자', part: '여기서 헤어지자' };
 export const FLEE = '안 되겠다, 도망가자!';
 export const BACK = '여기까지만 하자.';
 export const LOOT = '은화부터 챙기자!';

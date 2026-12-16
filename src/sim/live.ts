@@ -35,7 +35,7 @@ export function ticksFor(acc: number, dt: number, speed: number): [n: number, ac
   return [n, Math.max(0, acc)];
 }
 // 오늘 모험을 떠나는 날인가. 하루에 둘씩 번갈아 간다
-export const away = (w: World, id: Npc) => (FOLK.indexOf(id) + w.day) % 3 === 0;
+export const away = (w: World, id: Npc) => !w.party.includes(id) && (FOLK.indexOf(id) + w.day) % 3 === 0; // 동료는 따로 떠나지 않는다
 const wakeAt = (w: World, p: Person) => (has(w, p, 'easy') ? 8.5 : 7);
 const bedAt = (w: World, p: Person) => (has(w, p, 'timid') ? 20 : NIGHT) // 집에 들어갈 때;
 const cue = (w: World, p: Person, c: Cue) => say(p, pick(w, CUE[p.id][c]));
@@ -169,7 +169,7 @@ export function serve(w: World, p: Person, auto: boolean, f?: Furn): boolean {
 }
 const heal = (w: World, n: number) => { w.hp = Math.min(maxHp(w), w.hp + n); };
 // 그릇을 들고 식탁을 고른다. 자리가 없으면 서서 먹는다
-function dine(w: World, p: Person, n: number): void {
+export function dine(w: World, p: Person, n: number): void {
   const full = () => { p.food = Math.min(100, p.food + n); p.bowl = false; if (p.id === 'me') heal(w, maxHp(w) / 4); };
   p.bowl = true;
   const s = seat(w, p, true);
@@ -213,21 +213,23 @@ export const busy = (q: Person) => !!q.steps[0] && 'mins' in q.steps[0] && !!q.s
 export const metLately = (w: World, p: Person, q: Person) => w.t - (w.met[pk(p.id, q.id)] ?? -Infinity) < CHAT_GAP;
 function visit(w: World, p: Person): boolean {
   const qs = near(w, p, 12).filter((q) => !busy(q) && !metLately(w, p, q) && rel(w, p.id, q.id) > -30);
-  return qs.length > 0 && approach(w, p, pick(w, qs), warmth(w, p));
+  if (!qs.length) return false;
+  const q = pick(w, qs);
+  return approach(w, p, q, () => chat(w, p, q, warmth(w, p)));
 }
-// 옆으로 걸어가 말을 건다. 그사이 상대가 움직였으면 세 번까지 따라간다
-export function approach(w: World, p: Person, q: Person, warm: number, fail?: () => void, tries = 3): boolean {
+// 옆으로 걸어가 마주 선 뒤 meet을 한다. 그사이 상대가 움직였으면 세 번까지 따라간다
+export function approach(w: World, p: Person, q: Person, meet: () => void, fail?: () => void, tries = 3): boolean {
   const path = beside(w, p, q);
   if (!path) return false;
   p.steps.push({ k: 'walk', path }, {
     k: 'do',
     run() {
       if (q.hidden || q.place !== p.place || busy(q)) return fail?.();
-      if (Math.hypot(q.x - p.x, q.z - p.z) > 2.4) { if (tries < 2 || !approach(w, p, q, warm, fail, tries - 1)) fail?.(); return; }
+      if (Math.hypot(q.x - p.x, q.z - p.z) > 2.4) { if (tries < 2 || !approach(w, p, q, meet, fail, tries - 1)) fail?.(); return; }
       if (!q.on && !q.bowl && !(q.id === 'me' && w.busy)) { stop(w, q); q.steps.push({ k: 'stay', anim: 'talk', dur: 4, face: p }); } // 앉거나 먹던 사람은 그대로 듣는다
       p.steps.push({ k: 'stay', anim: 'talk', dur: 4, face: q });
       w.met[pk(p.id, q.id)] = w.t;
-      chat(w, p, q, warm);
+      meet();
     },
   });
   return true;

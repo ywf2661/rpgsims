@@ -4,9 +4,10 @@ import { FOES } from '../data/foes';
 import type { Kind } from '../data/furniture';
 import type { PlaceId } from '../data/places';
 import { go, stop, travel, walkTo } from './act';
-import { MEAL, WAGE, approach, browse, busy, canWork, metLately, serve, sleep, train, warmth, work } from './live';
+import { MEAL, WAGE, approach, browse, busy, canWork, chat, metLately, serve, sleep, train, warmth, work } from './live';
+import { GIFT, TREAT, dealt, dealWhy } from './deal';
 import { walkable } from './path';
-import { DT, J, grid, log, me, nameOf, slot, type Foe, type Furn, type Person, type World } from './world';
+import { DT, J, grid, log, me, nameOf, rel, slot, type Foe, type Furn, type Person, type World } from './world';
 
 export type UseAct = 'sit' | 'eat' | 'sleep' | 'train' | 'work' | 'browse';
 export type Order =
@@ -14,9 +15,11 @@ export type Order =
   | { k: 'go'; to: PlaceId }
   | { k: 'use'; f: number; act: UseAct } // f: 가구의 id
   | { k: 'talk'; to: Npc }
+  | { k: 'deal'; to: Npc; d: Deal }
   | { k: 'fight'; foe: number }
   | { k: 'buy'; f: number; item: Item };
 export type Item = 'potion' | 'weapon' | 'armor';
+export type Deal = 'meal' | 'gift' | 'ask' | 'argue' | 'part'; // 사람에게 하는 일
 export type Target = { p: Person } | { f: Furn } | { exit: PlaceId } | { foe: Foe };
 
 const MAX = 4;
@@ -44,10 +47,12 @@ function why(w: World, o: Order): string | null {
   if (o.k === 'go') return o.to === 'meadow' && w.hurt ? '다친 데가 나을 때까지는 쉬어야 해요.' : null;
   if (o.k === 'fight') return w.foes.some((f) => f.id === o.foe) && m.place === 'meadow' ? null : '이미 없어졌어요.';
   if (o.k === 'walk') return m.place === o.place && walkable(grid(w, o.place), o.x, o.z) ? null : '거기로는 갈 수 없어요.';
-  if (o.k === 'talk') {
+  if (o.k === 'talk' || o.k === 'deal') {
     const q = other(w, o.to);
+    if (o.k === 'deal' && o.d === 'part') return w.party.includes(o.to) ? null : '동료가 아니에요.';
     if (q.hidden || q.place !== m.place) return FAR;
     if (busy(q)) return '지금은 바빠 보여요.';
+    if (o.k === 'deal') return dealWhy(w, m, q, o.d);
     return metLately(w, m, q) ? '방금 이야기했어요.' : null;
   }
   const f = furn(w, o.f);
@@ -65,6 +70,10 @@ export function nameOfOrder(w: World, o: Order): string {
   if (o.k === 'fight') return `${J(FOES[w.foes.find((f) => f.id === o.foe)?.kind ?? 'slime'].name, '과', '와')} 싸우기`;
   if (o.k === 'buy') return `${o.item === 'potion' ? '물약' : GOODS[o.item]} 사기`;
   if (o.k === 'go' && o.to === 'village' && me(w)!.place === 'meadow') return '마을로 돌아가기';
+  if (o.k === 'deal') {
+    const n = nameOf(o.to);
+    return { meal: `${J(n, '과', '와')} 같이 밥 먹기`, gift: `${n}에게 선물하기`, ask: `${n}에게 파티 제안하기`, argue: `${n}에게 따지기`, part: `${J(n, '과', '와')} 헤어지기` }[o.d];
+  }
   return o.k === 'walk' ? '걸어가기' : o.k === 'go' ? GO[o.to] : o.k === 'talk' ? `${nameOf(o.to)}에게 말 걸기` : NAME[o.act];
 }
 // 누른 것에 할 수 있는 일
@@ -72,7 +81,18 @@ export function choices(w: World, t: Target): { text: string; order: Order; why:
   const add = (o: Order, text = nameOfOrder(w, o)) => [{ text, order: o, why: why(w, o) }];
   if ('exit' in t) return add({ k: 'go', to: t.exit });
   if ('foe' in t) return add({ k: 'fight', foe: t.foe.id }, w.fight ? '이 녀석부터 치기' : '싸우기');
-  if ('p' in t) return t.p.id === 'me' ? [] : add({ k: 'talk', to: t.p.id }, '말 걸기');
+  if ('p' in t) {
+    if (t.p.id === 'me') return [];
+    const to = t.p.id;
+    const deal = (d: Deal, text: string) => add({ k: 'deal', to, d }, text);
+    return [
+      ...add({ k: 'talk', to }, '말 걸기'),
+      ...deal('meal', `같이 밥 먹기 · ${TREAT}닢`),
+      ...deal('gift', `선물하기 · ${GIFT}닢`),
+      ...(w.party.includes(to) ? deal('part', '파티에서 헤어지기') : deal('ask', '파티 제안')),
+      ...(rel(w, 'me', to) < -12 ? deal('argue', '따지기') : []),
+    ];
+  }
   const act = ACT[t.f.kind];
   if (!act) return [];
   const o: Order = { k: 'use', f: t.f.id, act };
@@ -128,7 +148,13 @@ function begin(w: World, p: Person, o: Order): boolean {
   if (o.k === 'walk') return walkTo(w, p, [o.x, o.z]);
   if (o.k === 'go') return p.place === o.to || travel(w, p, o.to);
   if (o.k === 'fight') { const f = w.foes.find((q) => q.id === o.foe)!; return walkTo(w, p, [Math.floor(f.x), Math.floor(f.z)]); }
-  if (o.k === 'talk') return approach(w, p, other(w, o.to), warmth(w, p), () => { w.note = why(w, o) ?? FAR; });
+  if (o.k === 'talk' || o.k === 'deal') {
+    const q = other(w, o.to);
+    const lost = () => { w.note = why(w, o) ?? FAR; };
+    if (o.k === 'talk') return approach(w, p, q, () => chat(w, p, q, warmth(w, p)), lost);
+    if (o.d === 'part') { p.steps.push({ k: 'do', run: () => dealt(w, p, q, 'part') }); return true; }
+    return approach(w, p, q, () => { const no = dealWhy(w, p, q, o.d, true); if (no) w.note = no; else dealt(w, p, q, o.d); }, lost);
+  }
   const f = furn(w, o.f)!;
   if (o.k === 'buy') {
     const i = f.by.findIndex((b) => !b);

@@ -3,7 +3,7 @@ import { until } from '../sim/testkit';
 import { tick } from '../sim/live';
 import { createWorld } from '../sim/world';
 import { FOLK } from './folk';
-import { CUE, MINE, TALK } from './lines';
+import { ASK, CUE, DEAL, MINE, TALK } from './lines';
 
 const MAX = 14;
 test('대사 수와 길이', () => {
@@ -11,9 +11,10 @@ test('대사 수와 길이', () => {
     const { good, bad } = TALK[id];
     expect([good.length, bad.length], id).toEqual([10, 5]);
     expect(new Set([...good, ...bad]).size, id).toBe(15);
-    for (const s of [...good, ...bad, ...Object.values(CUE[id]).flat()]) expect(s.length, s).toBeLessThanOrEqual(MAX);
+    for (const s of [...good, ...bad, ...Object.values(CUE[id]).flat(), ...Object.values(DEAL[id])]) expect(s.length, s).toBeLessThanOrEqual(MAX);
   }
 });
+test('내가 먼저 하는 말도 14자를 넘지 않는다', () => { for (const s of Object.values(ASK)) expect(s.length, s).toBeLessThanOrEqual(MAX); });
 test('말을 걸면 대답하고, 같은 말이 금방 되풀이되지 않는다', () => {
   const w = createWorld(1);
   const lines = new Set(FOLK.flatMap((id) => [...TALK[id].good, ...TALK[id].bad]));
