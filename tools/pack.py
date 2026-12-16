@@ -1,0 +1,48 @@
+# 캐릭터 JSON + Fantasy Props MegaKit 가구 + 그림을 public/models.json 하나로 묶는다
+# python -I pack.py <chars.json> <RPG Textures 폴더> <MegaKit 폴더> <출력 models.json>
+import sys, json, base64, io, os, struct, array, glob
+from PIL import Image
+CH, TX, KIT, OUT = sys.argv[1:]
+b64 = lambda a: base64.b64encode(a.tobytes()).decode()
+def img(p, n, q=82):
+    im = Image.open(p).convert('RGB').resize((n, n), Image.LANCZOS); f = io.BytesIO(); im.save(f, 'JPEG', quality=q); return 'data:image/jpeg;base64,' + base64.b64encode(f.getvalue()).decode()
+arr = lambda t, v: array.array(t, v)
+d = json.load(open(CH)); out = {'bones': d['bones'], 'fps': d['fps'], 'clips': {}, 'chars': {}, 'tex': {}, 'props': {}}
+for k, (n, c) in d['clips'].items(): out['clips'][k] = [n, {b: [b64(arr('h', [round(x * 8000) for t in T for x in t])), b64(arr('h', [round(x * 32000) for q in Q for x in q]))] for b, (T, Q) in c.items()}]
+for n, parts in d['chars'].items():
+    out['chars'][n] = {}
+    for tag in 'BW':
+        P, N, U, J, W, I = [], [], [], [], [], []
+        for p in parts:
+            if p[1] != tag: continue
+            base = len(P) // 3; P += [round(x * 8000) for x in p[2]]; N += [round(x * 127) for x in p[3]]; U += [round(x * 4096) for x in p[4]]; J += p[5]; W += [round(x * 255) for x in p[6]]; I += [i + base for i in p[7]]
+        if I: out['chars'][n][tag] = [b64(arr('h', P)), b64(arr('b', N)), b64(arr('h', U)), b64(arr('B', J)), b64(arr('B', W)), b64(arr('H', I))]
+    out['tex'][n] = img(f'{TX}/{n}_Texture.png', 512)
+    w = {'Warrior': 'Sword', 'Wizard': 'Staff', 'Ranger': 'Bow', 'Rogue': 'Dagger', 'Cleric': 'Staff'}.get(n)
+    if w: out['tex'][n + 'W'] = img(f'{TX}/{n}_{w}_Texture.png', 128)
+for t in ('Cloth', 'Furniture', 'Metal', 'Props'): out['tex'][t] = img(f'{KIT}/Textures/T_Trim_{t}_BaseColor.png', 512)
+want = 'Table_Large Chair_1 Stool Bench Bed_Twin1 Bed_Twin2 Cabinet Cauldron Barrel Barrel_Holder Barrel_Apples Workbench Dummy WeaponStand Chest_Wood CandleStick_Triple CandleStick Mug Table_Plate Banner_1 Banner_2 Shelf_Small_Bottles Book_Stack_1 Potion_1 Potion_2 Potion_4 Bottle_1 Pot_1 Crate_Wooden Vase_4 Lantern_Wall Peg_Rack Shield_Wooden Scroll_1 Chalice FarmCrate_Carrot Bookcase_2'.split()
+F = {p.replace('\\', '/').split('/')[-1][:-5]: p for p in glob.glob(KIT + '/**/*.gltf', recursive=True)}
+CT = {5126: ('f', 4), 5123: ('H', 2), 5125: ('I', 4), 5121: ('B', 1)}; CN = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}
+for n in want:
+    j = json.load(open(F[n])); buf = open(os.path.join(os.path.dirname(F[n]), j['buffers'][0]['uri']), 'rb').read()
+    def acc(i):
+        a = j['accessors'][i]; v = j['bufferViews'][a['bufferView']]; t, s = CT[a['componentType']]; c = CN[a['type']]; st = v.get('byteStride', c * s); o = v.get('byteOffset', 0) + a.get('byteOffset', 0); r = []
+        for k in range(a['count']): r += struct.unpack_from('<%d%s' % (c, t), buf, o + k * st)
+        return r, (255 if t == 'B' else 65535 if t == 'H' else 1)
+    G = {}
+    def walk(i, off):
+        nd = j['nodes'][i]; t = nd.get('translation', [0, 0, 0]); off = [a + b for a, b in zip(off, t)]
+        for p in j['meshes'][nd['mesh']]['primitives'] if 'mesh' in nd else []:
+            m = j['materials'][p['material']]; bt = m['pbrMetallicRoughness'].get('baseColorTexture'); uri = j['images'][j['textures'][bt['index']]['source']]['uri'] if bt else ''; tex = uri.split('T_Trim_')[1].split('_')[0] if 'T_Trim_' in uri else 'Props'
+            P, N, U, C, I = G.setdefault(tex, ([], [], [], [], [])); A = p['attributes']; base = len(P) // 3; ps = acc(A['POSITION'])[0]
+            P += [round((x + off[k % 3]) * 8000) for k, x in enumerate(ps)]; N += [round(x * 127) for x in acc(A['NORMAL'])[0]]; U += [max(-32767, min(32767, round(x * 2048))) for x in acc(A['TEXCOORD_0'])[0]]
+            cnt = len(ps) // 3
+            if 'Vertex' in m['name'] and 'COLOR_0' in A: c, q = acc(A['COLOR_0']); w = len(c) // cnt; C += [round((min(1, c[k * w + e] / q)) ** (1 / 2.2) * 255) for k in range(cnt) for e in range(3)]
+            else: C += [255] * (cnt * 3)
+            I += [x + base for x in acc(p['indices'])[0]]
+        for c in nd.get('children', []): walk(c, off)
+    for i in j['scenes'][0]['nodes']: walk(i, [0, 0, 0])
+    out['props'][n] = {t: [b64(arr('h', g[0])), b64(arr('b', [max(-127, min(127, x)) for x in g[1]])), b64(arr('h', g[2])), b64(arr('B', g[3])) if min(g[3]) < 255 else 0, b64(arr('H', g[4]))] for t, g in G.items()}
+open(OUT, 'w', encoding='utf8', newline='\n').write(json.dumps(out, separators=(',', ':')))
+print(round(os.path.getsize(OUT) / 1e6, 2), 'MB', {k: round(len(json.dumps(v)) / 1024) for k, v in out.items() if not isinstance(v, int)})
