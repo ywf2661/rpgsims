@@ -10,6 +10,13 @@ export function listed(won: FoeKind[]): string {
   return a.length === 1 ? a[0] : a.length === 2 ? `${J(a[0], '과', '와')} ${a[1]}` : a.join(', ');
 }
 // 나들이가 끝났다. home: 쓰러져 실려 왔다(번 은화는 따로 적는다)
+// 함께 싸운 동료와 은화를 벌어 돌아왔으면 어떻게 나눌지 묻는다
+export function split(w: World): void {
+  const ids = w.went.filter((id) => w.party.includes(id));
+  if (w.trip <= 0 || !ids.length) return;
+  w.cut = { n: w.trip, ids };
+  w.ask = 'share';
+}
 export function wrap(w: World, home = false): void {
   const won = w.log.filter((l) => l.won).reverse(); // 일찍 잡은 것부터
   if (!won.length) return;

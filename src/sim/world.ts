@@ -44,7 +44,7 @@ export type Side = { foe: number | null; pick: boolean; cd: number; lag: number;
 // own: 시키지 않았는데 스스로 나선 싸움인가, wall: 막아서는 동안, won: 잡은 괴물, got: 주운 은화
 // cover: 내가 대신 막아 주는 동료, hold: 버티라고 한 동료
 export type Fight = { side: Partial<Record<Id, Side>>; own: boolean; guard: number; cool: number; wall: number; won: FoeKind[]; got: number; cover: Npc | null; hold: Npc | null };
-export type Ask = 'chest' | 'lair'; // 보물 상자 앞, 던전 주인의 방 앞
+export type Ask = 'chest' | 'lair' | 'share'; // 보물 상자 앞, 던전 주인의 방 앞, 돌아와서 은화 나누기
 // 동료가 된 적 있는 마을 사람의 싸움 기록. hurt: 다 나을 때(t), 0이면 멀쩡하다. soup: 내가 국을 가져다준 다침(hurt)
 export type Mate = { lv: number; xp: number; hp: number; hurt: number; soup?: number; weapon?: number; armor?: number }; // weapon, armor: 내가 사 준 장비 단계(0~2)
 export type Log = { day: number; at: string; text: string; ids: Id[]; tone: -1 | 0 | 1; won?: { cave: boolean; kinds: FoeKind[] } }; // won: 나들이에서 이긴 싸움(돌아오면 묶는다)
@@ -63,6 +63,7 @@ export type World = {
   plea: Npc | null; pled: boolean; // 위험해서 어떻게 할지 묻는 동료(답할 때까지 시간이 멈춘다), 이번에 나와서 이미 물었나
   ask: Ask | null; seen: Ask[]; loot: number; // 던전에서 묻는 것(답할 때까지 멈춘다), 이번에 나와서 이미 물은 것, 상자를 연 날(dawn)
   been: PlaceId[]; // 내가 가 본 곳(지도)
+  went: Npc[]; cut: { n: number; ids: Npc[] } | null; // 이번 나들이에 함께 싸운 동료, 나눌 은화와 받을 동료
   soup: number; call: Npc | null; // 병문안을 받은 다침(hurt), 국을 들고 오는 중인 사람
   mates: Partial<Record<Npc, Mate>>; cheer: [day: number, n: number]; // cheer: 오늘 함께 이긴 횟수(사이가 오르는 것은 하루 세 번까지)
   shots: (Spot & { tx: number; tz: number; job: Job })[]; // 날아가는 것(화면이 비운다)
@@ -76,7 +77,7 @@ export function bare(seed = 7): World {
   let id = 1;
   const furn = (Object.keys(PLACES) as PlaceId[]).flatMap((place) => PLACES[place].furn.map(([kind, x, z, r]): Furn => ({ id: id++, place, kind, x, z, r, by: KINDS[kind].slots.map(() => null) })));
   return { seed, t: 17.4 * 60, day: 1, people: [], furn, rel: {}, log: [], told: {}, met: {}, recent: [], beat: 0, hero: null, gold: 0, spent: 0, orders: [], busy: false, idle: 0, note: '',
-    hp: 0, lv: 1, xp: 0, up: {}, hurt: 0, foes: [], slain: [], dawn: 0, fight: null, calm: 0, trip: 0, drops: [], pops: [], shots: [], gear: { weapon: 0, armor: 0 }, potion: 0, party: [], gift: {}, asked: {}, mates: {}, cheer: [0, 0], plea: null, pled: false, ties: [], ask: null, seen: [], loot: -9, soup: 0, call: null, been: ['home', 'tavern', 'village'] };
+    hp: 0, lv: 1, xp: 0, up: {}, hurt: 0, foes: [], slain: [], dawn: 0, fight: null, calm: 0, trip: 0, drops: [], pops: [], shots: [], gear: { weapon: 0, armor: 0 }, potion: 0, party: [], gift: {}, asked: {}, mates: {}, cheer: [0, 0], plea: null, pled: false, ties: [], ask: null, seen: [], loot: -9, soup: 0, call: null, been: ['home', 'tavern', 'village'], went: [], cut: null };
 }
 export const person = (id: Id, place: PlaceId, [x, z]: Cell): Person => ({
   id, place, x: x + 0.5, z: z + 0.5, dir: 0, food: 60, sleep: 80, social: 50, steps: [], on: null, seat: null, anim: 'idle', hold: null, bowl: false,

@@ -84,4 +84,6 @@ export const LOOT = '은화부터 챙기자!';
 // 병문안. SOUP: 다친 나에게 국을 들고 온 사람의 말, THANK: 내 대답, BRING: 다친 동료의 집 앞에서 내가 하는 말
 export const SOUP: Record<Npc, string> = { dorga: '국 가져왔다, 먹어라', miren: '국 좀 끓여 왔어요', sera: '따뜻할 때 드세요', fin: '공짜야, 먹어 둬', azel: '이 국 먹고 기운 내게', rowen: '국 드시고 얼른 나으세요' };
 export const THANK = '고마워, 잘 먹을게';
+// 은화를 나눌 때 서운한 동료의 말
+export const GRUMBLE: Record<Npc, string> = { dorga: '이게 다냐?', miren: '조금 서운하네요', sera: '저도 애썼는데요', fin: '내 몫은 어디 갔어?', azel: '인심 한번 박하구먼', rowen: '좀 아쉽네요' };
 export const BRING = '국 가져왔어';

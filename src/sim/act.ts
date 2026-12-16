@@ -2,7 +2,7 @@
 import { KINDS, type Kind } from '../data/furniture';
 import { PLACES, wild, type Exit, type PlaceId } from '../data/places';
 import { findPath, type Cell } from './path';
-import { wrap } from './tale';
+import { wrap, split } from './tale';
 import { DT, grid, has, rel, rnd, slot, type Act, type Furn, type Person, type World } from './world';
 
 const SPEED = 2.1; // 걷는 속도(칸/초)
@@ -55,8 +55,8 @@ export function travel(w: World, p: Person, to: PlaceId): boolean {
       if (p.id !== 'me') return;
       if (!w.been.includes(e.to)) w.been.push(e.to);
       if (was === 'meadow' || e.to === 'meadow') w.t += ROAD;
-      if (wild(was) && !wild(e.to)) wrap(w); // 나들이에서 돌아왔다
-      if (wild(was) !== wild(e.to)) Object.assign(w, { trip: 0, pled: false, seen: [] });
+      if (wild(was) && !wild(e.to)) { wrap(w); split(w); } // 나들이에서 돌아왔다
+      if (wild(was) !== wild(e.to)) Object.assign(w, { trip: 0, pled: false, seen: [], went: [] });
       if (wild(e.to)) w.calm = 0;
       if (e.to === 'cave2' && !w.seen.includes('lair')) { w.ask = 'lair'; w.seen.push('lair'); } // 주인의 방에 들어서면 묻는다
     } });

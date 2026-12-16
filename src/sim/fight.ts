@@ -165,6 +165,7 @@ export function brawl(w: World, m: Person): boolean {
   if (!w.calm) for (const f of here) if (!f.mad && team.some((p) => dist(f, p) < SEE)) { f.mad = true; if (!w.fight) begin(w, team); }
   for (const f of here) if (!f.mad) roam(w, f, g);
   if (!w.fight) return false;
+  for (const p of team) if (p.id !== 'me' && !w.went.includes(p.id as Npc)) w.went.push(p.id as Npc); // 나눌 때 몫을 받는다
   const F = w.fight;
   for (const k of ['guard', 'cool', 'wall'] as const) F[k] = Math.max(0, F[k] - DT);
   for (const p of team) {
