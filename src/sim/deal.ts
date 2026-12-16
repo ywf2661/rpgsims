@@ -1,6 +1,7 @@
 // 사람에게 하는 일: 같이 밥 먹기, 선물하기, 파티 제안, 따지기, 헤어지기
 import { note } from './news';
 import { chip } from './wish';
+import { feudOf, soothe } from './arc';
 import type { Npc } from '../data/folk';
 import { ASK, DEAL, type Reply } from '../data/lines';
 import { metLately, dine } from './live';
@@ -36,6 +37,9 @@ export function dealWhy(w: World, m: Person, q: Person, d: Deal, here = false): 
       return !here && metLately(w, m, q) ? '방금 이야기했어요.' : null;
     case 'part':
       return w.party.includes(id) ? null : '동료가 아니에요.';
+    case 'soothe':
+      if (!feudOf(w, id)) return '싸운 사람이 없어요.';
+      return r < 25 ? '더 친해지면 달랠 수 있어요.' : null;
   }
 }
 // 옆에 가서 한다
@@ -89,5 +93,8 @@ export function dealt(w: World, m: Person, q: Person, d: Deal): void {
       bond(w, 'me', id, -5);
       reply('part');
       log(w, `${J(n, '이', '가')} 파티를 떠났다.`, ['me', id], 0);
+      return;
+    case 'soothe':
+      soothe(w, id, q);
   }
 }

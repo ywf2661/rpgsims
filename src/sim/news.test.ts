@@ -78,7 +78,7 @@ test('사이가 나쁘면 서운한 일만 꺼낸다', () => {
 test('소문과 꺼내는 말은 모두 14자에 든다. 마을 사람끼리의 일은 늘 전할 말이 있다', () => {
   const names = [...FOLK.map(nameOf), '나린', '가온솔'];
   const folk = FOLK.map(nameOf);
-  const theirs = ['snap', 'treat', 'hunt', 'fell', 'soup', 'quit', 'join', 'close', 'cold', 'bought', 'slew', 'lost', 'mend', 'help']; // 마을 사람이 하는 일
+  const theirs = ['snap', 'treat', 'hunt', 'fell', 'soup', 'quit', 'join', 'close', 'cold', 'bought', 'slew', 'lost', 'mend', 'help', 'brawl', 'sorry', 'shun', 'calm']; // 마을 사람이 하는 일
   for (const k of KINDS) for (const v of ['ban', 'yo', 'old'] as Voice[]) for (const A of names) for (const B of names) for (const F of Object.values(FOES).map((f) => f.name)) {
     if (A === B) continue;
     const s = tell(k, { A, B, F, h: A.length + B.length }, v);

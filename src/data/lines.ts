@@ -75,7 +75,7 @@ export const DEAL: Record<Npc, Record<Reply, string>> = {
   azel: { meal: '허허, 잘 먹겠네', gift: '이거 참 고맙구먼', join: '그럼 같이 가 보세', nojoin: '다음에 생각해 보겠네', mend: '허허, 내가 졌네', worse: '고얀 사람 같으니', part: '그럼 쉬러 가겠네' },
   rowen: { meal: '덕분에 잘 먹을게요', gift: '정말 고마워요', join: '기꺼이 함께할게요', nojoin: '다음에 꼭 갈게요', mend: '저도 마음 풀게요', worse: '너무하시네요', part: '언제든 불러 주세요' },
 };
-export const ASK = { meal: '같이 먹자', gift: '이거 받아', ask: '같이 다닐래?', argue: '얘기 좀 하자', part: '여기서 헤어지자' };
+export const ASK = { meal: '같이 먹자', gift: '이거 받아', ask: '같이 다닐래?', argue: '얘기 좀 하자', part: '여기서 헤어지자', soothe: '이제 그만 풀어' };
 // 동료가 싸움에서 물러날 때
 export const RUN: Record<Npc, string> = { dorga: '잠깐 빠질게!', miren: '잠시 물러날게요', sera: '저는 물러날게요', fin: '난 여기서 빠질래', azel: '이 늙은이는 빠지겠네', rowen: '잠깐 물러날게요' };
 export const FLEE = '안 되겠다, 도망가자!';

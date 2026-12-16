@@ -7,6 +7,7 @@ import { CHEST, DOORS, GATE, PLACES, wild } from '../data/places';
 import { meet, venture } from './band';
 import { note, topic } from './news';
 import { check, dare, drive, earn, hope } from './wish';
+import { arcs, pull } from './arc';
 import { chestLeft, feud, peek } from './den';
 import { brawl, crew, mend } from './fight';
 import { next } from './orders';
@@ -59,7 +60,7 @@ function decide(w: World, p: Person): void {
   if (p.id !== 'me' && dare(w, p)) return; // 대왕슬라임을 혼자 잡고 싶은 사람
   if (p.id !== 'me' && venture(w, p)) return; // 모험을 떠난 사람은 바깥에서 괴물을 잡는다
   if (wild(p.place)) { if (p.id === 'me') outside(w, p); else travel(w, p, 'village'); return; } // 파티를 떠났거나 모험을 마친 사람은 돌아간다
-  const want = wants(w, p).map(([n, name, act]): Want => [n - (name === p.last ? SAME : 0), name, act]).sort((a, b) => b[0] - a[0]);
+  const want = wants(w, p).map(([n, name, act]): Want => [n - (name === p.last && name !== 'pal' ? SAME : 0), name, act]).sort((a, b) => b[0] - a[0]);
   const did = want.find(([, , act]) => act());
   p.last = did?.[1] ?? '';
   if (!did) p.steps.push({ k: 'stay', anim: 'idle', dur: 2 });
@@ -90,7 +91,7 @@ function wants(w: World, p: Person): Want[] {
       want.push([n, 'hunt', () => travel(w, p, 'meadow')]);
     }
   }
-  if (p.id !== 'me') want.push(...drive(w, p));
+  if (p.id !== 'me') want.push(...drive(w, p), ...pull(w, p));
   return want;
 }
 // ── 동료 ──
@@ -238,7 +239,7 @@ function treat(w: World, p: Person): boolean {
 }
 
 // ── 드나들기 ──
-function goHide(w: World, p: Person, to: 'home' | 'away'): void {
+export function goHide(w: World, p: Person, to: 'home' | 'away'): void {
   if (p.place !== 'village') { travel(w, p, 'village'); return; }
   walkTo(w, p, to === 'home' ? DOORS[FOLK.indexOf(p.id as Npc) >> 1] : GATE);
   p.steps.push({ k: 'do', run: () => { stop(w, p); Object.assign(p, { hidden: to, say: '', later: null }); } });
@@ -392,6 +393,7 @@ export function tick(w: World): void {
   }
   if (my) { peek(w, my); feud(w, my); meet(w, my); sickbed(w, my); }
   check(w);
+  arcs(w);
   for (const k in w.rel) w.rel[k] *= 1 - min * 0.0001; // 놔두면 하루에 1할 남짓 0으로 돌아간다
   if ((w.beat -= DT) <= 0) { w.beat = 1.7; talk(w); }
 }

@@ -1,5 +1,6 @@
 // 시킨 일. 줄을 세워 하나씩 하고, 다 끝나면 잠시 뒤에 스스로 움직인다
 import { note } from './news';
+import { feudOf } from './arc';
 import { FOLK, type Npc } from '../data/folk';
 import { FOES } from '../data/foes';
 import type { Kind } from '../data/furniture';
@@ -22,7 +23,7 @@ export type Order =
   | { k: 'buy'; f: number; item: Item; for?: Npc } // for: 장비를 사 줄 동료
   | { k: 'soup'; to: Npc }; // 다친 동료에게 국 가져다주기
 export type Item = 'potion' | 'weapon' | 'armor';
-export type Deal = 'meal' | 'gift' | 'ask' | 'argue' | 'part'; // 사람에게 하는 일
+export type Deal = 'meal' | 'gift' | 'ask' | 'argue' | 'part' | 'soothe'; // 사람에게 하는 일
 export type Target = { p: Person } | { f: Furn } | { exit: PlaceId } | { foe: Foe };
 
 const MAX = 4;
@@ -90,7 +91,7 @@ export function nameOfOrder(w: World, o: Order): string {
   if (o.k === 'go' && o.to === 'cave1' && me(w)!.place === 'cave2') return '1층으로 올라가기';
   if (o.k === 'deal') {
     const n = nameOf(o.to);
-    return { meal: `${J(n, '과', '와')} 같이 밥 먹기`, gift: `${n}에게 선물하기`, ask: `${n}에게 파티 제안하기`, argue: `${n}에게 따지기`, part: `${J(n, '과', '와')} 헤어지기` }[o.d];
+    return { meal: `${J(n, '과', '와')} 같이 밥 먹기`, gift: `${n}에게 선물하기`, ask: `${n}에게 파티 제안하기`, argue: `${n}에게 따지기`, part: `${J(n, '과', '와')} 헤어지기`, soothe: `${J(n, '을', '를')} 달래기` }[o.d];
   }
   return o.k === 'walk' ? '걸어가기' : o.k === 'go' ? GO[o.to] : o.k === 'talk' ? `${nameOf(o.to)}에게 말 걸기` : NAME[o.act];
 }
@@ -103,12 +104,14 @@ export function choices(w: World, t: Target): { text: string; order: Order; why:
     if (t.p.id === 'me') return [];
     const to = t.p.id;
     const deal = (d: Deal, text: string) => add({ k: 'deal', to, d }, text);
+    const feud = feudOf(w, to); // 싸우고 안 푼 사람이 있다
     return [
       ...add({ k: 'talk', to }, '말 걸기'),
       ...deal('meal', `같이 밥 먹기 · ${TREAT}닢`),
       ...deal('gift', `선물하기 · ${GIFT}닢`),
       ...(w.party.includes(to) ? deal('part', '파티에서 헤어지기') : deal('ask', '파티 제안')),
       ...(rel(w, 'me', to) < -12 ? deal('argue', '따지기') : []),
+      ...(feud ? deal('soothe', `${J(nameOf(feud.a === to ? feud.b : feud.a), '과', '와')} 화해시키기`) : []),
     ];
   }
   const act = ACT[t.f.kind];

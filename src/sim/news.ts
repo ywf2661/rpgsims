@@ -4,23 +4,23 @@ import { FOES, type FoeKind } from '../data/foes';
 import type { Npc } from '../data/folk';
 import { J, bond, has, log, nameOf, type Id, type Person, type World } from './world';
 
-export type NewsK = 'snap' | 'treat' | 'hunt' | 'fell' | 'hold' | 'cover' | 'soup' | 'gift' | 'keep' | 'even' | 'quit' | 'join' | 'side' | 'boss' | 'close' | 'cold' | 'bought' | 'slew' | 'lost' | 'mend' | 'help';
+export type NewsK = 'snap' | 'treat' | 'hunt' | 'fell' | 'hold' | 'cover' | 'soup' | 'gift' | 'keep' | 'even' | 'quit' | 'join' | 'side' | 'boss' | 'close' | 'cold' | 'bought' | 'slew' | 'lost' | 'mend' | 'help' | 'brawl' | 'sorry' | 'shun' | 'calm';
 // a가 한 일(b에게). c: 편을 들 때 진 쪽, f: 잡은 괴물, to: 고마워하거나 서운해할 사람(받은 쪽)
 // knows: 아는 사람, said: 이미 다시 꺼낸 사람, loud: 소문이 돈다고 적었다
 export type News = { day: number; k: NewsK; a: Id; b?: Id; c?: Id; f?: FoeKind; to: Id[]; knows: Id[]; said: Id[]; loud?: true };
-export const KINDS: NewsK[] = ['snap', 'treat', 'hunt', 'fell', 'hold', 'cover', 'soup', 'gift', 'keep', 'even', 'quit', 'join', 'side', 'boss', 'close', 'cold', 'bought', 'slew', 'lost', 'mend', 'help'];
+export const KINDS: NewsK[] = ['snap', 'treat', 'hunt', 'fell', 'hold', 'cover', 'soup', 'gift', 'keep', 'even', 'quit', 'join', 'side', 'boss', 'close', 'cold', 'bought', 'slew', 'lost', 'mend', 'help', 'brawl', 'sorry', 'shun', 'calm'];
 const MAX = 14; // 말풍선
 export const NEWS_MAX = 40; // 기억하는 일
 const SEE = 8; // 이만큼 가까이 있으면 본다
 const FRESH = 4; // 이만큼 지난 일(날)은 남에게 전하지 않는다
 const LOUD = 3; // 나에 대한 일을 이만큼 들으면 소문이 돈다고 적는다
 // 나에 대한 일을 들으면 나를 보는 눈이 이만큼 바뀐다
-const REP: Partial<Record<NewsK, number>> = { hold: -3, keep: -2, cover: 2, soup: 2, even: 2, gift: 1, boss: 2, help: 2, quit: -1 };
+const REP: Partial<Record<NewsK, number>> = { hold: -3, keep: -2, cover: 2, soup: 2, even: 2, gift: 1, boss: 2, help: 2, calm: 2, quit: -1 };
 // 다시 꺼내는 일: 받은 사람(to)이 한 사람(a)에게 고마워하거나 서운해한다
-const OWE: Partial<Record<NewsK, 1 | -1>> = { help: 1, soup: 1, gift: 1, cover: 1, even: 1, treat: 1, hold: -1, keep: -1, side: -1, snap: -1 };
+const OWE: Partial<Record<NewsK, 1 | -1>> = { calm: 1, help: 1, soup: 1, gift: 1, cover: 1, even: 1, treat: 1, hold: -1, keep: -1, side: -1, snap: -1 };
 
 // 큰일일수록 먼저 전한다
-const BIG: Record<NewsK, number> = { hold: 5, boss: 5, cover: 4, quit: 4, keep: 4, side: 3, soup: 3, join: 3, fell: 3, even: 3, gift: 2, hunt: 2, close: 3, cold: 3, bought: 3, slew: 4, lost: 3, mend: 3, help: 3, treat: 1, snap: 1 };
+const BIG: Record<NewsK, number> = { hold: 5, boss: 5, cover: 4, quit: 4, keep: 4, side: 3, soup: 3, join: 3, fell: 3, even: 3, gift: 2, hunt: 2, close: 3, cold: 3, bought: 3, slew: 4, lost: 3, mend: 3, help: 3, brawl: 4, sorry: 3, shun: 3, calm: 3, treat: 1, snap: 1 };
 // 사람마다 말투: 반말, 해요, 어르신
 export type Voice = 'ban' | 'yo' | 'old';
 const VOICE: Record<Npc, Voice> = { dorga: 'ban', fin: 'ban', miren: 'yo', sera: 'yo', rowen: 'yo', azel: 'old' };
@@ -28,7 +28,7 @@ const VOICE: Record<Npc, Voice> = { dorga: 'ban', fin: 'ban', miren: 'yo', sera:
 const end = (s: string, v: Voice) => (v === 'ban' ? s : v === 'yo' ? `${s}요` : `${s.slice(0, -1)}다네`);
 
 // 소문: 앞에서부터 14자에 드는 것을 쓴다. A, B: 이름, M: 나(모험가)의 이름, F: 괴물
-type Who = { A: string; B: string; F: string; h: number }; // h: 일마다 다른 수(같은 일은 같은 말로 전한다)
+type Who = { A: string; B: string; C?: string; F: string; h: number }; // h: 일마다 다른 수(같은 일은 같은 말로 전한다)
 const I = (s: string) => J(s, '이', '가');
 const GOSSIP: Record<NewsK, (n: Who) => string[]> = {
   snap: ({ A, B, h }) => [[`${I(A)} ${B}한테 화냈대`, `${I(A)} ${B}한테 쏘아붙였대`, `${J(A, '이랑', '랑')} ${I(B)} 말다툼했대`][h % 3], `${I(A)} ${B}한테 화냈대`, `${I(A)} 화를 냈대`],
@@ -51,6 +51,10 @@ const GOSSIP: Record<NewsK, (n: Who) => string[]> = {
   lost: ({ A }) => [`${I(A)} 대왕슬라임한테 졌대`, `${I(A)} 큰 놈한테 졌대`],
   mend: ({ A, B }) => [`${J(A, '이랑', '랑')} ${I(B)} 화해했대`, `${J(A, '과', '와')} ${I(B)} 화해했대`],
   help: ({ A, B }) => [`${I(A)} ${J(B, '을', '를')} 도왔대`],
+  brawl: ({ A, B }) => [`${J(A, '이랑', '랑')} ${I(B)} 대판 싸웠대`, `${J(A, '과', '와')} ${I(B)} 대판 싸웠대`, `${J(A, '과', '와')} ${I(B)} 싸웠대`],
+  sorry: ({ A, B }) => [`${I(A)} ${B}한테 사과했대`, `${I(A)} 먼저 사과했대`],
+  shun: ({ A, B }) => [`${J(A, '이랑', '랑')} ${I(B)} 서로 피한대`, `${J(A, '과', '와')} ${I(B)} 서로 피한대`, `${J(A, '과', '와')} ${I(B)} 안 본대`],
+  calm: ({ A, B, C }) => [...(C ? [`${I(A)} ${J(B, '과', '와')} ${J(C, '을', '를')} 화해시켰대`] : []), `${I(A)} 둘을 화해시켰대`],
   boss: ({ A, F }) => [`${A}네가 ${J(F, '을', '를')} 잡았대`, `${A}네가 큰 놈을 잡았대`],
 };
 // 마을에 도는 소문(일지). 내가 한 일만
@@ -63,9 +67,10 @@ const RUMOR: Partial<Record<NewsK, (n: Who) => string>> = {
   gift: ({ B }) => `내가 ${B}에게 선물했다는`,
   boss: ({ F }) => `내가 ${J(F, '을', '를')} 잡았다는`,
   help: ({ B }) => `내가 ${J(B, '을', '를')} 도왔다는`,
+  calm: ({ B, C }) => (C ? `내가 ${J(B, '과', '와')} ${J(C, '을', '를')} 화해시켰다는` : '내가 둘을 화해시켰다는'),
 };
 // 다시 꺼내는 말과 그 대답
-const THANKS: Partial<Record<NewsK, string>> = { help: '도와줘서 고마웠어', soup: '그때 국 고마웠어', gift: '선물 잘 쓰고 있어', cover: '막아 줘서 고마웠어', even: '나눠 줘서 고마웠어', treat: '밥 사 줘서 고마웠어' };
+const THANKS: Partial<Record<NewsK, string>> = { calm: '달래 줘서 고마웠어', help: '도와줘서 고마웠어', soup: '그때 국 고마웠어', gift: '선물 잘 쓰고 있어', cover: '막아 줘서 고마웠어', even: '나눠 줘서 고마웠어', treat: '밥 사 줘서 고마웠어' };
 const GRUDGE: Partial<Record<NewsK, string>> = { hold: '버티라던 거 서운했어', keep: '은화 일은 좀 서운해', side: '편 안 들어 줘서 서운해', snap: '그때 그 말 서운했어' };
 // "…어"를 말투에 맞춘다(서운해 → 서운해요, 서운하네)
 const speakAs = (s: string, v: Voice) => (v === 'ban' ? s : v === 'yo' ? `${s}요` : s.endsWith('해') ? `${s.slice(0, -1)}하네` : `${s.slice(0, -1)}네`);
@@ -73,7 +78,7 @@ const WELCOME: Record<Voice | 'me', string> = { ban: '뭘, 그 정도로', yo: '
 const SORRY: Record<Voice | 'me', string> = { ban: '미안하다', yo: '미안해요', old: '미안하네', me: '미안해' };
 // 궂은 소문을 들었을 때(좋은 소문에는 저마다의 맞장구를 쓴다)
 const SAD: Record<Voice | 'me', string> = { ban: '저런', yo: '저런, 어떡해요', old: '쯧쯧, 저런', me: '저런' };
-const BAD: NewsK[] = ['snap', 'fell', 'hold', 'keep', 'quit', 'cold', 'lost'];
+const BAD: NewsK[] = ['snap', 'fell', 'hold', 'keep', 'quit', 'cold', 'lost', 'brawl', 'shun'];
 // 자랑: 내가 이룬 일을 모르는 사람에게. 욕심 많거나 욱하는 사람은 샘을 내고, 나머지는 추어 준다
 const BOAST: Partial<Record<NewsK, Record<Voice, string>>> = {
   bought: { ban: '나 새 무기 샀어', yo: '저 새 무기 샀어요', old: '새 무기를 장만했다네' },
@@ -81,7 +86,7 @@ const BOAST: Partial<Record<NewsK, Record<Voice, string>>> = {
 };
 const ENVY: Record<Voice | 'me', string> = { ban: '쳇, 부럽네', yo: '부러워요', old: '허허, 부럽구먼', me: '부럽다' };
 const PRAISE: Record<Voice | 'me', string> = { ban: '오, 대단한데', yo: '와, 대단해요', old: '허허, 대단하구먼', me: '대단하다' };
-const voiceOf = (id: Id) => (id === 'me' ? 'me' : VOICE[id]);
+export const voiceOf = (id: Id) => (id === 'me' ? 'me' : VOICE[id]);
 
 const who = (w: World, id: Id) => (id === 'me' ? w.hero?.name ?? '나' : nameOf(id));
 const foe = (f?: FoeKind) => (f ? FOES[f].name : '괴물');
@@ -102,7 +107,7 @@ export function note(w: World, k: NewsK, a: Id, o: { b?: Id; c?: Id; f?: FoeKind
   if (w.news.length > NEWS_MAX) w.news.shift();
 }
 
-const words = (w: World, n: News): Who => { const [A, B] = [who(w, n.a), n.b ? who(w, n.b) : '']; return { A, B, F: foe(n.f), h: n.day + A.length + B.length * 3 }; };
+const words = (w: World, n: News): Who => { const [A, B] = [who(w, n.a), n.b ? who(w, n.b) : '']; return { A, B, ...(n.c ? { C: who(w, n.c) } : {}), F: foe(n.f), h: n.day + A.length + B.length * 3 }; };
 // 내가 들은 요즘 소문(최근 것부터). 내가 겪은 일은 뺀다
 export const rumors = (w: World, n = 5): string[] =>
   w.news.filter((x) => x.knows.includes('me') && ![x.a, x.b, x.c].includes('me')).reverse().map((x) => tell(x.k, words(w, x), 'ban')).filter((s): s is string => !!s).slice(0, n);
@@ -140,10 +145,10 @@ function learn(w: World, n: News, q: Id): void {
   if (q === 'me' || !(n.a === 'me' || (n.k === 'quit' && n.b === 'me'))) return; // 나에 대한 일만
   const d = REP[n.k];
   if (d) bond(w, q, 'me', d);
-  const heard = n.knows.filter((id) => id !== n.a && id !== n.b && id !== 'me').length;
+  const heard = n.knows.filter((id) => id !== n.a && id !== n.b && id !== n.c && id !== 'me').length;
   const say = n.a === 'me' ? RUMOR[n.k] : undefined;
   if (say && !n.loud && heard >= LOUD) {
     n.loud = true;
-    log(w, `마을에 ${say({ A: nameOf(n.a), B: n.b ? nameOf(n.b) : '', F: foe(n.f), h: 0 })} 소문이 돈다.`, ['me'], (d ?? 0) > 0 ? 1 : (d ?? 0) < 0 ? -1 : 0);
+    log(w, `마을에 ${say({ A: nameOf(n.a), B: n.b ? nameOf(n.b) : '', ...(n.c ? { C: nameOf(n.c) } : {}), F: foe(n.f), h: 0 })} 소문이 돈다.`, ['me'], (d ?? 0) > 0 ? 1 : (d ?? 0) < 0 ? -1 : 0);
   }
 }
