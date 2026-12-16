@@ -1,13 +1,14 @@
 // 시킨 일. 줄을 세워 하나씩 하고, 다 끝나면 잠시 뒤에 스스로 움직인다
-import type { Npc } from '../data/folk';
+import { FOLK, type Npc } from '../data/folk';
 import { FOES } from '../data/foes';
 import type { Kind } from '../data/furniture';
-import { wild, type PlaceId } from '../data/places';
+import { BRING } from '../data/lines';
+import { DOORS, wild, type PlaceId } from '../data/places';
 import { go, stop, travel, walkTo } from './act';
 import { MEAL, WAGE, approach, browse, busy, canWork, chat, metLately, serve, sleep, train, warmth, work } from './live';
 import { GIFT, TREAT, dealt, dealWhy } from './deal';
 import { walkable } from './path';
-import { DT, J, grid, log, me, nameOf, rel, slot, type Foe, type Furn, type Person, type World } from './world';
+import { DT, J, bond, grid, hpOf, log, maxHpOf, me, nameOf, rel, say, setHp, slot, type Foe, type Furn, type Person, type World } from './world';
 
 export type UseAct = 'sit' | 'eat' | 'sleep' | 'train' | 'work' | 'browse';
 export type Order =
@@ -17,7 +18,8 @@ export type Order =
   | { k: 'talk'; to: Npc }
   | { k: 'deal'; to: Npc; d: Deal }
   | { k: 'fight'; foe: number }
-  | { k: 'buy'; f: number; item: Item };
+  | { k: 'buy'; f: number; item: Item }
+  | { k: 'soup'; to: Npc }; // 다친 동료에게 국 가져다주기
 export type Item = 'potion' | 'weapon' | 'armor';
 export type Deal = 'meal' | 'gift' | 'ask' | 'argue' | 'part'; // 사람에게 하는 일
 export type Target = { p: Person } | { f: Furn } | { exit: PlaceId } | { foe: Foe };
@@ -46,6 +48,7 @@ function why(w: World, o: Order): string | null {
   const m = me(w)!;
   if (o.k === 'go') return wild(o.to) && w.hurt ? '다친 데가 나을 때까지는 쉬어야 해요.' : null;
   if (o.k === 'fight') return w.foes.some((f) => f.id === o.foe && f.place === m.place) ? null : '이미 없어졌어요.';
+  if (o.k === 'soup') { const q = w.mates[o.to]; return !q?.hurt ? '다치지 않았어요.' : q.soup === q.hurt ? '벌써 다녀왔어요.' : null; }
   if (o.k === 'walk') return m.place === o.place && walkable(grid(w, o.place), o.x, o.z) ? null : '거기로는 갈 수 없어요.';
   if (o.k === 'talk' || o.k === 'deal') {
     const q = other(w, o.to);
@@ -68,6 +71,7 @@ function why(w: World, o: Order): string | null {
 }
 export function nameOfOrder(w: World, o: Order): string {
   if (o.k === 'fight') return `${J(FOES[w.foes.find((f) => f.id === o.foe)?.kind ?? 'slime'].name, '과', '와')} 싸우기`;
+  if (o.k === 'soup') return `${nameOf(o.to)}에게 국 가져다주기`;
   if (o.k === 'buy') return `${o.item === 'potion' ? '물약' : GOODS[o.item]} 사기`;
   if (o.k === 'go' && o.to === 'village' && wild(me(w)!.place)) return '마을로 돌아가기';
   if (o.k === 'go' && o.to === 'meadow' && me(w)!.place === 'cave1') return '던전에서 나가기';
@@ -146,9 +150,25 @@ export function next(w: World, p: Person): boolean {
   w.idle += DT;
   return w.idle < REST;
 }
+// 다친 동료에게 국을 가져다준다. 사이가 10 오르고 조금 낫는다
+function bring(w: World, id: Npc): void {
+  const o = w.mates[id];
+  if (!o?.hurt || o.soup === o.hurt) return;
+  o.soup = o.hurt;
+  bond(w, 'me', id, 10);
+  setHp(w, id, hpOf(w, id) + maxHpOf(w, id) / 4);
+  log(w, `${nameOf(id)}에게 국을 가져다주었다.`, ['me', id], 1);
+}
 function begin(w: World, p: Person, o: Order): boolean {
   if (o.k === 'walk') return walkTo(w, p, [o.x, o.z]);
   if (o.k === 'go') return p.place === o.to || travel(w, p, o.to);
+  if (o.k === 'soup') {
+    if (p.place !== 'village' && !travel(w, p, 'village')) return false;
+    p.steps.push({ k: 'do', run() { // 마을에 닿은 뒤에 동료의 집 문 앞까지 간다
+      if (walkTo(w, p, DOORS[FOLK.indexOf(o.to) >> 1])) p.steps.push({ k: 'stay', anim: 'talk', dur: 3, start: () => say(p, BRING) }, { k: 'do', run: () => bring(w, o.to) });
+    } });
+    return true;
+  }
   if (o.k === 'fight') { const f = w.foes.find((q) => q.id === o.foe)!; return walkTo(w, p, [Math.floor(f.x), Math.floor(f.z)]); }
   if (o.k === 'talk' || o.k === 'deal') {
     const q = other(w, o.to);

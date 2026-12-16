@@ -27,7 +27,7 @@ test('아무것도 안 시켜도 열흘을 산다', () => {
   }
 });
 test('성격이 다르면 다르게 산다', () => {
-  expect(sum(['brave', 'hot'], 'dummy')).toBeGreaterThan(sum(['timid', 'easy'], 'dummy') * 1.5);
+  expect(sum(['brave', 'hot'], 'dummy')).toBeGreaterThan(sum(['timid', 'easy'], 'dummy') * 1.3); // 용감한 쪽은 사냥하다 다쳐서 집에서 쉬는 날도 있다
   expect(sum(['greedy', 'hot'], 'board', { goal: 'trader' })).toBeGreaterThan(sum(['kind', 'easy'], 'board', { goal: 'trader' }) * 1.5);
 });
 test('목표가 다르면 다르게 산다', () => {

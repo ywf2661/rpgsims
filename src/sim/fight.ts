@@ -56,7 +56,7 @@ function begin(w: World, team: Person[]): void {
   w.fight = F;
   for (const p of team) { stop(w, p); F.side[p.id] = newSide(w, p); }
   say(team[0], pick(w, START[pick(w, w.hero!.traits)]));
-  for (const p of team) if (has(w, p, 'talky')) for (const f of w.foes) if (dist(f, p) < SEE + 3) f.mad = true; // 말을 걸어 끌어온다
+  for (const p of team) if (has(w, p, 'talky')) for (const f of w.foes) if (f.place === p.place && dist(f, p) < SEE + 3) f.mad = true; // 말을 걸어 끌어온다
 }
 function leave(w: World, team: Person[]): void {
   w.fight = null;

@@ -135,7 +135,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
       o.bowl.visible = q.hold === 'bowl' || q.bowl;
       if (run) o.mixer.update(dt);
 
-      const zz = asleep(q);
+      const zz = asleep(q) && !q.say; // 누워서도 말은 한다
       if (!zz && !q.say) continue;
       // 나와 상관없는 먼 곳의 말은 그림으로 줄인다
       const my = me(w);

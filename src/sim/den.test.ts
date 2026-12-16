@@ -261,3 +261,13 @@ test('쓰러져 실려 와도 잡은 것은 묶어 적는다', () => {
   expect(texts.some((t) => /^던전에서 .+ 물리쳤다\.$/.test(t))).toBe(true);
   expect(texts.some((t) => t.startsWith('모두 합쳐'))).toBe(false);
 });
+test('말 많은 내가 초원에서 싸워도 다른 곳의 괴물은 끌려오지 않는다', () => {
+  const w = at(1, 'meadow', 12, 7, [], ['talky', 'easy']);
+  const dragon = w.foes.find((f) => f.kind === 'dragon')!;
+  const slime = w.foes.find((f) => f.place === 'meadow')!;
+  Object.assign(slime, { x: 13.5, z: 7.5 });
+  for (let i = 0; i < 50 && !w.fight; i++) run(w, 0.1);
+  expect(w.fight).not.toBeNull();
+  expect(w.foes.filter((f) => f.mad && f.place !== 'meadow')).toEqual([]);
+  expect(dragon.mad).toBe(false);
+});

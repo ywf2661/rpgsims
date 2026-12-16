@@ -15,7 +15,7 @@ const IDS: Id[] = [...FOLK, 'me'];
 export function encode(w: World): string {
   return JSON.stringify({
     v: VERSION, seed: w.seed, t: w.t, day: w.day, hero: w.hero, gold: w.gold, spent: w.spent, rel: w.rel, log: w.log, told: w.told, met: w.met,
-    hp: w.hp, lv: w.lv, xp: w.xp, up: w.up, hurt: w.hurt, slain: w.slain, dawn: w.dawn, trip: w.trip, gear: w.gear, potion: w.potion, party: w.party, gift: w.gift, asked: w.asked, mates: w.mates, loot: w.loot,
+    hp: w.hp, lv: w.lv, xp: w.xp, up: w.up, hurt: w.hurt, slain: w.slain, dawn: w.dawn, trip: w.trip, gear: w.gear, potion: w.potion, party: w.party, gift: w.gift, asked: w.asked, mates: w.mates, loot: w.loot, soup: w.soup,
     people: w.people.map(({ id, place, x, z, hidden, food, sleep, social, jobs, treat }) => ({ id, place, x, z, hidden, food, sleep, social, jobs, treat })),
   });
 }
@@ -51,16 +51,19 @@ export function decode(raw: string): World | null {
 
   // 파티가 생기기 전의 저장에는 없는 값들
   const { party = [], gift = {}, asked = {}, mates = {} } = d;
-  if (!all(mates, (k, v) => FOLK.includes(k as Npc) && obj(v) && Object.keys(v).length === 4 && int(v.lv, 1, 5) && int(v.xp, 0, 1e6) && num(v.hp, 0, 200) && num(v.hurt, 0, t + 2880))) return null;
+  if (!all(mates, (k, v) => FOLK.includes(k as Npc) && obj(v) && Object.keys(v).every((k) => ['lv', 'xp', 'hp', 'hurt', 'soup'].includes(k)) && int(v.lv, 1, 5) && int(v.xp, 0, 1e6) && num(v.hp, 0, 200) && num(v.hurt, 0, t + 2880) && (v.soup === undefined || num(v.soup, 0, t + 2880)))) return null;
   if (!Array.isArray(party) || party.length > 2 || new Set(party).size !== party.length || !party.every((v) => FOLK.includes(v as Npc))) return null;
   if (![gift, asked].every((o) => all(o, (k, v) => FOLK.includes(k as Npc) && int(v, 1, day)))) return null;
 
   // 던전이 생기기 전의 저장에는 없는 값
   const { loot = -9 } = d;
   if (!int(loot, -9, day)) return null;
+  // 병문안이 생기기 전의 저장에는 없는 값
+  const { soup = 0 } = d;
+  if (!num(soup, 0, t + 2880)) return null;
 
   const w = createWorld(1, d.hero);
-  Object.assign(w, { seed: d.seed, t, day, gold: d.gold, spent: d.spent, rel: d.rel, log: d.log as Log[], told: d.told, met: d.met, lv, xp, up, hurt, slain, trip, gear, potion, party, gift, asked, mates, loot });
+  Object.assign(w, { seed: d.seed, t, day, gold: d.gold, spent: d.spent, rel: d.rel, log: d.log as Log[], told: d.told, met: d.met, lv, xp, up, hurt, slain, trip, gear, potion, party, gift, asked, mates, loot, soup });
   w.dawn = sun ?? dawn(w);
   if (hp !== undefined && !num(hp, 0, maxHp(w))) return null;
   w.hp = hp ?? maxHp(w);

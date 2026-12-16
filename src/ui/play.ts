@@ -182,7 +182,12 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     for (const { n, bar } of bars) bar.value = Math.round(my[n]);
     const mate = (id: Npc) => w.party.includes(id);
     const known = FOLK.map((id) => ({ id, v: rel(w, 'me', id) })).sort((a, b) => +mate(b.id) - +mate(a.id) || b.v - a.v); // 동료가 맨 위
-    if (changed('ties', known.map((k) => k.id + level(k.v) + mate(k.id)).join())) ties.replaceChildren(...known.map(({ id, v }) => el('li', {}, el('img', { src: view.face(sheet(w, id)), alt: '' }), nameOf(id), el('small', {}, (mate(id) ? '동료 · ' : '') + (v ? level(v) : '아직 잘 몰라요')))));
+    const hurt = (id: Npc) => !!w.mates[id]?.hurt;
+    const soup = (id: Npc) => hurt(id) && w.mates[id]!.soup !== w.mates[id]!.hurt; // 아직 국을 가져다주지 않았다
+    if (changed('ties', known.map((k) => k.id + level(k.v) + mate(k.id) + hurt(k.id) + soup(k.id)).join())) ties.replaceChildren(...known.map(({ id, v }) => el('li', {},
+      el('img', { src: view.face(sheet(w, id)), alt: '' }), nameOf(id),
+      el('small', {}, (mate(id) ? '동료 · ' : '') + (hurt(id) ? '다쳐서 쉬는 중' : v ? level(v) : '아직 잘 몰라요')),
+      soup(id) ? el('button', { type: 'button', onclick: () => give(order(w, { k: 'soup', to: id })) }, '국 가져다주기') : null)));
   }
   let place = my.place;
   let day = morning(w);
