@@ -41,7 +41,7 @@ test('조금씩 주면 열에 하나씩 준다. 욕심 많으면 서운해하고
   choose(w, 'some');
   expect(w.gold).toBe(160 - 12);
   expect([rel(w, 'me', 'fin'), rel(w, 'me', 'sera')].map(Math.round)).toEqual([24, 30]);
-  expect(w.log[0].text).toBe('번 은화 60닢 가운데 6닢씩 핀, 세라에게 줬다.');
+  expect(w.log.map((l) => l.text)).toContain('번 은화 60닢 가운데 6닢씩 핀, 세라에게 줬다.');
 });
 test('내가 다 가지면 모두 서운해한다. 욕심 많으면 가장, 인심 좋으면 조금', () => {
   const w = back(['fin', 'sera']);
@@ -51,7 +51,7 @@ test('내가 다 가지면 모두 서운해한다. 욕심 많으면 가장, 인�
   const d = back(['dorga']);
   choose(d, 'keep');
   expect(Math.round(rel(d, 'me', 'dorga'))).toBe(24);
-  expect(d.log[0].text).toBe('번 은화 60닢을 내가 다 가졌다.');
+  expect(d.log.map((l) => l.text)).toContain('번 은화 60닢을 내가 다 가졌다.');
 });
 test('싸움에 든 동료를 기억한다', () => {
   const w = createWorld(1, { ...DRAFT, name: '나린', traits: ['brave', 'kind'] });

@@ -7,7 +7,7 @@ import { PLACES, wild } from '../data/places';
 import type { View } from '../render/scene';
 import type { Saves } from '../save';
 import { ANSWERS, answer, drink, guard, hpOf, maxHp, maxHpOf, need, pleaWhy, raise, retreat, spare, type Answer } from '../sim/fight';
-import { CHOICES, choose, title as titleOf, type Choice } from '../sim/den';
+import { choose, options, title as titleOf, type Choice } from '../sim/den';
 import { tick, ticksFor } from '../sim/live';
 import { atlas, cancel, choices, nameOfOrder, order, walkHere, type Target } from '../sim/orders';
 import { J, clock, level, me, nameOf, rel, sheet, stat, type World } from '../sim/world';
@@ -114,13 +114,12 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     root.append(menu);
     list.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true });
   }
-  // 던전의 상자 앞이나 주인의 방 앞에서 시간을 멈추고 묻는다
+  // 던전의 상자 앞, 주인의 방 앞, 은화 나누기, 동료끼리 다툼에서 시간을 멈추고 묻는다
   function den(): void {
-    const a = w.ask!;
     const [title, more] = titleOf(w);
     const list = el('div', { className: 'menu ask', role: 'alertdialog', 'aria-label': title },
       el('p', { className: 'stack' }, el('b', {}, title), el('small', {}, more)),
-      ...(Object.entries(CHOICES[a]) as [Choice, string][]).map(([c, text]) => el('button', { type: 'button', onclick: () => { if (choose(w, c)) { close(); draw(); } } }, text)));
+      ...(Object.entries(options(w)) as [Choice, string][]).map(([c, text]) => el('button', { type: 'button', onclick: () => { if (choose(w, c)) { close(); draw(); } } }, text)));
     menu = el('div', { className: 'veil' }, list);
     root.append(menu);
     list.querySelector('button')?.focus({ preventScroll: true });

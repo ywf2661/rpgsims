@@ -4,7 +4,7 @@ import type { Kind } from '../data/furniture';
 import type { Goal, Need } from '../data/hero';
 import { CUE, MINE, SOUP, TALK, THANK, type Cue } from '../data/lines';
 import { CHEST, DOORS, GATE, PLACES, wild } from '../data/places';
-import { chestLeft, peek } from './den';
+import { chestLeft, feud, peek } from './den';
 import { brawl, crew, mend } from './fight';
 import { next } from './orders';
 import { asleep, at, beside, find, go, near, seat, step, stop, travel, walkTo } from './act';
@@ -373,7 +373,7 @@ export function tick(w: World): void {
     if (!p.steps.length && !(p.id === 'me' && next(w, p))) decide(w, p);
     step(p, min);
   }
-  if (my) { peek(w, my); sickbed(w, my); }
+  if (my) { peek(w, my); feud(w, my); sickbed(w, my); }
   for (const k in w.rel) w.rel[k] *= 1 - min * 0.0001; // 놔두면 하루에 1할 남짓 0으로 돌아간다
   if ((w.beat -= DT) <= 0) { w.beat = 1.7; talk(w); }
 }
