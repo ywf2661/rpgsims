@@ -3,10 +3,11 @@ import * as T from 'three';
 import { FOES } from '../data/foes';
 import { JOBS, type Job } from '../data/hero';
 import type { Sheet } from '../data/folk';
-import { PLACES, type PlaceId } from '../data/places';
+import { PLACES, wild, type PlaceId } from '../data/places';
 import { asleep } from '../sim/act';
 import { hpOf, maxHpOf, me, sheet, type Id, type Person, type World } from '../sim/world';
 import type { Body, Models } from './models';
+import { buildCave } from './cave';
 import { buildMeadow } from './meadow';
 import { beast, type Beast, type Monsters } from './monsters';
 import { daylight, dusk, type Stage } from './props';
@@ -16,6 +17,7 @@ import { buildVillage } from './village';
 const CAM = new T.Vector3(16, 16.8, 16);
 const ONCE = new Set(['pick', 'hit']);
 const outside = (p: PlaceId | null) => p === 'village' || p === 'meadow'; // 한 번만 하는 동작
+const cave = (p: PlaceId | null): p is 'cave1' | 'cave2' => p === 'cave1' || p === 'cave2';
 const SEAT = -0.02;
 const WARD: Pick<Sheet, 'job' | 'color'> = { job: 'warrior', color: 0 };
 
@@ -57,7 +59,8 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
   let place: PlaceId | null = null;
   function enter(to: PlaceId, w: World): void {
     if (place) stages[place]!.root.visible = false;
-    const s = (stages[to] ??= to === 'village' ? buildVillage(m, w) : to === 'meadow' ? buildMeadow(m) : buildRoom(m, w, to));
+    const s = (stages[to] ??= to === 'village' ? buildVillage(m, w) : to === 'meadow' ? buildMeadow(m) : cave(to) ? buildCave(m, to) : buildRoom(m, w, to));
+    for (const [id, o] of mobs) scrap(id, o); // 다른 곳의 괴물
     s.root.visible = true;
     sc.add(s.root);
     place = to;
@@ -118,7 +121,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
       if (Math.hypot(o.x - q.x, o.z - q.z) > 4) { o.x = q.x; o.z = q.z; }
       o.x += (q.x - o.x) * f;
       o.z += (q.z - o.z) * f;
-      o.y += ((lie ? (q.place === 'meadow' ? 0.05 : 0.5) : sit ? SEAT : 0) - o.y) * f; // 초원에서 쓰러지면 땅에 눕는다
+      o.y += ((lie ? (wild(q.place) ? 0.05 : 0.5) : sit ? SEAT : 0) - o.y) * f; // 초원에서 쓰러지면 땅에 눕는다
       const turn = q.dir - o.dir;
       o.dir += Math.atan2(Math.sin(turn), Math.cos(turn)) * f;
       o.root.position.set(o.x, o.y, o.z);
@@ -164,7 +167,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
   let time = 0;
   function drawFoes(w: World, dt: number, run: boolean): void {
     if (run) time += dt;
-    const here = place === 'meadow';
+    const here = wild(place);
     for (const [id, o] of mobs) {
       if (!here) { scrap(id, o); continue; }
       if (w.foes.some((f) => f.id === id)) continue;
@@ -176,6 +179,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
     }
     const k = 1 - Math.exp(-dt * 12);
     if (here) for (const f of w.foes) {
+      if (f.place !== place) continue;
       let o = mobs.get(f.id);
       if (o?.gone) { scrap(f.id, o); o = undefined; } // 같은 번호가 되살아났다
       if (!o) {
@@ -255,7 +259,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
   function drawCamera(to: PlaceId, focus: Person | null, dt: number): void {
     const jump = resize();
     const { w: W, h: H } = PLACES[to];
-    const room = !outside(to);
+    const room = !outside(to) && !cave(to);
     const tall = vw / vh;
     // 실내는 되도록 한눈에 들어오고(넓은 방을 좁은 화면으로 보면 내 쪽으로 조금 따라온다), 마을은 나를 따라다니며 일부만 보인다
     const fit = Math.max((W + H) * 0.76, ((W + H) * 0.44 + 4.4) * tall);
@@ -278,6 +282,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
     const day = daylight(w);
     sky.color.copy(a.set(0xa8b8e8).lerp(b.set(0xfff4e4), day));
     sky.intensity = outside(place) ? 0.95 + day * 1.15 : 1.45 + day * 0.6;
+    if (cave(place)) { sky.color.set(0x9a94b8); sky.intensity = 0.8; sun.color.set(0x8f9ad8); sun.intensity = 0.55; sun.target.position.copy(at); sun.position.copy(at).add(v.set(7, 15, 5.5)); return; } // 던전은 낮에도 어둡다
     sun.color.copy(a.set(0x9fb2ff).lerp(b.set(0xffe9c8), day).lerp(b.set(0xffab6b), dusk(w) * 0.6));
     sun.intensity = 1.1 + day * 1.3;
     sun.target.position.copy(at);

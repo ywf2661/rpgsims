@@ -41,7 +41,7 @@ export function buildMeadow(m: Models): Stage {
   for (let i = -3; i < W + 8; i += 2) { tree(i + r(), -1.8 - r()); tree(i + r() * 2, -4.6 - r() * 2); }
   for (let i = 0; i < H + 8; i += 2.2) if (Math.abs(i - 10) > 2) { tree(-2 - r(), i + r()); tree(-4.8 - r() * 2, i + r() * 2); }
   for (let i = 0; i < W; i += 1.7) blob(i + r(), 0.2, H + 0.6 + r() * 0.5, 0.45 + r() * 0.3, 0.8);
-  for (let i = 0; i < H; i += 1.7) blob(W + 0.6 + r() * 0.5, 0.2, i + r(), 0.45 + r() * 0.3, 0.8);
+  for (let i = 0; i < H; i += 1.7) if (Math.abs(i - 10) > 2.2) blob(W + 0.6 + r() * 0.5, 0.2, i + r(), 0.45 + r() * 0.3, 0.8);
   const rock = color(0x9a948c);
   for (const [x, z, k] of [[6, 4, 0.5], [11.5, 17.5, 0.6], [20, 4, 0.45], [26, 12, 0.7], [17, 18, 0.4]]) {
     const b = new T.Mesh(new T.DodecahedronGeometry(k), rock);
@@ -57,6 +57,27 @@ export function buildMeadow(m: Models): Stage {
   for (const z of [9, 12]) { box(0.3, 2, 0.3, -0.5, 1, z, wood, gate); gate.add(m.prop('Lantern_Wall', -0.5, 1.4, z + 0.17, 0, 0.8)); }
   gate.add(pad(-1, 10.5));
   root.add(gate);
+  // 오른쪽 끝, 땅으로 내려가는 굴: 던전으로 가는 길. 카메라 쪽에 있어서 낮은 돌로만 둘러싼다
+  const den = new T.Group();
+  den.userData.exit = 'cave1';
+  const hole = new T.Mesh(new T.CircleGeometry(0.75, 20), new T.MeshBasicMaterial({ color: 0x15111a }));
+  hole.rotation.x = -Math.PI / 2;
+  hole.scale.set(1, 1.35, 1);
+  hole.position.set(W - 0.4, 0.015, 10.5);
+  den.add(hole);
+  const stone = color(0x8a837c);
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2;
+    const k = 0.22 + (i % 3) * 0.07;
+    const b = new T.Mesh(new T.DodecahedronGeometry(k), stone);
+    b.position.set(W - 0.4 + Math.cos(a) * 0.9, k * 0.4, 10.5 + Math.sin(a) * 1.15);
+    b.rotation.set(a, k * 9, 0);
+    b.castShadow = b.receiveShadow = true;
+    den.add(b);
+  }
+  for (const z of [8.9, 12.1]) { box(0.3, 2, 0.3, W + 0.4, 1, z, wood, den); den.add(m.prop('Lantern_Wall', W + 0.4, 1.4, z + 0.17, 0, 0.8)); }
+  den.add(pad(W - 0.3, 10.5));
+  root.add(den);
   return { root, update() {} };
 }
 // 눈에 안 보이지만 손가락에는 닿는 길목

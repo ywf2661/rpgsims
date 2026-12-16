@@ -3,8 +3,9 @@ import { CAST, FOLK, type Npc } from '../data/folk';
 import type { Kind } from '../data/furniture';
 import type { Goal, Need } from '../data/hero';
 import { CUE, MINE, TALK, type Cue } from '../data/lines';
-import { DOORS, GATE, PLACES } from '../data/places';
-import { brawl, mend } from './fight';
+import { CHEST, DOORS, GATE, PLACES, wild } from '../data/places';
+import { chestLeft, peek } from './den';
+import { brawl, crew, mend } from './fight';
 import { next } from './orders';
 import { asleep, at, beside, find, go, near, seat, step, stop, travel, walkTo } from './act';
 import { DT, J, bond, dawn, has, hour, log, maxHp, me, nameOf, of, pick, pk, rel, rnd, say, setHp, hpOf, maxHpOf, sheet, slot, spawn, stat, type Foe, type Furn, type Person, type World } from './world';
@@ -20,6 +21,8 @@ export const WAGE = 12;
 const NIGHT = 23;
 const HUNT_END = 16; // 이때가 지나면 초원에서 돌아온다
 const KING_LV = 3; // 혼자서 대왕슬라임을 노리는 레벨
+const DEN_LV = 2; // 동료와 함께 던전에 들어가는 레벨
+const LAIR_LV = 3; // 동료와 함께 던전 주인을 찾아가는 레벨
 const DRAIN = { [-1]: 0.7, 0: 1, 1: 1.4 }; // 욕구가 주는 빠르기
 
 // 실제 1초에 흐르는 게임 시간(분). 내가 자는 동안은 빨리 지나간다
@@ -51,13 +54,7 @@ function decide(w: World, p: Person): void {
   }
   if (p.id !== 'me' && away(w, p.id) && h >= 9 && h < 17) { goHide(w, p, 'away'); return; }
   if (p.id !== 'me' && w.party.includes(p.id) && follow(w, p)) return;
-  // 초원에서는 괴물을 찾아가 싸운다. 지치거나, 배가 고프거나, 많이 다쳤거나, 늦었거나, 잡을 괴물이 없으면 돌아간다
-  if (p.place === 'meadow') {
-    const f = prey(w, p);
-    if (p.food < 15 || p.sleep < 15 || w.hp < maxHp(w) / 2 || h >= HUNT_END || !f) travel(w, p, 'village');
-    else if (w.calm || !walkTo(w, p, [Math.floor(f.x), Math.floor(f.z)])) p.steps.push({ k: 'stay', anim: 'idle', dur: 3 });
-    return;
-  }
+  if (wild(p.place)) { outside(w, p); return; }
   const want = wants(w, p).map(([n, name, act]): Want => [n - (name === p.last ? SAME : 0), name, act]).sort((a, b) => b[0] - a[0]);
   const did = want.find(([, , act]) => act());
   p.last = did?.[1] ?? '';
@@ -83,7 +80,7 @@ function wants(w: World, p: Person): Want[] {
     if (h >= 17) want.push([45 + rnd(w) * 20, '', () => travel(w, p, 'tavern')]);
     want.push([12 + rnd(w) * 12 + t('brave', 25) + g('master', 20) - (p.sleep < 50 ? 30 : 0), 'train', () => train(w, p)], [15 + rnd(w) * 15 + g('trader', 20), 'browse', () => browse(w, p)]);
     if (canWork(w, p)) want.push([10 + t('greedy', 35) + g('rich', 20), '', () => work(w, p)]);
-    if (p.id === 'me' && h >= 8 && h < HUNT_END - 1 && fit(w, p) && prey(w, p)) {
+    if (p.id === 'me' && h >= 8 && h < HUNT_END - 1 && fit(w, p) && prey(w, p, 'meadow')) {
       const n = 12 + rnd(w) * 15 + t('brave', 25) + t('hot', 15) + t('greedy', 12) + g('master', 25) + g('rich', 10) - t('timid', 20) - t('easy', 8);
       want.push([n, 'hunt', () => travel(w, p, 'meadow')]);
     }
@@ -99,7 +96,7 @@ function follow(w: World, p: Person): boolean {
   const m = me(w)!;
   const to = camp(m);
   if (p.place !== to) return travel(w, p, to);
-  if (p.place !== 'meadow' && (p.food < 30 || p.sleep < 20)) return false;
+  if (!wild(p.place) && (p.food < 30 || p.sleep < 20)) return false;
   if (p.place !== m.place) return false; // 내가 집에 있는 동안은 마을에서 제 일을 한다
   if (Math.hypot(p.x - m.x, p.z - m.z) > CLOSE) {
     const path = beside(w, p, m);
@@ -117,10 +114,22 @@ function strayed(w: World, p: Person): boolean {
   if (p.place !== camp(m)) return true;
   return p.place === m.place && s.k !== 'walk' && !m.on && Math.hypot(p.x - m.x, p.z - m.z) > CLOSE + 1.5;
 }
-// 혼자 잡으러 갈 괴물. 대왕슬라임은 3레벨부터 노린다
-function prey(w: World, p: Person): Foe | undefined {
+// 바깥에서는 괴물을 찾아가 싸운다. 던전 1층에서는 상자도 찾는다
+// 지치거나, 배가 고프거나, 많이 다쳤거나, 늦었으면 돌아간다. 다 치우면 동료와 함께일 때만 더 깊이 들어간다
+function outside(w: World, p: Person): void {
+  const h = hour(w);
+  if (p.food < 15 || p.sleep < 15 || w.hp < maxHp(w) / 2 || h >= HUNT_END) { travel(w, p, 'village'); return; }
+  const f = prey(w, p);
+  if (w.calm || (f && !walkTo(w, p, [Math.floor(f.x), Math.floor(f.z)]))) { p.steps.push({ k: 'stay', anim: 'idle', dur: 3 }); return; }
+  if (f || (p.place === CHEST.place && chestLeft(w) && walkTo(w, p, CHEST.stand))) return;
+  const pals = crew(w).length > 1 && w.hp >= maxHp(w) * 0.6;
+  const deeper = p.place === 'meadow' ? pals && w.lv >= DEN_LV && h < HUNT_END - 2 && 'cave1' : p.place === 'cave1' ? pals && w.lv >= LAIR_LV && !w.seen.includes('lair') && 'cave2' : false;
+  travel(w, p, deeper || 'village');
+}
+// place에서 잡으러 갈 괴물. 대왕슬라임은 3레벨부터 노린다
+function prey(w: World, p: Person, place = p.place): Foe | undefined {
   const d = (f: Foe) => Math.hypot(f.x - p.x, f.z - p.z);
-  return w.foes.filter((f) => f.kind !== 'king' || w.lv >= KING_LV).sort((a, b) => d(a) - d(b))[0];
+  return w.foes.filter((f) => f.place === place && (f.kind !== 'king' || w.lv >= KING_LV)).sort((a, b) => d(a) - d(b))[0];
 }
 // 사냥을 나갈 만큼 멀쩡한가
 const fit = (w: World, p: Person) => !w.hurt && w.hp >= maxHp(w) * 0.6 && p.food >= 35 && p.sleep >= 35;
@@ -294,13 +303,13 @@ function talk(w: World): void {
 }
 
 export function tick(w: World): void {
-  if (w.plea) return; // 답할 때까지 멈춘다
+  if (w.plea || w.ask) return; // 답할 때까지 멈춘다
   const min = DT * pace(w);
   w.t += min;
   const day = Math.floor(w.t / 1440) + 1;
   if (day > w.day) { w.day = day; w.spent = 0; for (const p of w.people) p.jobs = 0; }
   const my = me(w);
-  if (my && my.place !== 'meadow' && dawn(w) !== w.dawn) { w.dawn = dawn(w); w.slain = []; spawn(w); }
+  if (my && !wild(my.place) && dawn(w) !== w.dawn) { w.dawn = dawn(w); w.slain = []; spawn(w); } // 바깥에 있는 동안은 되살아나지 않는다
   if (w.hurt && w.t >= w.hurt) { w.hurt = 0; log(w, '다친 데가 다 나았다.', ['me'], 1); }
   mend(w);
   for (const p of w.people) {
@@ -317,11 +326,12 @@ export function tick(w: World): void {
     const s = p.steps[0];
     if (bed && s && 'bed' in s && p.sleep >= 100 && hour(w) >= wakeAt(w, p) && hour(w) < NIGHT) { s.left = 0; cue(w, p, 'morning'); }
     if (p === my && brawl(w, p)) continue;
-    if (p !== my && w.fight?.side[p.id] && p.place === 'meadow') continue; // 싸우는 동료는 brawl이 움직인다
+    if (p !== my && w.fight?.side[p.id] && p.place === my?.place) continue; // 싸우는 동료는 brawl이 움직인다
     if (p.id !== 'me' && w.party.includes(p.id) && my && strayed(w, p)) stop(w, p);
     if (!p.steps.length && !(p.id === 'me' && next(w, p))) decide(w, p);
     step(p, min);
   }
+  if (my) peek(w, my);
   for (const k in w.rel) w.rel[k] *= 1 - min * 0.0001; // 놔두면 하루에 1할 남짓 0으로 돌아간다
   if ((w.beat -= DT) <= 0) { w.beat = 1.7; talk(w); }
 }

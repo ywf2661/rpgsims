@@ -2,7 +2,7 @@
 import type { Npc } from '../data/folk';
 import { FOES } from '../data/foes';
 import type { Kind } from '../data/furniture';
-import type { PlaceId } from '../data/places';
+import { wild, type PlaceId } from '../data/places';
 import { go, stop, travel, walkTo } from './act';
 import { MEAL, WAGE, approach, browse, busy, canWork, chat, metLately, serve, sleep, train, warmth, work } from './live';
 import { GIFT, TREAT, dealt, dealWhy } from './deal';
@@ -35,7 +35,7 @@ const FIGHTING = '싸우는 중이에요. 물러나려면 후퇴를 누르세요
 const FAR = '멀리 가 버렸어요.';
 const ACT: Record<Kind, UseAct | null> = { bed: 'sleep', long: 'sit', small: 'sit', bench: 'sit', pot: 'eat', counter: 'eat', dummy: 'train', stall: 'browse', board: 'work', keg: null };
 const NAME: Record<UseAct, string> = { sit: '앉아 있기', eat: '밥 먹기', sleep: '잠자기', train: '훈련하기', work: '일하기', browse: '구경하기' };
-const GO: Record<PlaceId, string> = { home: '집에 들어가기', tavern: '주점에 들어가기', village: '마을로 나가기', meadow: '초원으로 나가기' };
+const GO: Record<PlaceId, string> = { home: '집에 들어가기', tavern: '주점에 들어가기', village: '마을로 나가기', meadow: '초원으로 나가기', cave1: '던전에 들어가기', cave2: '2층으로 내려가기' };
 
 const furn = (w: World, id: number) => w.furn.find((f) => f.id === id);
 const other = (w: World, id: Npc) => w.people.find((p) => p.id === id)!;
@@ -44,8 +44,8 @@ const open = (f: Furn) => f.by.some((b) => !b || b === 'me'); // 내가 쓰던 �
 // 지금 못 하는 이유. 할 수 있으면 null
 function why(w: World, o: Order): string | null {
   const m = me(w)!;
-  if (o.k === 'go') return o.to === 'meadow' && w.hurt ? '다친 데가 나을 때까지는 쉬어야 해요.' : null;
-  if (o.k === 'fight') return w.foes.some((f) => f.id === o.foe) && m.place === 'meadow' ? null : '이미 없어졌어요.';
+  if (o.k === 'go') return wild(o.to) && w.hurt ? '다친 데가 나을 때까지는 쉬어야 해요.' : null;
+  if (o.k === 'fight') return w.foes.some((f) => f.id === o.foe && f.place === m.place) ? null : '이미 없어졌어요.';
   if (o.k === 'walk') return m.place === o.place && walkable(grid(w, o.place), o.x, o.z) ? null : '거기로는 갈 수 없어요.';
   if (o.k === 'talk' || o.k === 'deal') {
     const q = other(w, o.to);
@@ -69,7 +69,9 @@ function why(w: World, o: Order): string | null {
 export function nameOfOrder(w: World, o: Order): string {
   if (o.k === 'fight') return `${J(FOES[w.foes.find((f) => f.id === o.foe)?.kind ?? 'slime'].name, '과', '와')} 싸우기`;
   if (o.k === 'buy') return `${o.item === 'potion' ? '물약' : GOODS[o.item]} 사기`;
-  if (o.k === 'go' && o.to === 'village' && me(w)!.place === 'meadow') return '마을로 돌아가기';
+  if (o.k === 'go' && o.to === 'village' && wild(me(w)!.place)) return '마을로 돌아가기';
+  if (o.k === 'go' && o.to === 'meadow' && me(w)!.place === 'cave1') return '던전에서 나가기';
+  if (o.k === 'go' && o.to === 'cave1' && me(w)!.place === 'cave2') return '1층으로 올라가기';
   if (o.k === 'deal') {
     const n = nameOf(o.to);
     return { meal: `${J(n, '과', '와')} 같이 밥 먹기`, gift: `${n}에게 선물하기`, ask: `${n}에게 파티 제안하기`, argue: `${n}에게 따지기`, part: `${J(n, '과', '와')} 헤어지기` }[o.d];

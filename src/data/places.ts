@@ -2,8 +2,8 @@
 import type { Cell } from '../sim/path';
 import type { Kind } from './furniture';
 
-export type PlaceId = 'home' | 'tavern' | 'village' | 'meadow';
-export type Exit = { to: PlaceId; cell: Cell; arrive: Cell }; // cell에서 나가면 to의 arrive에 선다
+export type PlaceId = 'home' | 'tavern' | 'village' | 'meadow' | 'cave1' | 'cave2';
+export type Exit = { to: PlaceId; cell: Cell; arrive: Cell }; // cell에서 나가면 to의 arrive에 선다. 바깥에서는 첫 길이 들어온 길이다
 type Place = {
   name: string; w: number; h: number;
   solid: [x: number, z: number, w: number, d: number][]; // 건물
@@ -28,9 +28,24 @@ export const PLACES: Record<PlaceId, Place> = {
   },
   meadow: {
     name: '초원', w: 28, h: 20, solid: [],
-    exits: [{ to: 'village', cell: [0, 10], arrive: [27, 10] }],
+    exits: [{ to: 'village', cell: [0, 10], arrive: [27, 10] }, { to: 'cave1', cell: [27, 10], arrive: [0, 9] }],
+    furn: [],
+  },
+  // 방 셋. 벽 틈으로 잇는다. 상자는 가운데 방 구석에 있다
+  cave1: {
+    name: '던전 1층', w: 24, h: 18, solid: [[8, 0, 1, 8], [8, 11, 1, 7], [16, 0, 1, 3], [16, 6, 1, 12], [14, 15, 1, 1]],
+    exits: [{ to: 'meadow', cell: [0, 9], arrive: [27, 10] }, { to: 'cave2', cell: [23, 3], arrive: [0, 7] }],
+    furn: [],
+  },
+  // 던전 주인인 작은 용의 방. 기둥 넷
+  cave2: {
+    name: '던전 2층', w: 16, h: 14, solid: [[5, 3, 1, 1], [5, 10, 1, 1], [10, 3, 1, 1], [10, 10, 1, 1]],
+    exits: [{ to: 'cave1', cell: [0, 7], arrive: [23, 3] }],
     furn: [],
   },
 };
+export type Wild = 'meadow' | 'cave1' | 'cave2';
+export const wild = (p: PlaceId | null): p is Wild => p === 'meadow' || p === 'cave1' || p === 'cave2'; // 괴물이 사는 바깥
+export const CHEST: { place: 'cave1'; cell: Cell; stand: Cell } = { place: 'cave1', cell: [14, 15], stand: [14, 14] }; // stand: 여는 사람이 서는 칸
 export const DOORS: Cell[] = [[12, 4], [18, 4], [23, 4]]; // 마을 사람 집의 문. 한 집에 둘씩 산다
 export const GATE: Cell = [27, 10]; // 모험을 떠나고 돌아오는 길

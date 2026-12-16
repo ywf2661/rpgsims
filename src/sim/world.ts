@@ -2,8 +2,8 @@
 import { CAST, FOLK, type Npc, type Sheet } from '../data/folk';
 import { KINDS, type Kind } from '../data/furniture';
 import { JOBS, type Hero, type Job, type Stat, type Trait } from '../data/hero';
-import { FOES, MEADOW, type FoeKind } from '../data/foes';
-import { DOORS, GATE, PLACES, type PlaceId } from '../data/places';
+import { DEN, FOES, type FoeKind } from '../data/foes';
+import { DOORS, GATE, PLACES, type PlaceId, type Wild } from '../data/places';
 import type { Order } from './orders';
 import type { Cell, Grid } from './path';
 
@@ -35,13 +35,14 @@ export type Person = {
   jobs: number; treat: number; // 오늘 한 일거리 수, 남의 밥값을 마지막으로 낸 날
 };
 type Spot = { x: number; z: number };
-export type Foe = Spot & { id: number; kind: FoeKind; hp: number; dir: number; home: Spot; to: Spot; cd: number; hitT: number; mad: boolean }; // mad: 나와 싸우는 중
+export type Foe = Spot & { id: number; kind: FoeKind; place: Wild; hp: number; dir: number; home: Spot; to: Spot; cd: number; hitT: number; mad: boolean }; // mad: 나와 싸우는 중
 // 싸우는 한 사람. foe: 노리는 괴물, pick: 내가 골라 준 적인가, cd: 다음에 칠 때까지, lag: 시작이 늦는 동안, skill: 재주를 다시 쓸 때까지, down: 쓰러졌다, out: 물러나 있다
 export type Side = { foe: number | null; pick: boolean; cd: number; lag: number; hurtT: number; skill: number; down: boolean; out: boolean };
 // own: 시키지 않았는데 스스로 나선 싸움인가, wall: 막아서는 동안, won: 잡은 괴물, got: 주운 은화
 // cover: 내가 대신 막아 주는 동료, hold: 버티라고 한 동료
 export type Fight = { side: Partial<Record<Id, Side>>; own: boolean; guard: number; cool: number; wall: number; won: FoeKind[]; got: number; cover: Npc | null; hold: Npc | null };
 // 동료가 된 적 있는 마을 사람의 싸움 기록. hurt: 다 나을 때(t), 0이면 멀쩡하다
+export type Ask = 'chest' | 'lair'; // 보물 상자 앞, 던전 주인의 방 앞
 export type Mate = { lv: number; xp: number; hp: number; hurt: number };
 export type Log = { day: number; at: string; text: string; ids: Id[]; tone: -1 | 0 | 1 };
 export type World = {
@@ -52,12 +53,12 @@ export type World = {
   recent: string[]; beat: number; // 최근에 나온 말, 다음 대화 박자까지 남은 초
   hero: Hero | null; gold: number; spent: number; // spent: 오늘 스스로 쓴 은화
   orders: Order[]; busy: boolean; idle: number; note: string; // busy: orders[0]을 하는 중, idle: 시킨 일이 끝난 뒤 실제 초, note: 알림(화면이 비운다)
-  // ponytail: 싸우는 사람은 아직 나뿐이다. 동료가 생기면 hp·lv·xp를 Person으로 옮긴다
   hp: number; lv: number; xp: number; up: Partial<Record<Stat, number>>; hurt: number; // up: 레벨이 올라 더한 스탯, hurt: 다 낫는 때(t). 안 다쳤으면 0
   foes: Foe[]; slain: number[]; dawn: number; fight: Fight | null; calm: number; trip: number; // slain: 오늘 잡은 괴물, trip: 이번에 초원에서 번 은화
   gear: { weapon: number; armor: number }; potion: number; // 단계 0~2, 물약 수
   party: Npc[]; gift: Partial<Record<Npc, number>>; asked: Partial<Record<Npc, number>>; // 동료(둘까지), 선물한 날, 파티 제안을 거절당한 날
   plea: Npc | null; pled: boolean; // 위험해서 어떻게 할지 묻는 동료(답할 때까지 시간이 멈춘다), 이번에 나와서 이미 물었나
+  ask: Ask | null; seen: Ask[]; loot: number; // 던전에서 묻는 것(답할 때까지 멈춘다), 이번에 나와서 이미 물은 것, 상자를 연 날(dawn)
   mates: Partial<Record<Npc, Mate>>; cheer: [day: number, n: number]; // cheer: 오늘 함께 이긴 횟수(사이가 오르는 것은 하루 세 번까지)
   shots: (Spot & { tx: number; tz: number; job: Job })[]; // 날아가는 것(화면이 비운다)
   drops: (Spot & { n: number })[]; pops: (Spot & { text: string; mine: boolean })[]; // pops: 떠오르는 숫자(화면이 비운다)
@@ -69,7 +70,7 @@ export function bare(seed = 7): World {
   let id = 1;
   const furn = (Object.keys(PLACES) as PlaceId[]).flatMap((place) => PLACES[place].furn.map(([kind, x, z, r]): Furn => ({ id: id++, place, kind, x, z, r, by: KINDS[kind].slots.map(() => null) })));
   return { seed, t: 17.4 * 60, day: 1, people: [], furn, rel: {}, log: [], told: {}, met: {}, recent: [], beat: 0, hero: null, gold: 0, spent: 0, orders: [], busy: false, idle: 0, note: '',
-    hp: 0, lv: 1, xp: 0, up: {}, hurt: 0, foes: [], slain: [], dawn: 0, fight: null, calm: 0, trip: 0, drops: [], pops: [], shots: [], gear: { weapon: 0, armor: 0 }, potion: 0, party: [], gift: {}, asked: {}, mates: {}, cheer: [0, 0], plea: null, pled: false };
+    hp: 0, lv: 1, xp: 0, up: {}, hurt: 0, foes: [], slain: [], dawn: 0, fight: null, calm: 0, trip: 0, drops: [], pops: [], shots: [], gear: { weapon: 0, armor: 0 }, potion: 0, party: [], gift: {}, asked: {}, mates: {}, cheer: [0, 0], plea: null, pled: false, ask: null, seen: [], loot: -9 };
 }
 export const person = (id: Id, place: PlaceId, [x, z]: Cell): Person => ({
   id, place, x: x + 0.5, z: z + 0.5, dir: 0, food: 60, sleep: 80, social: 50, steps: [], on: null, seat: null, anim: 'idle', hold: null, bowl: false,
@@ -100,9 +101,9 @@ export const hpOf = (w: World, id: Id) => (id === 'me' ? w.hp : mate(w, id).hp);
 export function setHp(w: World, id: Id, v: number): void { const n = Math.max(0, Math.min(maxHpOf(w, id), v)); if (id === 'me') w.hp = n; else mate(w, id).hp = n; }
 // 오늘 잡지 않은 괴물을 제자리에 둔다
 export function spawn(w: World): void {
-  w.foes = MEADOW.flatMap(([kind, a, b], id): Foe[] => {
+  w.foes = DEN.flatMap(([kind, place, a, b], id): Foe[] => {
     const [x, z] = [a + 0.5, b + 0.5];
-    return w.slain.includes(id) ? [] : [{ id, kind, x, z, hp: FOES[kind].hp, dir: 0, home: { x, z }, to: { x, z }, cd: 1 + id * 0.7, hitT: 0, mad: false }];
+    return w.slain.includes(id) ? [] : [{ id, kind, place, x, z, hp: FOES[kind].hp, dir: 0, home: { x, z }, to: { x, z }, cd: 1 + (id % 6) * 0.7, hitT: 0, mad: false }];
   });
 }
 export const dawn = (w: World) => Math.floor((w.t - 480) / 1440); // 아침 8시마다 하나씩 는다

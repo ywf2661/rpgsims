@@ -3,9 +3,10 @@ import type { Npc } from '../data/folk';
 import { FOES, type FoeKind } from '../data/foes';
 import { JOBS, type Job, type Stat } from '../data/hero';
 import { BACK, FLEE, LOOT, RUN, START } from '../data/lines';
-import { PLACES } from '../data/places';
+import { PLACES, wild, type PlaceId } from '../data/places';
 import { stop, walkTo } from './act';
-import { DT, J, bond, has, hpOf, log, lvOf, mate, maxHp, maxHpOf, nameOf, pick, rnd, say, setHp, sheet, statOf, type Fight, type Foe, type Person, type Side, type World } from './world';
+import { walkable, type Grid } from './path';
+import { DT, J, bond, grid, has, hpOf, log, lvOf, mate, maxHp, maxHpOf, nameOf, pick, rnd, say, setHp, sheet, statOf, type Fight, type Foe, type Person, type Side, type World } from './world';
 export { hpOf, lvOf, maxHp, maxHpOf, spawn } from './world';
 
 const SEE = 4.5; // 이 안에 들어오면 덤빈다(칸)
@@ -18,7 +19,7 @@ const TRICK: Record<Job, string> = { warrior: '막아서기', monk: '밀쳐내�
 const LV_MAX = 5;
 const CHEER = 3; // 함께 이겨서 가까워지는 것은 하루에 이만큼까지
 const COUNT = ['한', '두', '세', '네', '다섯', '여섯'];
-const EXIT = PLACES.meadow.exits[0].cell;
+const exitOf = (place: PlaceId) => PLACES[place].exits[0].cell; // 들어온 길
 
 export const need = (lv: number) => lv * 60; // 다음 레벨까지
 // 아직 안 올린 스탯 점수
@@ -41,10 +42,10 @@ const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.
 const pop = (w: World, x: number, z: number, text: string, mine: boolean) => { w.pops.push({ x, z, text, mine }); if (w.pops.length > 12) w.pops.shift(); };
 const far = (job: Job) => job === 'ranger' || job === 'wizard' || job === 'cleric';
 
-// 초원에 함께 있는 우리 편. 내가 맨 앞이다
+// 나와 같은 곳에 있는 우리 편. 내가 맨 앞이다
 export function crew(w: World): Person[] {
   const m = w.people.find((p) => p.id === 'me')!;
-  return [m, ...w.people.filter((p) => p.id !== 'me' && p.place === 'meadow' && !p.hidden && w.party.includes(p.id as Npc) && !mate(w, p.id as Npc).hurt)];
+  return [m, ...w.people.filter((p) => p.id !== 'me' && p.place === m.place && !p.hidden && w.party.includes(p.id as Npc) && !mate(w, p.id as Npc).hurt)];
 }
 const newSide = (w: World, p: Person): Side => ({ foe: null, pick: false, cd: 0.3, lag: has(w, p, 'easy') ? 1 : 0, hurtT: 0, skill: 1, down: false, out: false });
 const standing = (s: Side | undefined) => !!s && !s.down && !s.out;
@@ -78,7 +79,7 @@ export function retreat(w: World): void {
   leave(w, team);
   w.calm = CALM;
   w.orders = [];
-  for (const p of team) walkTo(w, p, EXIT);
+  for (const p of team) walkTo(w, p, exitOf(p.place));
   log(w, got ? `은화 ${got}닢만 챙기고 싸움에서 물러났다.` : '싸움에서 물러났다.', ['me'], 0);
 }
 // 슬라임 두 마리와 박쥐 한 마리
@@ -139,13 +140,17 @@ function fall(w: World, team: Person[], f: Foe): void {
   w.note = '쓰러져서 집으로 실려 왔어요. 내일 저녁이면 다 나아요.';
 }
 
-function toward(p: { x: number; z: number; dir: number }, to: { x: number; z: number }, d: number): void {
+// 곧장 다가간다. 벽에 막히면 벽을 따라 미끄러진다
+function toward(p: { x: number; z: number; dir: number }, to: { x: number; z: number }, d: number, g: Grid): void {
   const n = dist(p, to);
   if (n < 0.01) return;
   p.dir = Math.atan2(to.x - p.x, to.z - p.z);
   const k = Math.min(1, d / n);
-  p.x += (to.x - p.x) * k;
-  p.z += (to.z - p.z) * k;
+  const [x, z] = [p.x + (to.x - p.x) * k, p.z + (to.z - p.z) * k];
+  const ok = (a: number, b: number) => walkable(g, Math.floor(a), Math.floor(b));
+  if (ok(x, z)) Object.assign(p, { x, z });
+  else if (ok(x, p.z)) p.x = x;
+  else if (ok(p.x, z)) p.z = z;
 }
 // 괴물이 칠 사람: 가장 가까운 사람. 그 사람이 많이 다쳤으면 곁의 용감한 사람이 막아선다
 function target(w: World, f: Foe, up: Person[]): Person | undefined {
@@ -156,11 +161,13 @@ function target(w: World, f: Foe, up: Person[]): Person | undefined {
 }
 // 한 틱. 내가 싸우는 중이면 true
 export function brawl(w: World, m: Person): boolean {
-  if (m.place !== 'meadow') return false;
+  if (!wild(m.place)) return false;
   w.calm = Math.max(0, w.calm - DT);
   const team = crew(w);
-  if (!w.calm) for (const f of w.foes) if (!f.mad && team.some((p) => dist(f, p) < SEE)) { f.mad = true; if (!w.fight) begin(w, team); }
-  for (const f of w.foes) if (!f.mad) roam(w, f);
+  const g = grid(w, m.place);
+  const here = w.foes.filter((f) => f.place === m.place);
+  if (!w.calm) for (const f of here) if (!f.mad && team.some((p) => dist(f, p) < SEE)) { f.mad = true; if (!w.fight) begin(w, team); }
+  for (const f of here) if (!f.mad) roam(w, f, g);
   if (!w.fight) return false;
   const F = w.fight;
   for (const k of ['guard', 'cool', 'wall'] as const) F[k] = Math.max(0, F[k] - DT);
@@ -174,7 +181,7 @@ export function brawl(w: World, m: Person): boolean {
     f.cd -= DT;
     const t = target(w, f, up());
     if (!t) continue;
-    if (dist(f, t) > 1.2) { toward(f, t, FOES[f.kind].speed * DT); continue; }
+    if (dist(f, t) > 1.2) { toward(f, t, FOES[f.kind].speed * DT, g); continue; }
     f.dir = Math.atan2(t.x - f.x, t.z - f.z);
     if (f.cd > 0) continue;
     f.cd = FOES[f.kind].every;
@@ -201,31 +208,32 @@ export function brawl(w: World, m: Person): boolean {
     const s = F.side[p.id]!;
     if (standing(s) && has(w, p, 'timid') && hpOf(w, p.id) < maxHpOf(w, p.id) / 2) { s.out = true; say(p, RUN[p.id as Npc]); }
   }
-  for (const p of team) { act(w, p, F.side[p.id]!); if (!w.fight) return true; }
+  for (const p of team) { act(w, p, F.side[p.id]!, g); if (!w.fight) return true; }
   if (!mad(w).length) win(w, team);
   return true;
 }
-function act(w: World, m: Person, S: Side): void {
+function act(w: World, m: Person, S: Side, g: Grid): void {
   const F = w.fight!;
   const run = (has(w, m, 'hot') ? 4.2 : 3) * DT;
   if (S.down) { m.anim = 'lay'; return; }
   if (S.out) { // 입구 쪽으로 물러나 지켜본다
-    const to = { x: EXIT[0] + 1.5, z: EXIT[1] + 0.5 + (m.id.length % 3) - 1 };
+    const [ex, ez] = exitOf(m.place);
+    const to = { x: ex + 1.5, z: ez + 0.5 + (m.id.length % 3) - 1 };
     m.hold = null;
     m.anim = dist(m, to) > 0.2 ? 'run' : 'idle';
-    toward(m, to, run);
+    toward(m, to, run, g);
     return;
   }
   m.hold = 'weapon';
   m.anim = S.hurtT ? 'hit' : 'idle';
   if (S.lag) return;
   const ward = m.id === 'me' && F.cover && w.people.find((p) => p.id === F.cover);
-  if (ward && dist(m, ward) > 1.2) { toward(m, ward, run); m.anim = 'run'; return; } // 막아선 동료 곁으로 간다
+  if (ward && dist(m, ward) > 1.2) { toward(m, ward, run, g); m.anim = 'run'; return; } // 막아선 동료 곁으로 간다
   // 욕심이 많으면 싸우다가도 은화부터 줍는다
   const coin = has(w, m, 'greedy') && w.drops[0];
   if (coin) {
     if (m.say !== LOOT && m.id === 'me') say(m, LOOT, 1.5);
-    toward(m, coin, run);
+    toward(m, coin, run, g);
     m.anim = 'run';
     if (dist(m, coin) < 0.3) take(w, coin);
     return;
@@ -237,7 +245,7 @@ function act(w: World, m: Person, S: Side): void {
   if (!f) return;
   S.foe = f.id;
   const job = sheet(w, m.id).job;
-  if (dist(f, m) > (far(job) ? 5 : 1.5)) { toward(m, f, run); m.anim = 'run'; return; }
+  if (dist(f, m) > (far(job) ? 5 : 1.5)) { toward(m, f, run, g); m.anim = 'run'; return; }
   m.dir = Math.atan2(f.x - m.x, f.z - m.z);
   if (!S.hurtT) m.anim = job === 'warrior' ? 'sword' : far(job) ? 'spell' : 'punch';
   if (S.cd) return;
@@ -245,9 +253,8 @@ function act(w: World, m: Person, S: Side): void {
   const all = S.skill ? null : skill(w, m, f);
   if (all) { S.skill = SKILL; pop(w, m.x, m.z, TRICK[job], true); }
   for (const q of all ?? [f]) strike(w, m, q, all && job === 'rogue' ? 2 : 1);
-  if (all && job === 'monk') { const d = dist(f, m) || 1; f.x = keep(f.x + ((f.x - m.x) / d) * 2.5, 'w'); f.z = keep(f.z + ((f.z - m.z) / d) * 2.5, 'h'); f.cd += 0.8; }
+  if (all && job === 'monk') { const d = dist(f, m) || 1; const to = { x: f.x + ((f.x - m.x) / d) * 9, z: f.z + ((f.z - m.z) / d) * 9 }; for (let i = 0; i < 5; i++) toward(f, to, 0.5, g); f.dir += Math.PI; f.cd += 0.8; } // 밀쳐내도 벽 너머로는 안 간다
 }
-const keep = (v: number, k: 'w' | 'h') => Math.max(0.5, Math.min(PLACES.meadow[k] - 0.5, v));
 // 직업 재주: 맞힐 괴물들을 돌려준다. 지금 쓸 데가 없으면 null
 function skill(w: World, m: Person, f: Foe): Foe[] | null {
   const foes = mad(w);
@@ -285,10 +292,10 @@ function strike(w: World, m: Person, f: Foe, k: number): void {
   w.orders = w.orders.filter((o) => o.k !== 'fight' || o.foe !== f.id);
 }
 // 자기 자리 둘레를 어슬렁거린다
-function roam(w: World, f: Foe): void {
+function roam(w: World, f: Foe, g: Grid): void {
   f.hitT = 0;
   if ((f.cd -= DT) <= 0) { f.cd = 2 + rnd(w) * 4; f.to = { x: f.home.x + rnd(w) * 3 - 1.5, z: f.home.z + rnd(w) * 3 - 1.5 }; }
-  toward(f, f.to, FOES[f.kind].speed * 0.5 * DT);
+  toward(f, f.to, FOES[f.kind].speed * 0.5 * DT, g);
 }
 // ── 멈추고 묻는 순간: 동료가 위험할 때 ──
 export type Answer = 'cover' | 'potion' | 'hold';

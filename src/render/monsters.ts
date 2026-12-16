@@ -5,23 +5,26 @@ import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { FoeKind } from '../data/foes';
 
 type Kit = { scene: T.Object3D; clips: Record<string, T.AnimationClip> };
-export type Monsters = Record<'slime' | 'bat', Kit>;
+type KitName = 'slime' | 'bat' | 'skeleton' | 'dragon';
+export type Monsters = Record<KitName, Kit>;
 
 export async function loadMonsters(base: string): Promise<Monsters> {
   const load = async (name: string): Promise<Kit> => {
     const g = await new GLTFLoader().loadAsync(`${base}monsters/${name}.glb`);
     return { scene: g.scene, clips: Object.fromEntries(g.animations.map((c) => [c.name, c])) };
   };
-  const [slime, bat] = await Promise.all([load('slime'), load('bat')]);
-  return { slime, bat };
+  const [slime, bat, skeleton, dragon] = await Promise.all([load('slime'), load('bat'), load('skeleton'), load('dragon')]);
+  return { slime, bat, skeleton, dragon };
 }
 
 // turn: 원래 모델이 앞으로 보게 돌리는 각, rest: 가만히 있을 때, walk: 걸을 때. 없는 동작은 rest로 갈음한다
-type Look = { kit: 'slime' | 'bat'; size: number; lift: number; turn: number; high: number; tint?: Record<string, number>; rest: string; walk: string };
+type Look = { kit: KitName; size: number; lift: number; turn: number; high: number; tint?: Record<string, number>; rest: string; walk: string };
 const LOOK: Record<FoeKind, Look> = {
   slime: { kit: 'slime', size: 0.34, lift: 0, turn: -Math.PI / 2, high: 0.95, tint: { Body: 0x4aa3dc }, rest: 'Idle', walk: 'Walk' },
   king: { kit: 'slime', size: 0.72, lift: 0, turn: -Math.PI / 2, high: 2.25, tint: { Body: 0xe07a9a }, rest: 'Idle', walk: 'Walk' },
   bat: { kit: 'bat', size: 0.26, lift: 0.55, turn: 0, high: 1.95, rest: 'Flying', walk: 'Flying' },
+  skeleton: { kit: 'skeleton', size: 0.33, lift: 0, turn: 0, high: 2.05, rest: 'Idle', walk: 'Running' },
+  dragon: { kit: 'dragon', size: 0.85, lift: 0.45, turn: 0, high: 3.6, rest: 'Flying', walk: 'Flying' },
 };
 const ONCE = new Set(['Attack', 'Hit', 'Death']);
 const crownMat = new T.MeshBasicMaterial({ color: 0xffd34d });

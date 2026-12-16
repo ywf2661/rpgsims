@@ -1,11 +1,11 @@
 // 몸을 움직이는 것들: 자리 맡기, 걷기, 장소 옮기기, 멈추기
 import { KINDS, type Kind } from '../data/furniture';
-import { PLACES, type PlaceId } from '../data/places';
+import { PLACES, wild, type Exit, type PlaceId } from '../data/places';
 import { findPath, type Cell } from './path';
 import { DT, grid, has, rel, rnd, slot, type Act, type Furn, type Person, type World } from './world';
 
 const SPEED = 2.1; // 걷는 속도(칸/초)
-const ROAD = 30; // 마을과 초원 사이를 걷는 시간(분)
+const ROAD = 30; // 마을과 초원, 초원과 던전 사이를 걷는 시간(분)
 
 export const at = (p: Person): Cell => [Math.max(0, Math.min(PLACES[p.place].w - 1, Math.floor(p.x))), Math.max(0, Math.min(PLACES[p.place].h - 1, Math.floor(p.z)))];
 export const asleep = (p: Person) => { const s = p.steps[0]; return !!s && 'bed' in s && !!s.bed && !!s.on; };
@@ -27,19 +27,39 @@ export function go(w: World, p: Person, f: Furn, i: number, act: Act): boolean {
   p.steps.push({ k: 'use', f, i, ...act });
   return true;
 }
-// 문으로 걸어가 다른 장소로 간다. 바로 이어지지 않으면 마을을 거친다
+// from에서 to로 가는 길에 차례로 나갈 문들(지도를 넓게 훑는다)
+function route(from: PlaceId, to: PlaceId): Exit[] | null {
+  const back: Partial<Record<PlaceId, [PlaceId, Exit]>> = {};
+  const q = [from];
+  while (q.length) {
+    const at = q.shift()!;
+    for (const e of PLACES[at].exits) if (e.to !== from && !back[e.to]) { back[e.to] = [at, e]; q.push(e.to); }
+  }
+  if (from !== to && !back[to]) return null;
+  const legs: Exit[] = [];
+  for (let at = to; at !== from; at = back[at]![0]) legs.unshift(back[at]![1]);
+  return legs;
+}
+// 문으로 걸어가 다른 장소로 간다. 바로 이어지지 않으면 사이의 장소를 거친다
+// 마을과 초원, 초원과 던전 사이는 30분이 걸린다. 마을과 바깥을 오가면 이번 나들이의 셈을 비운다
 export function travel(w: World, p: Person, to: PlaceId): boolean {
   let [from, cell] = [p.place, at(p)];
   const legs: Person['steps'] = [];
-  while (from !== to) {
-    const exits = PLACES[from].exits;
-    const e = exits.find((x) => x.to === to) ?? exits.find((x) => x.to === 'village');
-    const path = e && findPath(grid(w, from), cell, e.cell);
+  for (const e of route(from, to) ?? []) {
+    const path = findPath(grid(w, from), cell, e.cell);
     const was = from;
     if (!path) return false;
-    legs.push({ k: 'walk', path }, { k: 'do', run() { Object.assign(p, { place: e.to, x: e.arrive[0] + 0.5, z: e.arrive[1] + 0.5 }); if (p.id === 'me' && (was === 'meadow' || e.to === 'meadow')) { w.t += ROAD; w.trip = 0; w.calm = 0; w.pled = false; } } });
+    legs.push({ k: 'walk', path }, { k: 'do', run() {
+      Object.assign(p, { place: e.to, x: e.arrive[0] + 0.5, z: e.arrive[1] + 0.5 });
+      if (p.id !== 'me') return;
+      if (was === 'meadow' || e.to === 'meadow') w.t += ROAD;
+      if (wild(was) !== wild(e.to)) Object.assign(w, { trip: 0, pled: false, seen: [] });
+      if (wild(e.to)) w.calm = 0;
+      if (e.to === 'cave2' && !w.seen.includes('lair')) { w.ask = 'lair'; w.seen.push('lair'); } // 주인의 방에 들어서면 묻는다
+    } });
     [from, cell] = [e.to, e.arrive];
   }
+  if (from !== to) return false;
   p.steps.push(...legs);
   return true;
 }
