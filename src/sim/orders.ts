@@ -1,0 +1,107 @@
+// 시킨 일. 줄을 세워 하나씩 하고, 다 끝나면 잠시 뒤에 스스로 움직인다
+import type { Npc } from '../data/folk';
+import type { Kind } from '../data/furniture';
+import type { PlaceId } from '../data/places';
+import { go, stop, travel, walkTo } from './act';
+import { MEAL, WAGE, approach, browse, busy, canWork, metLately, serve, sleep, train, warmth, work } from './live';
+import { walkable } from './path';
+import { DT, grid, me, nameOf, slot, type Furn, type Person, type World } from './world';
+
+export type UseAct = 'sit' | 'eat' | 'sleep' | 'train' | 'work' | 'browse';
+export type Order =
+  | { k: 'walk'; place: PlaceId; x: number; z: number }
+  | { k: 'go'; to: PlaceId }
+  | { k: 'use'; f: number; act: UseAct } // f: 가구의 id
+  | { k: 'talk'; to: Npc };
+export type Target = { p: Person } | { f: Furn } | { exit: PlaceId };
+
+const MAX = 4;
+const REST = 8; // 시킨 일이 끝나고 스스로 움직이기까지(실제 초)
+const SIT = 30;
+const FAR = '멀리 가 버렸어요.';
+const ACT: Record<Kind, UseAct | null> = { bed: 'sleep', long: 'sit', small: 'sit', bench: 'sit', pot: 'eat', counter: 'eat', dummy: 'train', stall: 'browse', board: 'work', keg: null };
+const NAME: Record<UseAct, string> = { sit: '앉아 있기', eat: '밥 먹기', sleep: '잠자기', train: '훈련하기', work: '일하기', browse: '구경하기' };
+const GO: Record<PlaceId, string> = { home: '집에 들어가기', tavern: '주점에 들어가기', village: '마을로 나가기' };
+
+const furn = (w: World, id: number) => w.furn.find((f) => f.id === id);
+const other = (w: World, id: Npc) => w.people.find((p) => p.id === id)!;
+const open = (f: Furn) => f.by.some((b) => !b || b === 'me'); // 내가 쓰던 자리는 다시 쓸 수 있다
+
+// 지금 못 하는 이유. 할 수 있으면 null
+function why(w: World, o: Order): string | null {
+  const m = me(w)!;
+  if (o.k === 'go') return null;
+  if (o.k === 'walk') return m.place === o.place && walkable(grid(w, o.place), o.x, o.z) ? null : '거기로는 갈 수 없어요.';
+  if (o.k === 'talk') {
+    const q = other(w, o.to);
+    if (q.hidden || q.place !== m.place) return FAR;
+    if (busy(q)) return '지금은 바빠 보여요.';
+    return metLately(w, m, q) ? '방금 이야기했어요.' : null;
+  }
+  const f = furn(w, o.f);
+  if (!f || f.place !== m.place) return '여기서는 할 수 없어요.';
+  if (o.act === 'work' && m.jobs >= 2) return '오늘 일거리는 다 했어요.';
+  if (o.act === 'work' && !canWork(w, m)) return '밤에는 일거리가 없어요.';
+  if (f.kind === 'counter' && w.gold < MEAL) return '은화가 모자라요.';
+  return open(f) ? null : '자리가 없어요.';
+}
+export function nameOfOrder(_w: World, o: Order): string {
+  return o.k === 'walk' ? '걸어가기' : o.k === 'go' ? GO[o.to] : o.k === 'talk' ? `${nameOf(o.to)}에게 말 걸기` : NAME[o.act];
+}
+// 누른 것에 할 수 있는 일
+export function choices(w: World, t: Target): { text: string; order: Order; why: string | null }[] {
+  const add = (o: Order, text = nameOfOrder(w, o)) => [{ text, order: o, why: why(w, o) }];
+  if ('exit' in t) return add({ k: 'go', to: t.exit });
+  if ('p' in t) return t.p.id === 'me' ? [] : add({ k: 'talk', to: t.p.id }, '말 걸기');
+  const act = ACT[t.f.kind];
+  if (!act) return [];
+  const o: Order = { k: 'use', f: t.f.id, act };
+  return add(o, t.f.kind === 'counter' ? `밥 사 먹기 · ${MEAL}닢` : t.f.kind === 'board' ? `두 시간 일하기 · ${WAGE}닢` : t.f.kind === 'pot' ? '국 떠먹기' : undefined);
+}
+
+// 줄에 넣는다. 못 넣으면 이유를 돌려준다
+export function order(w: World, o: Order): string | null {
+  if (w.orders.length >= MAX) return '네 가지까지만 시킬 수 있어요.';
+  const no = w.orders.length ? null : why(w, o); // 앞에 할 일이 있으면 그때 가서 다시 본다
+  if (no) return no;
+  if (!w.busy) stop(w, me(w)!); // 스스로 하던 일은 그만둔다
+  w.orders.push(o);
+  return null;
+}
+export function cancel(w: World, i: number): void {
+  if (i === 0 && w.busy) { stop(w, me(w)!); w.busy = false; w.idle = 0; }
+  w.orders.splice(i, 1);
+}
+
+// 할 일이 없을 때마다 부른다. 시킨 일이 있거나 잠시 기다리는 중이면 true
+export function next(w: World, p: Person): boolean {
+  if (w.busy) { w.orders.shift(); w.busy = false; w.idle = 0; }
+  while (w.orders.length) {
+    const no = why(w, w.orders[0]) ?? (begin(w, p, w.orders[0]) ? null : '거기로는 갈 수 없어요.');
+    if (!no) return (w.busy = true);
+    w.note = no;
+    w.idle = 0;
+    w.orders.shift();
+  }
+  w.idle += DT;
+  return w.idle < REST;
+}
+function begin(w: World, p: Person, o: Order): boolean {
+  if (o.k === 'walk') return walkTo(w, p, [o.x, o.z]);
+  if (o.k === 'go') return p.place === o.to || travel(w, p, o.to);
+  if (o.k === 'talk') return approach(w, p, other(w, o.to), warmth(w, p), () => { w.note = why(w, o) ?? FAR; });
+  const f = furn(w, o.f)!;
+  switch (o.act) {
+    case 'sit': {
+      const i = f.by.map((b, n) => ({ b, n, s: slot(f, n) })).filter((a) => !a.b).sort((a, b) => Math.hypot(a.s.x - p.x, a.s.z - p.z) - Math.hypot(b.s.x - p.x, b.s.z - p.z))[0]?.n;
+      if (i === undefined || !go(w, p, f, i, { anim: 'sit', dur: SIT })) return false;
+      p.seat = slot(f, i);
+      return true;
+    }
+    case 'eat': return serve(w, p, false, f);
+    case 'sleep': return sleep(w, p);
+    case 'train': return train(w, p, f);
+    case 'work': return work(w, p, f);
+    case 'browse': return browse(w, p, f);
+  }
+}

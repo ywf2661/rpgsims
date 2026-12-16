@@ -1,18 +1,20 @@
 // 사람이 사는 법: 할 일 고르기, 대화, 드나들기, 한 틱
 import { CAST, FOLK, type Npc } from '../data/folk';
+import type { Kind } from '../data/furniture';
 import type { Goal, Need } from '../data/hero';
 import { CUE, MINE, TALK, type Cue } from '../data/lines';
 import { DOORS, GATE, PLACES } from '../data/places';
+import { next } from './orders';
 import { asleep, at, beside, find, go, near, seat, step, stop, travel, walkTo } from './act';
-import { DT, J, bond, has, hour, log, me, nameOf, of, pick, pk, rel, rnd, say, sheet, slot, type Person, type World } from './world';
+import { DT, J, bond, has, hour, log, me, nameOf, of, pick, pk, rel, rnd, say, sheet, slot, type Furn, type Person, type World } from './world';
 
 const HUNGRY = 62; // 이 아래로 내려가면 먹을 생각을 한다
 const SAME = 25; // 바로 전에 한 일은 덜 하고 싶다
 const CHAT_GAP = 60; // 같은 사람에게 다시 다가가 말을 걸기까지(게임 시간 분)
 
-const MEAL = 4; // 주점 밥값
+export const MEAL = 4; // 주점 밥값
 const BUDGET = 8; // 스스로 쓰는 은화는 하루에 이만큼까지
-const WAGE = 12;
+export const WAGE = 12;
 const NIGHT = 23;
 const DRAIN = { [-1]: 0.7, 0: 1, 1: 1.4 }; // 욕구가 주는 빠르기
 
@@ -86,29 +88,29 @@ export function sit(w: World, p: Person): boolean {
   p.seat = slot(...s);
   return true;
 }
-const one = (w: World, p: Person, kind: 'dummy' | 'stall' | 'board' | 'counter' | 'pot') => { const s = find(w, p.place, kind); return s.length ? pick(w, s) : null; };
-export function train(w: World, p: Person): boolean {
-  const s = one(w, p, 'dummy');
+// only: 시킨 일이면 바로 그 가구만 쓴다
+const one = (w: World, p: Person, kind: Kind, only?: Furn) => { const s = find(w, p.place, kind).filter(([f]) => !only || f === only); return s.length ? pick(w, s) : null; };
+export function train(w: World, p: Person, f?: Furn): boolean {
+  const s = one(w, p, 'dummy', f);
   const sword = sheet(w, p.id).job === 'warrior';
   return !!s && go(w, p, ...s, { anim: sword ? 'sword' : 'kata', hold: sword ? 'weapon' : undefined, dur: 7, done() { p.sleep = Math.max(0, p.sleep - 5); } });
 }
-export function browse(w: World, p: Person): boolean {
-  const s = one(w, p, 'stall');
+export function browse(w: World, p: Person, f?: Furn): boolean {
+  const s = one(w, p, 'stall', f);
   return !!s && go(w, p, ...s, { anim: 'fold', dur: 8, done() { p.social = Math.min(100, p.social + 5); } });
 }
 export const canWork = (w: World, p: Person) => p.jobs < 2 && hour(w) >= 8 && hour(w) < 18;
-export function work(w: World, p: Person): boolean {
-  const s = one(w, p, 'board');
-  if (!s || !go(w, p, ...s, {
+export function work(w: World, p: Person, f?: Furn): boolean {
+  const s = one(w, p, 'board', f);
+  return !!s && go(w, p, ...s, {
     anim: 'use', dur: 120, mins: true,
     done() {
+      p.jobs++;
       if (p.id !== 'me') return;
       w.gold += WAGE;
       log(w, `게시판 일거리를 마치고 은화 ${WAGE}닢을 받았다.`, ['me'], 1);
     },
-  })) return false;
-  p.jobs++;
-  return true;
+  });
 }
 
 export function sleep(w: World, p: Person): boolean {
@@ -125,9 +127,9 @@ function eat(w: World, p: Person): boolean {
   return p.place === 'village' ? travel(w, p, 'tavern') : serve(w, p, true);
 }
 // 음식을 받아 온다. auto: 스스로 쓴 은화로 센다
-export function serve(w: World, p: Person, auto: boolean): boolean {
+export function serve(w: World, p: Person, auto: boolean, f?: Furn): boolean {
   const inn = p.place === 'tavern';
-  const s = one(w, p, inn ? 'counter' : 'pot');
+  const s = one(w, p, inn ? 'counter' : 'pot', f);
   return !!s && go(w, p, ...s, {
     anim: 'use', dur: 1.8,
     done() {
@@ -195,7 +197,7 @@ export function approach(w: World, p: Person, q: Person, warm: number, fail?: ()
     run() {
       if (q.hidden || q.place !== p.place || busy(q)) return fail?.();
       if (Math.hypot(q.x - p.x, q.z - p.z) > 2.4) { if (tries < 2 || !approach(w, p, q, warm, fail, tries - 1)) fail?.(); return; }
-      if (!q.on && !q.bowl) { stop(w, q); q.steps.push({ k: 'stay', anim: 'talk', dur: 4, face: p }); } // 앉거나 먹던 사람은 그대로 듣는다
+      if (!q.on && !q.bowl && !(q.id === 'me' && w.busy)) { stop(w, q); q.steps.push({ k: 'stay', anim: 'talk', dur: 4, face: p }); } // 앉거나 먹던 사람은 그대로 듣는다
       p.steps.push({ k: 'stay', anim: 'talk', dur: 4, face: q });
       w.met[pk(p.id, q.id)] = w.t;
       chat(w, p, q, warm);
@@ -250,7 +252,7 @@ export function tick(w: World): void {
     fade('sleep', bed ? -0.25 : 0.083);
     const s = p.steps[0];
     if (bed && s && 'bed' in s && p.sleep >= 100 && hour(w) >= wakeAt(w, p) && hour(w) < NIGHT) { s.left = 0; cue(w, p, 'morning'); }
-    if (!p.steps.length) decide(w, p);
+    if (!p.steps.length && !(p.id === 'me' && next(w, p))) decide(w, p);
     step(p, min);
   }
   for (const k in w.rel) w.rel[k] *= 1 - min * 0.0001; // 놔두면 하루에 1할 남짓 0으로 돌아간다

@@ -16,8 +16,8 @@ export function watch(w: World, days: number, who?: Id, each?: () => void): { lo
       if (who && p.id !== who) continue;
       const s = p.steps[0];
       const old = same.get(p);
-      if (p.hidden || asleep(p) || (s && 'mins' in s) || old?.step !== s) same.set(p, { step: s, n: 0 });
-      else stuck = Math.max(stuck, ++old!.n / 10);
+      if (p.hidden || asleep(p) || (s && 'mins' in s) || !old || old.step !== s) same.set(p, { step: s, n: 0 });
+      else stuck = Math.max(stuck, ++old.n / 10);
       if (p.hidden) continue;
       n++;
       if (p.food < 10) low++;
