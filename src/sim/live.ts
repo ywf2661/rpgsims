@@ -279,7 +279,9 @@ export function chat(w: World, p: Person, q: Person, warm: number): void {
   const bad = rel(w, p.id, q.id) < -12;
   speak(w, p, q, bad);
   const slip = rnd(w) < (has(w, p, 'hot') || has(w, q, 'hot') ? 0.24 : 0.12);
-  bond(w, p.id, q.id, (bad ? Math.max(-1, warm - 4) : warm) + taste(w, p, q) + taste(w, q, p) + (slip ? -5 : 0));
+  const d = (bad ? Math.max(-1, warm - 4) : warm) + taste(w, p, q) + taste(w, q, p) + (slip ? -5 : 0);
+  bond(w, p.id, q.id, d);
+  if (d) { w.ties.push({ a: p.id, b: q.id, d }); if (w.ties.length > 12) w.ties.shift(); }
   for (const x of [p, q]) { x.talkT = 5; x.social = Math.min(100, x.social + 15); }
 }
 // p의 취향으로 본 q: 좋아하는 성격이면 +2, 싫어하는 성격이면 −2
@@ -289,9 +291,10 @@ function speak(w: World, p: Person, q: Person, bad: boolean): void {
   const lines = p.id === 'me' ? w.hero!.traits.flatMap((t) => MINE[t][key]) : TALK[p.id][key];
   const left = lines.filter((s) => !w.recent.includes(s));
   const text = left.length ? pick(w, left) : [...lines].sort((a, b) => w.recent.lastIndexOf(a) - w.recent.lastIndexOf(b))[0]; // 다 했으면 가장 오래된 말
-  say(p, text);
+  const tone = bad ? -1 : 1;
+  say(p, text, 3.2, q.id, tone);
   q.say = '';
-  q.later = { t: 1.6, text: pick(w, CUE[q.id][bad ? 'no' : 'yes']) };
+  q.later = { t: 1.6, text: pick(w, CUE[q.id][bad ? 'no' : 'yes']), to: p.id, tone };
   w.recent.push(text);
   if (w.recent.length > 16) w.recent.shift();
 }
@@ -314,7 +317,7 @@ export function tick(w: World): void {
   mend(w);
   for (const p of w.people) {
     if (p.sayT > 0 && (p.sayT -= DT) <= 0) p.say = '';
-    if (p.later && (p.later.t -= DT) <= 0) say(p, p.later.text, 2);
+    if (p.later && (p.later.t -= DT) <= 0) say(p, p.later.text, 2, p.later.to, p.later.tone);
     p.talkT -= DT;
     if (p.hidden) { comeOut(w, p); continue; }
     const bed = asleep(p);

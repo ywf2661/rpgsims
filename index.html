@@ -25,6 +25,14 @@
       #says { pointer-events: none; overflow: hidden; }
       .bub { z-index: 1; position: absolute; left: 0; top: 0; max-width: 210px; width: max-content; background: var(--cream); color: var(--ink); border-radius: 10px; padding: 3px 9px; font-size: 14px; line-height: 1.35; }
       .bub.zz { background: none; color: var(--cream); opacity: 0.85; }
+      .bub { border: 2px solid transparent; }
+      .bub.to::after { content: ''; position: absolute; bottom: -7px; right: 22%; border: 6px solid transparent; border-bottom: 0; border-top-color: inherit; } /* 꼬리가 상대 쪽을 가리킨다 */
+      .bub.to.left::after { right: auto; left: 22%; }
+      .bub.icon { padding: 0 8px; font-weight: 700; letter-spacing: 1px; pointer-events: auto; cursor: pointer; background: #f6ead5d9; }
+      .bub.icon.bad { background: #ffb3a3e6; color: #7a1e12; }
+      .pop.tie b { font-size: 20px; font-weight: 800; animation-duration: 0.9s; }
+      .pop.tie.up b { color: #9be38c; }
+      .pop.tie.down b { color: #ff8f7a; }
       #gate { position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 24px; text-align: center; background: var(--teal); }
       h2 { font-size: 15px; font-weight: 600; color: var(--soft); margin: 14px 0 6px; }
       small { display: block; font-size: 13px; line-height: 1.4; color: var(--soft); }

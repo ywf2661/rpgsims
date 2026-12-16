@@ -24,12 +24,15 @@ export type Step =
   | ({ k: 'use'; f: Furn; i: number } & Act)
   | ({ k: 'stay'; face?: Person } & Act)
   | { k: 'do'; run(): void }; // 한 번에 끝나는 일
+export type Tone = -1 | 0 | 1;
+export type Later = { t: number; text: string; to?: Id; tone?: Tone }; // 조금 뒤에 할 말(대답)
 export type Person = {
   id: Id; place: PlaceId; x: number; z: number; dir: number;
   food: number; sleep: number; social: number;
   steps: Step[]; on: { f: Furn; i: number } | null; seat: { x: number; z: number } | null;
   anim: Anim; hold: Hold | null; bowl: boolean;
-  say: string; sayT: number; later: { t: number; text: string } | null; talkT: number;
+  say: string; sayT: number; later: Later | null; talkT: number;
+  to: Id | null; tone: Tone; // 지금 말풍선이 누구에게 하는 말인지, 대화가 좋았는지(1) 틀어졌는지(-1)
   hidden: '' | 'home' | 'away'; // home: 자기 집 안, away: 모험을 떠났다
   last: string; // 바로 전에 고른 일
   jobs: number; treat: number; // 오늘 한 일거리 수, 남의 밥값을 마지막으로 낸 날
@@ -61,6 +64,7 @@ export type World = {
   ask: Ask | null; seen: Ask[]; loot: number; // 던전에서 묻는 것(답할 때까지 멈춘다), 이번에 나와서 이미 물은 것, 상자를 연 날(dawn)
   mates: Partial<Record<Npc, Mate>>; cheer: [day: number, n: number]; // cheer: 오늘 함께 이긴 횟수(사이가 오르는 것은 하루 세 번까지)
   shots: (Spot & { tx: number; tz: number; job: Job })[]; // 날아가는 것(화면이 비운다)
+  ties: { a: Id; b: Id; d: number }[]; // 말을 섞어 바뀐 사이(화면이 비운다)
   drops: (Spot & { n: number })[]; pops: (Spot & { text: string; mine: boolean })[]; // pops: 떠오르는 숫자(화면이 비운다)
 };
 export const LOG_MAX = 60;
@@ -70,11 +74,11 @@ export function bare(seed = 7): World {
   let id = 1;
   const furn = (Object.keys(PLACES) as PlaceId[]).flatMap((place) => PLACES[place].furn.map(([kind, x, z, r]): Furn => ({ id: id++, place, kind, x, z, r, by: KINDS[kind].slots.map(() => null) })));
   return { seed, t: 17.4 * 60, day: 1, people: [], furn, rel: {}, log: [], told: {}, met: {}, recent: [], beat: 0, hero: null, gold: 0, spent: 0, orders: [], busy: false, idle: 0, note: '',
-    hp: 0, lv: 1, xp: 0, up: {}, hurt: 0, foes: [], slain: [], dawn: 0, fight: null, calm: 0, trip: 0, drops: [], pops: [], shots: [], gear: { weapon: 0, armor: 0 }, potion: 0, party: [], gift: {}, asked: {}, mates: {}, cheer: [0, 0], plea: null, pled: false, ask: null, seen: [], loot: -9 };
+    hp: 0, lv: 1, xp: 0, up: {}, hurt: 0, foes: [], slain: [], dawn: 0, fight: null, calm: 0, trip: 0, drops: [], pops: [], shots: [], gear: { weapon: 0, armor: 0 }, potion: 0, party: [], gift: {}, asked: {}, mates: {}, cheer: [0, 0], plea: null, pled: false, ties: [], ask: null, seen: [], loot: -9 };
 }
 export const person = (id: Id, place: PlaceId, [x, z]: Cell): Person => ({
   id, place, x: x + 0.5, z: z + 0.5, dir: 0, food: 60, sleep: 80, social: 50, steps: [], on: null, seat: null, anim: 'idle', hold: null, bowl: false,
-  say: '', sayT: 0, later: null, talkT: 0, hidden: '', last: '', jobs: 0, treat: 0,
+  say: '', sayT: 0, later: null, talkT: 0, to: null, tone: 0, hidden: '', last: '', jobs: 0, treat: 0,
 });
 // 첫날 저녁 무렵에 시작한다
 export function createWorld(seed = 7, hero: Hero | null = null): World {
@@ -150,10 +154,9 @@ export function log(w: World, text: string, ids: Id[] = [], tone: -1 | 0 | 1 = 0
   w.log.unshift({ day: w.day, at: clock(w), text, ids, tone });
   if (w.log.length > LOG_MAX) w.log.pop();
 }
-export function say(p: Person, text: string, t = 3.2): void {
-  p.say = text;
-  p.sayT = t;
-  p.later = null;
+// to: 누구에게 하는 말인지. 없으면 혼잣말이다
+export function say(p: Person, text: string, t = 3.2, to: Id | null = null, tone: Tone = 0): void {
+  Object.assign(p, { say: text, sayT: t, later: null, to, tone });
 }
 
 // ── 사이 ──

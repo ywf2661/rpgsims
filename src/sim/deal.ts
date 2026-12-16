@@ -40,8 +40,8 @@ export function dealWhy(w: World, m: Person, q: Person, d: Deal, here = false): 
 export function dealt(w: World, m: Person, q: Person, d: Deal): void {
   const id = q.id as Npc;
   const n = nameOf(id);
-  const reply = (k: Reply) => { q.say = ''; q.later = { t: 1.4, text: DEAL[id][k] }; };
-  say(m, ASK[d]);
+  const reply = (k: Reply) => { q.say = ''; q.later = { t: 1.4, text: DEAL[id][k], to: 'me', tone: k === 'nojoin' || k === 'worse' || k === 'part' ? -1 : 1 }; };
+  say(m, ASK[d], 3.2, id, d === 'argue' || d === 'part' ? -1 : 1);
   switch (d) {
     case 'meal':
       w.gold -= TREAT;

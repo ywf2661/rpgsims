@@ -5,7 +5,7 @@ import { JOBS, type Job } from '../data/hero';
 import type { Sheet } from '../data/folk';
 import { PLACES, wild, type PlaceId } from '../data/places';
 import { asleep } from '../sim/act';
-import { hpOf, maxHpOf, me, sheet, type Id, type Person, type World } from '../sim/world';
+import { hpOf, maxHpOf, me, pk, sheet, type Id, type Person, type World } from '../sim/world';
 import type { Body, Models } from './models';
 import { buildCave } from './cave';
 import { buildMeadow } from './meadow';
@@ -19,6 +19,9 @@ const ONCE = new Set(['pick', 'hit']);
 const outside = (p: PlaceId | null) => p === 'village' || p === 'meadow'; // 한 번만 하는 동작
 const cave = (p: PlaceId | null): p is 'cave1' | 'cave2' => p === 'cave1' || p === 'cave2';
 const SEAT = -0.02;
+const NEAR = 3.5; // 이 안에서 하는 말은 글로 보인다
+const PAIR = ['#ff9e7a', '#6fc3f7', '#b79cff', '#7fd68a', '#f2c94c']; // 한 대화의 두 사람이 같이 쓰는 테두리 색
+const pairColor = (a: Id, b: Id) => PAIR[[...pk(a, b)].reduce((n, c) => n + c.charCodeAt(0), 0) % PAIR.length];
 const WARD: Pick<Sheet, 'job' | 'color'> = { job: 'warrior', color: 0 };
 
 type Wear = Pick<Sheet, 'job' | 'color'>;
@@ -70,6 +73,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
 
   // ── 사람 ──
   const looks = new Map<Id, Look>();
+  const opened = new Map<Id, number>(); // 그림 말풍선을 눌러 펼친 사람과 접힐 때
   function lookOf(w: World, q: Person): Look {
     const { job, color } = sheet(w, q.id) ?? WARD;
     const key = job + color;
@@ -82,6 +86,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
     body.bone.Fist_R.add(bowl);
     const bubble = document.createElement('div');
     bubble.className = 'bub';
+    bubble.onclick = () => { opened.set(q.id, performance.now() + 3500); }; // 그림 말풍선을 누르면 글로 펼친다
     says.append(bubble);
     sc.add(body.root);
     const o: Look = { ...body, x: q.x, y: 0, z: q.z, dir: q.dir, cur: '', acts: {}, bowl, bubble, key };
@@ -131,12 +136,23 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
       if (run) o.mixer.update(dt);
 
       const zz = asleep(q);
-      const text = zz ? '쿨쿨' : q.say;
-      if (!text) continue;
+      if (!zz && !q.say) continue;
+      // 나와 상관없는 먼 곳의 말은 그림으로 줄인다
+      const my = me(w);
+      const mine = q.id === 'me' || q.to === 'me' || !!w.fight?.side[q.id] || (!!my && Math.hypot(q.x - my.x, q.z - my.z) < NEAR) || (opened.get(q.id) ?? 0) > performance.now();
+      const icon = !zz && !mine;
+      const text = zz ? '쿨쿨' : icon ? (q.tone < 0 ? '!' : '···') : q.say;
       o.bubble.hidden = false;
       if (o.bubble.textContent !== text) o.bubble.textContent = text;
-      o.bubble.classList.toggle('zz', zz);
+      const c = o.bubble.classList;
+      c.toggle('zz', zz);
+      c.toggle('icon', icon);
+      c.toggle('bad', q.tone < 0);
+      const mate = q.to ? looks.get(q.to) : undefined;
+      o.bubble.style.borderColor = q.to && !zz ? pairColor(q.id, q.to) : '';
+      c.toggle('to', !!mate && !zz);
       const [x, y] = toScreen(o.x, o.y + (lie ? 0.9 : sit ? 1.75 : w.fight?.side[q.id] ? 2.35 : 2.05), o.z);
+      if (mate) { const [mx] = toScreen(mate.x, 1, mate.z); c.toggle('left', mx < x); } // 꼬리가 상대 쪽을 가리킨다
       const hw = o.bubble.offsetWidth / 2 + 4;
       if (x < -20 || x > canvas.clientWidth + 20 || y < 0 || y > canvas.clientHeight + 60) { o.bubble.hidden = true; continue; } // 화면 밖 사람의 말은 안 보인다
       tags.push({ b: o.bubble, hw, h: o.bubble.offsetHeight + 3, x: Math.max(hw, Math.min(canvas.clientWidth - hw, x)), y });
@@ -245,6 +261,23 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
     }
   }
 
+  // 말을 섞어 사이가 바뀌면 두 사람 머리 위에 + 나 − 가 잠깐 뜬다
+  function drawTies(w: World): void {
+    for (const t of w.ties.splice(0)) for (const id of [t.a, t.b]) {
+      const q = w.people.find((p) => p.id === id);
+      const o = looks.get(id);
+      if (!q || !o || !shown(q)) continue;
+      const e = document.createElement('div');
+      e.className = `pop tie ${t.d > 0 ? 'up' : 'down'}`;
+      const b = document.createElement('b');
+      b.textContent = t.d > 0 ? '+' : '−';
+      e.append(b);
+      says.append(e);
+      put(e, o.x + 0.35, o.y + 1.9, o.z);
+      setTimeout(() => e.remove(), 900);
+    }
+  }
+
   // ── 카메라와 빛 ──
   let vw = 0;
   let vh = 0;
@@ -320,6 +353,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
       drawCamera(to, my, dt);
       drawPeople(w, dt, run);
       drawFoes(w, dt, run);
+      drawTies(w);
       drawLight(w);
       stages[to]!.update(w, my, dt);
       const o = my && looks.get('me');
