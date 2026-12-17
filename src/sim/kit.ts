@@ -1,10 +1,11 @@
 // 던전 준비: 장비 닳기, 물약, 도시락, 준비해서 사기
 import { CROPS } from '../data/crops';
 import { crops } from './farm';
+import { shop } from './town';
 import { pop } from './fight';
 import { HUNGRY } from './live';
 import { COUNT } from './tale';
-import { J, WEAR, gearOf, hpOf, log, mate, maxHpOf, of, setHp, wornOf, type Id, type Person, type World } from './world';
+import { J, WEAR, gearOf, hpOf, log, mate, maxHpOf, of, setHp, wornOf, type Id, type Pack, type Person, type World } from './world';
 export { WEAR } from './world';
 export type { Pack } from './world';
 
@@ -61,4 +62,39 @@ export function pack(w: World): void {
   w.farm.bag[c]--;
   w.lunch += PACKED;
   log(w, `거둔 ${CROPS[c].name} 한 뙈기로 도시락 ${COUNT[PACKED - 1]} 개를 쌌다.`, ['me'], 1);
+}
+
+// ── 준비해서 사기 ──
+const FIX = 4; // 닳은 한 칸을 고치는 값(단계마다)
+const crew = (w: World): Id[] => ['me', ...w.party];
+// 나와 동료의 닳은 장비를 모두 고치는 값. 대장간이 있으면 절반
+export function fixCost(w: World): number {
+  const n = crew(w).reduce((a, id) => a + KS.reduce((b, k) => b + wornOf(w, id, k) * FIX * gearOf(w, id, k), 0), 0);
+  return shop(w, 'smithy') ? Math.ceil(n / 2) : n;
+}
+export function bill(w: World, p: Pack): { lunch: number; potion: number; fix: number; sum: number } {
+  const [lunch, potion, fix] = [p.lunch * LUNCH, p.potion * POTION, p.fix ? fixCost(w) : 0];
+  return { lunch, potion, fix, sum: lunch + potion + fix };
+}
+export function prepWhy(w: World, p: Pack): string | null {
+  if (!p.lunch && !p.potion && !p.fix) return '고른 것이 없어요.';
+  if (w.lunch + p.lunch > LUNCHES) return '도시락은 여섯 개까지 들 수 있어요.';
+  if (w.potion + p.potion > POTIONS) return '물약은 세 병까지 들 수 있어요.';
+  if (p.fix && !fixCost(w)) return '고칠 장비가 없어요.';
+  return w.gold < bill(w, p).sum ? '은화가 모자라요.' : null;
+}
+// 처음 고를 것: 지난번 준비를 지금 들 수 있는 만큼. 지난번이 없으면 사람 수만큼 도시락, 물약이 없으면 하나, 닳았으면 고치기
+export function usual(w: World): Pack {
+  const p = w.pack ?? { lunch: Math.max(0, crew(w).length - w.lunch), potion: w.potion ? 0 : 1, fix: true };
+  return { lunch: Math.min(p.lunch, LUNCHES - w.lunch), potion: Math.min(p.potion, POTIONS - w.potion), fix: p.fix && fixCost(w) > 0 };
+}
+export function buy(w: World, p: Pack): void {
+  if (prepWhy(w, p)) return;
+  w.gold -= bill(w, p).sum;
+  w.lunch += p.lunch;
+  w.potion += p.potion;
+  if (p.fix) for (const id of crew(w)) if (id === 'me') w.worn = { weapon: 0, armor: 0 }; else mate(w, id).worn = { weapon: 0, armor: 0 };
+  w.pack = { ...p };
+  const items = [...(p.lunch ? [`도시락 ${COUNT[p.lunch - 1]} 개`] : []), ...(p.potion ? [`물약 ${COUNT[p.potion - 1]} 병`] : [])];
+  log(w, items.length ? `시장에서 ${J(both(items), '을', '를')} 샀다.${p.fix ? ' 장비도 고쳤다.' : ''}` : '시장에서 장비를 고쳤다.', ['me'], 1);
 }
