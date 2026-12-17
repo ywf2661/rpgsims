@@ -49,7 +49,7 @@ export function createHero(root: HTMLElement, view: View, news = ''): Promise<He
 
     const PANEL: Record<Tab, () => (Node | string)[]> = {
       job: () => [
-        el('div', { className: 'grid' }, ...keys(JOBS).map((job) => option(job, h.job === job, { job }, false, el('b', {}, JOBS[job].name), el('small', {}, `주로 쓰는 스탯: ${STATS[JOBS[job].stat]}`)))),
+        el('div', { className: 'grid' }, ...keys(JOBS).map((job) => option(job, h.job === job, { job, outfit: job, hair: job }, false, el('b', {}, JOBS[job].name), el('small', {}, `주로 쓰는 스탯: ${STATS[JOBS[job].stat]}`)))),
         el('h2', {}, '옷 색'),
         el('div', { className: 'colors' }, ...([0, 1, 2, 3] as Color[]).map((color) => {
           const b = option(`c${color}`, h.color === color, { color }, false, el('img', { src: view.face(wearOf({ ...h, color })), alt: '' }));

@@ -64,6 +64,7 @@ export type World = {
   met: Record<string, number>; // 다가가서 말을 건 마지막 때(t)
   recent: string[]; beat: number; // 최근에 나온 말, 다음 대화 박자까지 남은 초
   hero: Hero | null; gold: number; spent: number; // spent: 오늘 스스로 쓴 은화
+  closet: Job[]; // 가진 옷
   orders: Order[]; busy: boolean; idle: number; note: string; // busy: orders[0]을 하는 중, idle: 시킨 일이 끝난 뒤 실제 초, note: 알림(화면이 비운다)
   hp: number; lv: number; xp: number; up: Partial<Record<Stat, number>>; hurt: number; // up: 레벨이 올라 더한 스탯, hurt: 다 낫는 때(t). 안 다쳤으면 0
   foes: Foe[]; slain: number[]; dawn: number; fight: Fight | null; calm: number; trip: number; // slain: 오늘 잡은 괴물, trip: 이번에 초원에서 번 은화
@@ -91,7 +92,7 @@ export const LOG_MAX = 60;
 export function bare(seed = 7): World {
   let id = 1;
   const furn = (Object.keys(PLACES) as PlaceId[]).flatMap((place) => PLACES[place].furn.map(([kind, x, z, r]): Furn => ({ id: id++, place, kind, x, z, r, by: KINDS[kind].slots.map(() => null) })));
-  return { seed, t: 17.4 * 60, day: 1, people: [], furn, rel: {}, log: [], told: {}, met: {}, recent: [], beat: 0, hero: null, gold: 0, spent: 0, farm: newFarm(), town: newTown(), orders: [], busy: false, idle: 0, note: '',
+  return { seed, t: 17.4 * 60, day: 1, people: [], furn, rel: {}, log: [], told: {}, met: {}, recent: [], beat: 0, hero: null, gold: 0, spent: 0, closet: [], farm: newFarm(), town: newTown(), orders: [], busy: false, idle: 0, note: '',
     hp: 0, lv: 1, xp: 0, up: {}, hurt: 0, foes: [], slain: [], dawn: 0, fight: null, calm: 0, trip: 0, drops: [], pops: [], shots: [], gear: { weapon: 0, armor: 0 }, potion: 0, party: [], gift: {}, asked: {}, mates: {}, cheer: [0, 0], plea: null, pled: false, ties: [], ask: null, seen: [], loot: -9, soup: 0, call: null, been: ['home', 'tavern', 'village', 'farm'], went: [], cut: null, feud: null, feudDay: 0, news: [], guests: [], band: null, greet: 0, bag: { day: 0, n: [] }, wish: {}, wished: {}, arcs: [] };
 }
 export const person = (id: Id, place: PlaceId, [x, z]: Cell): Person => ({
@@ -101,7 +102,7 @@ export const person = (id: Id, place: PlaceId, [x, z]: Cell): Person => ({
 // 첫날 저녁 무렵에 시작한다
 export function createWorld(seed = 7, hero: Hero | null = null): World {
   const w = bare(seed);
-  Object.assign(w, { hero, gold: hero?.silver ?? 0 });
+  Object.assign(w, { hero, gold: hero?.silver ?? 0, closet: hero ? [hero.job] : [] });
   FOLK.forEach((id, i) => w.people.push({ ...person(id, 'village', DOORS[i >> 1]), food: 50 + rnd(w) * 30, social: 45 + rnd(w) * 30 }));
   if (hero) {
     w.people.push(person('me', 'village', GATE));

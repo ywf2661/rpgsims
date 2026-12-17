@@ -1,6 +1,6 @@
 // 겉모습: 머리 모양, 머리색, 피부색, 옷. 치장이라 규칙의 어떤 계산에도 쓰지 않는다
 import type { Sheet } from './folk';
-import type { Color, Hero, Job } from './hero';
+import { JOBS, type Color, type Hero, type Job } from './hero';
 
 export type Hair = Job | 'bald';
 // dyed: 머리색을 바꿀 수 있다(두건과 가면은 못 바꾼다)
@@ -20,5 +20,16 @@ export const SKINS = ['#f2d2b6', '#ddb08a', '#a9744c', '#6a432c']; // 밝은 쪽
 export type Wear = { outfit: Job; color: Color | null; hair: Hair; hairColor: number | null; skin: number | null };
 
 export function wearOf(s: Sheet | Hero): Wear {
-  return { outfit: s.job, color: 'goal' in s ? s.color : null, hair: s.job, hairColor: null, skin: null };
+  if ('outfit' in s) return { outfit: s.outfit, color: s.color, hair: s.hair, hairColor: s.hairColor, skin: s.skin };
+  return { outfit: s.job, color: null, hair: s.job, hairColor: null, skin: null };
+}
+
+// 저장을 읽을 때: 겉모습이 없거나(예전 저장) 모르는 값은 직업의 기본 모습으로 고친다
+export function fixLook(h: Record<string, unknown>): void {
+  const job = h.job as Job;
+  const int = (x: unknown, n: number) => Number.isInteger(x) && (x as number) >= 0 && (x as number) < n;
+  if (!Object.hasOwn(JOBS, String(h.outfit))) h.outfit = job;
+  if (!Object.hasOwn(HAIRS, String(h.hair))) h.hair = job;
+  if (!int(h.hairColor, HAIR_COLORS.length)) h.hairColor = 0;
+  if (!int(h.skin, SKINS.length)) h.skin = 0;
 }

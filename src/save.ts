@@ -2,7 +2,8 @@
 import { FOLK, type Npc } from './data/folk';
 import { CROPS } from './data/crops';
 import { FOES } from './data/foes';
-import { STATS, isHero } from './data/hero';
+import { JOBS, STATS, isHero, type Job } from './data/hero';
+import { fixLook } from './data/looks';
 import { PLACES, type PlaceId } from './data/places';
 import { at } from './sim/act';
 import { newFarm, type Farm } from './sim/farm';
@@ -20,7 +21,7 @@ const IDS: Id[] = [...FOLK, 'me'];
 // 걷던 길, 말풍선, 시킨 일, 가구 자리는 적지 않는다
 export function encode(w: World): string {
   return JSON.stringify({
-    v: VERSION, seed: w.seed, t: w.t, day: w.day, hero: w.hero, gold: w.gold, spent: w.spent, rel: w.rel, log: w.log, told: w.told, met: w.met,
+    v: VERSION, seed: w.seed, t: w.t, day: w.day, hero: w.hero, closet: w.closet, gold: w.gold, spent: w.spent, rel: w.rel, log: w.log, told: w.told, met: w.met,
     hp: w.hp, lv: w.lv, xp: w.xp, up: w.up, hurt: w.hurt, slain: w.slain, dawn: w.dawn, trip: w.trip, gear: w.gear, potion: w.potion, party: w.party, gift: w.gift, asked: w.asked, mates: w.mates, loot: w.loot, soup: w.soup, been: w.been, farm: w.farm, town: w.town, news: w.news, wish: w.wish, wished: w.wished, arcs: w.arcs,
     people: w.people.map(({ id, place, x, z, hidden, food, sleep, social, jobs, treat }) => ({ id, place, x, z, hidden, food, sleep, social, jobs, treat })),
   });
@@ -38,6 +39,7 @@ const isId = (v: unknown): v is Id => IDS.includes(v as Id);
 export function decode(raw: string): World | null {
   let d: unknown;
   try { d = JSON.parse(raw); } catch { return null; }
+  if (obj(d) && obj(d.hero)) fixLook(d.hero);
   if (!obj(d) || d.v !== VERSION || !isHero(d.hero) || !int(d.seed, -(2 ** 31), 2 ** 32) || !num(d.t, 0, 1e9) || d.day !== Math.floor(d.t / 1440) + 1) return null;
   if (!int(d.gold, 0, 1e9) || !int(d.spent, 0, 1e9)) return null;
   const [t, day] = [d.t, d.day as number];
@@ -102,6 +104,8 @@ export function decode(raw: string): World | null {
   if (!Array.isArray(town.built) || town.built.length > town.stage || !town.built.every((b) => obj(b) && Object.keys(b).length === 3 && Object.hasOwn(SHOP, String(b.k)) && num(b.at, -1e5, t) && typeof b.open === 'boolean') || new Set(town.built.map((b) => b.k)).size !== town.built.length) return null;
 
   const w = createWorld(1, d.hero);
+  // 옷장이 생기기 전의 저장에는 없다. 모르는 옷은 버리고, 내 직업 옷과 입은 옷은 늘 있다
+  w.closet = [...new Set([d.hero.job, ...(Array.isArray(d.closet) ? d.closet : []).filter((j): j is Job => Object.hasOwn(JOBS, String(j))), d.hero.outfit])];
   Object.assign(w, { seed: d.seed, t, day, gold: d.gold, spent: d.spent, rel: d.rel, log: d.log as Log[], told: d.told, met: d.met, lv, xp, up, hurt, slain, trip, gear, potion, party, gift, asked, mates, loot, soup, been: [...new Set([...been, 'farm'])], farm: farm as Farm, town: town as Town, news: news as News[], wish: wish as Partial<Record<Npc, Wish>>, wished: wished as Partial<Record<Npc, number>>, arcs: arcs as Arc[] });
   w.dawn = sun ?? dawn(w);
   if (hp !== undefined && !num(hp, 0, maxHp(w))) return null;
