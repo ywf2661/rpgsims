@@ -111,17 +111,18 @@ const GROW: Record<keyof typeof CROPS, (g: T.Group, k: number) => void> = {
   carrot(g, k) {
     for (const x of [-0.9, 0, 0.9]) for (let i = 0; i < 5; i++) {
       const z = -1.5 + i * 0.75;
-      const h = 0.16 + k * 0.4;
-      put(g, tuft, leaf, x, 0.18 + h / 2, z, 0.6 + k, h, 0.6 + k);
-      if (k === 1) put(g, ball, orange, x, 0.2, z, 0.15, 0.13, 0.15);
+      const h = 0.16 + k * 0.26;
+      const top = k === 1 ? 0.36 : 0.18; // 다 자라면 뿌리가 땅 위로 솟는다
+      for (const [a, b] of [[-0.09, 0.05], [0.09, 0.05], [0, -0.09]]) put(g, tuft, leaf, x + a * (0.5 + k), top + h / 2, z + b * (0.5 + k), 0.4 + k * 0.3, h, 0.4 + k * 0.3);
+      if (k === 1) put(g, ball, orange, x, 0.27, z, 0.19, 0.2, 0.19);
     }
   },
   wheat(g, k) {
     const h = 0.15 + k * 0.75;
-    for (const x of [-0.9, 0, 0.9]) for (let i = 0; i < 12; i++) {
-      const o = put(g, stalk, k === 1 ? gold : green, x + Math.sin(i * 5) * 0.16, 0.18 + h / 2, -1.65 + i * 0.3, 1, h, 1);
+    for (const x of [-0.9, 0, 0.9]) for (let i = 0; i < 18; i++) {
+      const o = put(g, stalk, k === 1 ? gold : green, x + Math.sin(i * 5) * 0.2, 0.18 + h / 2, -1.7 + i * 0.2, 1, h, 1);
       o.rotation.z = Math.sin(i * 3) * 0.12;
-      if (k > 0.5) put(g, stalk, k === 1 ? gold : green, o.position.x, 0.18 + h, o.position.z, 2.2, 0.22, 2.2);
+      if (k > 0.5) put(g, stalk, k === 1 ? gold : green, o.position.x, 0.18 + h, o.position.z, 2.2, 0.34, 2.2);
     }
   },
   pumpkin(g, k) {

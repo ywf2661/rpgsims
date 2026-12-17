@@ -104,6 +104,7 @@ export function createWorld(seed = 7, hero: Hero | null = null): World {
     w.hp = maxHp(w);
     spawn(w);
     log(w, `나는 은화 ${w.gold}닢을 들고 마을에 도착했다.`, ['me'], 1);
+    log(w, '마을 서쪽에 작은 밭이 딸려 있다.', ['me']);
   }
   return w;
 }

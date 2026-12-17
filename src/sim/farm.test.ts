@@ -18,12 +18,16 @@ test('처음에는 한 뙈기가 비어 있고, 심고 거둔 것은 저장해�
   w.farm.bag.carrot = 2;
   expect(decode(encode(w))!.farm).toEqual(w.farm);
 });
+test('새로 시작하면 밭이 어디 있는지 일지에 적는다', () => {
+  expect(fresh().log.map((l) => l.text)).toEqual(['마을 서쪽에 작은 밭이 딸려 있다.', '나는 은화 200닢을 들고 마을에 도착했다.']);
+});
 test('밭이 없던 때의 저장도 열린다', () => {
   const d = JSON.parse(encode(fresh()));
   delete d.farm;
   d.been = ['home', 'tavern', 'village', 'meadow'];
   const w = decode(JSON.stringify(d))!;
   expect(w.farm).toEqual(fresh().farm);
+  expect(w.log[0].text).toBe('마을 서쪽에 내 밭이 생겼다.');
   expect([...w.been].sort()).toEqual(['farm', 'home', 'meadow', 'tavern', 'village']);
 });
 const bed = { crop: null, ripe: 0, seed: null };

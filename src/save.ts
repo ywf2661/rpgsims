@@ -9,7 +9,7 @@ import { newFarm, type Farm } from './sim/farm';
 import { KINDS, NEWS_MAX, type News, type NewsK } from './sim/news';
 import { WISHES, type Wish, type WishK } from './sim/wish';
 import { ARCS, STEPS, type Arc, type ArcK, type Step } from './sim/arc';
-import { LOG_MAX, createWorld, dawn, grid, maxHp, person, pk, spawn, type Id, type Log, type Person, type World } from './sim/world';
+import { LOG_MAX, createWorld, dawn, grid, log, maxHp, person, pk, spawn, type Id, type Log, type Person, type World } from './sim/world';
 
 const VERSION = 1;
 const KEY = 'rpgsims';
@@ -110,6 +110,7 @@ export function decode(raw: string): World | null {
     people.push(q);
   }
   w.people = people;
+  if (d.farm === undefined) log(w, '마을 서쪽에 내 밭이 생겼다.', ['me'], 1); // 밭이 없던 때의 저장
   return w;
 }
 // 의자나 침대에 있던 사람은 가장 가까운 빈 칸에 세운다

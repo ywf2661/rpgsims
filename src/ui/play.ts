@@ -1,4 +1,5 @@
 // 사는 화면: 누르면 하고, 놔두면 산다
+import { CROPS } from '../data/crops';
 import { FOES } from '../data/foes';
 import { FOLK, type Npc } from '../data/folk';
 import { KINDS } from '../data/furniture';
@@ -8,6 +9,7 @@ import type { View } from '../render/scene';
 import type { Saves } from '../save';
 import { ANSWERS, answer, drink, guard, hpOf, maxHp, maxHpOf, need, pleaWhy, raise, retreat, spare, type Answer } from '../sim/fight';
 import { choose, options, title as titleOf, type Choice } from '../sim/den';
+import { crops } from '../sim/farm';
 import { tick, ticksFor } from '../sim/live';
 import { rumors } from '../sim/news';
 import { mind } from '../sim/wish';
@@ -182,7 +184,8 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
       if (changed('map', a.map((x) => x.to + x.why).join())) map.replaceChildren(...a.map(({ to, why }) => el('li', {}, el('button', { type: 'button', disabled: !!why, onclick: () => give(order(w, { k: 'go', to })) }, PLACES[to].name, why ? el('small', {}, why) : null))));
     }
     if (tab !== 'info') return;
-    if (changed('kit', JSON.stringify([w.gear, w.potion]))) kit.textContent = `무기 ${GEAR[w.gear.weapon]} · 갑옷 ${GEAR[w.gear.armor]} · 물약 ${w.potion}병`;
+    const bag = crops.filter((c) => w.farm.bag[c]).map((c) => `${CROPS[c].name} ${w.farm.bag[c]}`).join(', ');
+    if (changed('kit', JSON.stringify([w.gear, w.potion, bag]))) kit.textContent = `무기 ${GEAR[w.gear.weapon]} · 갑옷 ${GEAR[w.gear.armor]} · 물약 ${w.potion}병${bag && ` · 거둔 것: ${bag}`}`;
     const more = spare(w);
     if (changed('stats', [w.lv, w.xp, more].join())) {
       growth.textContent = `${w.lv}레벨 · 경험치 ${w.xp}/${need(w.lv)}${more ? ` · 올릴 수 있는 스탯 ${more}` : ''}`;
