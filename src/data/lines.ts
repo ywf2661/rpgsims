@@ -1,5 +1,5 @@
 // 대사. 한 줄은 공백까지 14자를 넘지 않는다. 한 사람의 말투는 끝까지 같다
-// 말투 — 도르가: 씩씩한 반말, 미렌: 차분한 존댓말, 세라: 조심스러운 존댓말, 핀: 능청스러운 반말, 아젤: 노인 말("~라네"), 로웬: 상냥한 존댓말
+// 말투 — 브람: 무뚝뚝하고 거친 반말, 도르가: 씩씩한 반말, 미렌: 차분한 존댓말, 세라: 조심스러운 존댓말, 핀: 능청스러운 반말, 아젤: 노인 말("~라네"), 로웬: 상냥한 존댓말
 // 먼저 하는 말은 묻거나 시키지 않는 혼잣말에 가까운 말만 쓴다. 대답(yes·no)은 무슨 말 뒤에 와도 어색하지 않은 맞장구다
 import type { Npc } from './folk';
 import type { Trait } from './hero';
@@ -29,7 +29,11 @@ export const TALK: Record<Npc, { good: string[]; bad: string[] }> = {
   rowen: {
     good: ['오늘도 힘이 나네요', '아침밥이 참 든든했어요', '약초를 말려 두었어요', '서로 도우면 되지요', '햇볕이 참 따뜻해요', '힘든 일도 할 만해요', '아이들이 많이 컸어요', '붕대는 넉넉히 있어요', '걱정은 나누면 줄어요', '꽃이 벌써 피었네요'],
     bad: ['지금은 좀 그렇네요', '말씀이 지나치세요', '잠시 혼자 있을게요', '오늘은 이만할게요', '마음이 좀 상했어요'],
+  },  bram: {
+    good: ['쇠는 거짓말을 안 해', '불은 세게, 망치는 곧게', '산 밑 맥주가 그립군', '수염에 불똥이 튀었다', '손에 굳은살이 박였지', '오늘 쇠는 말을 잘 듣는군', '풀무 소리가 제일 좋다', '말 많은 건 질색이다', '이 마을 땅은 단단하군', '망치 자루를 새로 갈았다'],
+    bad: ['시끄럽다', '귀찮다, 저리 가', '흥, 볼일 없다', '내 일이나 하련다', '할 말 없다'],
   },
+
 };
 // 내 말은 고른 성격 둘에서 나온다. 담백한 반말
 export const MINE: Record<Trait, { good: string[]; bad: string[] }> = {
@@ -51,12 +55,13 @@ export const CUE: Record<Npc | 'me', Record<Cue, string[]>> = {
   fin: { back: ['한몫 챙겨 왔지'], noSeat: ['자리도 사야 하나'], morning: ['돈 벌기 좋은 날이네'], yes: ['진짜?', '오, 그래?'], no: ['그러시든가', '글쎄'], out: ['너도 한몫 벌러 왔어?'] },
   azel: { back: ['아이고, 다녀왔네'], noSeat: ['앉을 자리가 없구먼'], morning: ['벌써 해가 떴구먼'], yes: ['호오, 그렇구먼', '허허, 그런가'], no: ['에헴', '그런가'], out: ['자네도 나왔구먼'] },
   rowen: { back: ['무사히 다녀왔어요'], noSeat: ['서서 먹어도 돼요'], morning: ['좋은 아침이에요'], yes: ['그렇군요', '어머, 그래요?'], no: ['그렇군요', '네, 알겠어요'], out: ['어머, 여기서 만나네요'] },
+  bram: { back: ['돌아왔다'], noSeat: ['서서 먹으면 된다'], morning: ['풀무부터 지펴야지'], yes: ['음, 그렇군', '흠'], no: ['그래서 뭐', '쳇'], out: ['여긴 웬일이냐'] },
   me: { back: ['다녀왔어'], noSeat: ['앉을 데가 없네'], morning: ['잘 잤다'], yes: ['그렇구나', '아, 그래?'], no: ['그래', '…응'], out: ['어, 여기서 보네'] },
 };
 
 // 무엇을 지을지 정하려고 모여서 하는 말과, 정한 뒤에 하는 말
-export const HOPE: Record<Npc, string> = { dorga: '다들 모였나!', miren: '다 같이 정해요', sera: '무엇이 좋을까요', fin: '돈 되는 걸로 짓자', azel: '뭘 지으면 좋겠나', rowen: '의견을 들려주세요' };
-export const RAISE: Record<Npc, string> = { dorga: '좋아, 망치는 내가 든다!', miren: '천천히 튼튼하게 지어요', sera: '다치지 않게 조심해요', fin: '새 가게라, 돈이 돌겠네', azel: '허허, 마을이 커지는구먼', rowen: '저도 힘껏 도울게요' };
+export const HOPE: Record<Npc, string> = { dorga: '다들 모였나!', miren: '다 같이 정해요', sera: '무엇이 좋을까요', fin: '돈 되는 걸로 짓자', azel: '뭘 지으면 좋겠나', rowen: '의견을 들려주세요', bram: '빨리 정하자, 일하게' };
+export const RAISE: Record<Npc, string> = { dorga: '좋아, 망치는 내가 든다!', miren: '천천히 튼튼하게 지어요', sera: '다치지 않게 조심해요', fin: '새 가게라, 돈이 돌겠네', azel: '허허, 마을이 커지는구먼', rowen: '저도 힘껏 도울게요', bram: '쇠붙이는 내가 대지' };
 
 // 싸움이 시작될 때 내가 하는 말
 export const START: Record<Trait, string[]> = {
@@ -78,21 +83,22 @@ export const DEAL: Record<Npc, Record<Reply, string>> = {
   fin: { meal: '공짜 밥이다!', gift: '이런 건 사양 안 해', join: '몫은 잘 챙겨 줘', nojoin: '글쎄, 남는 게 있나?', mend: '알았어, 없던 일로 해', worse: '어이없네, 진짜', part: '아쉽네, 또 불러' },
   azel: { meal: '허허, 잘 먹겠네', gift: '이거 참 고맙구먼', join: '그럼 같이 가 보세', nojoin: '다음에 생각해 보겠네', mend: '허허, 내가 졌네', worse: '고얀 사람 같으니', part: '그럼 쉬러 가겠네' },
   rowen: { meal: '덕분에 잘 먹을게요', gift: '정말 고마워요', join: '기꺼이 함께할게요', nojoin: '다음에 꼭 갈게요', mend: '저도 마음 풀게요', worse: '너무하시네요', part: '언제든 불러 주세요' },
+  bram: { meal: '잘 먹지', gift: '쓸 만하군', join: '좋다, 가 주지', nojoin: '난 마을 일이 있다', mend: '흥, 나도 심했다', worse: '해보자는 거냐', part: '그래, 잘 가라' },
 };
 export const ASK = { meal: '같이 먹자', gift: '이거 받아', ask: '같이 다닐래?', argue: '얘기 좀 하자', part: '여기서 헤어지자', soothe: '이제 그만 풀어' };
 // 동료가 싸움에서 물러날 때
-export const RUN: Record<Npc, string> = { dorga: '잠깐 빠질게!', miren: '잠시 물러날게요', sera: '저는 물러날게요', fin: '난 여기서 빠질래', azel: '이 늙은이는 빠지겠네', rowen: '잠깐 물러날게요' };
+export const RUN: Record<Npc, string> = { dorga: '잠깐 빠질게!', miren: '잠시 물러날게요', sera: '저는 물러날게요', fin: '난 여기서 빠질래', azel: '이 늙은이는 빠지겠네', rowen: '잠깐 물러날게요', bram: '난 빠지겠다' };
 export const FLEE = '안 되겠다, 도망가자!';
 export const BACK = '여기까지만 하자.';
 export const LOOT = '은화부터 챙기자!';
 // 병문안. SOUP: 다친 나에게 국을 들고 온 사람의 말, THANK: 내 대답, BRING: 다친 동료의 집 앞에서 내가 하는 말
-export const SOUP: Record<Npc, string> = { dorga: '스프 가져왔다, 먹어라', miren: '스프 좀 끓여 왔어요', sera: '따뜻할 때 드세요', fin: '공짜야, 먹어 둬', azel: '이 스프 먹고 기운 내게', rowen: '스프 드시고 얼른 나으세요' };
+export const SOUP: Record<Npc, string> = { dorga: '스프 가져왔다, 먹어라', miren: '스프 좀 끓여 왔어요', sera: '따뜻할 때 드세요', fin: '공짜야, 먹어 둬', azel: '이 스프 먹고 기운 내게', rowen: '스프 드시고 얼른 나으세요', bram: '스프다. 남기지 마라' };
 export const THANK = '고마워, 잘 먹을게';
 // 사이가 나빠진 동료가 투덜거리는 말과 떠나는 말
-export const SULK: Record<Npc, string> = { dorga: '요즘 좀 섭섭하다', miren: '요즘 좀 서운해요', sera: '저 좀 서운해요', fin: '요즘 좀 짜게 구네', azel: '요즘 좀 섭섭하구먼', rowen: '요즘 좀 서운하네요' };
-export const QUIT: Record<Npc, string> = { dorga: '더는 못 해 먹겠다', miren: '저는 여기까지예요', sera: '이제 그만할래요', fin: '난 빠질게, 잘 있어', azel: '이만 가 보겠네', rowen: '이만 헤어져요' };
+export const SULK: Record<Npc, string> = { dorga: '요즘 좀 섭섭하다', miren: '요즘 좀 서운해요', sera: '저 좀 서운해요', fin: '요즘 좀 짜게 구네', azel: '요즘 좀 섭섭하구먼', rowen: '요즘 좀 서운하네요', bram: '요즘 영 섭섭하군' };
+export const QUIT: Record<Npc, string> = { dorga: '더는 못 해 먹겠다', miren: '저는 여기까지예요', sera: '이제 그만할래요', fin: '난 빠질게, 잘 있어', azel: '이만 가 보겠네', rowen: '이만 헤어져요', bram: '여기 있을 이유가 없다' };
 // 은화를 나눌 때 서운한 동료의 말
-export const GRUMBLE: Record<Npc, string> = { dorga: '이게 다냐?', miren: '조금 서운하네요', sera: '저도 애썼는데요', fin: '내 몫은 어디 갔어?', azel: '인심 한번 박하구먼', rowen: '좀 아쉽네요' };
+export const GRUMBLE: Record<Npc, string> = { dorga: '이게 다냐?', miren: '조금 서운하네요', sera: '저도 애썼는데요', fin: '내 몫은 어디 갔어?', azel: '인심 한번 박하구먼', rowen: '좀 아쉽네요', bram: '고작 이거냐' };
 export const BRING = '스프 가져왔어';
 
 // 반응(설계: 반응 7절). 말 걸기의 대답은 내가 무슨 말을 했든 이어져야 한다. 보통일 때는 위의 대사를 쓴다
@@ -140,7 +146,14 @@ export const REACT: Record<Npc, Reaction> = {
     meal: { best: '와, 정말 먹고 싶었어요!', flat: '음, 그럴까요…' },
     refuse: '아직은 어려울 것 같아요',
     argue: { best: '앞으로 더 잘 지내요', flat: '조금만 시간을 주세요' },
+  },  bram: {
+    talk: { best: ['너는 말이 통하는군', '흠, 너 제법이다'], flat: ['…그런가', '흠, 그래서?'], bad: ['그 얘긴 집어치워', '지금은 말 걸지 마라'] },
+    gift: { best: '이건 좋은 쇠로군!', flat: '어디다 쓰는 거냐', bad: '필요 없다' },
+    meal: { best: '마침 배가 고팠다', flat: '흥, 먹어는 주지' },
+    refuse: '너랑은 아직이다',
+    argue: { best: '흥, 속은 후련하군', flat: '나중에 하자, 바쁘다' },
   },
+
 };
 // 사람을 누르면 보이는 기분. {N}에는 「핀과」처럼 이름이 든다
 export const MOODS = { feud: '😞 {N} 싸워서 시무룩해 보여요.', hungry: '😣 배가 고파 보여요.', sleepy: '😪 졸려 보여요.', low: '🌧️ 오늘은 기운이 없어 보여요.', wish: '😄 좋은 일이 있어 보여요.', fine: '😊 기분이 좋아 보여요.' };

@@ -1,6 +1,6 @@
 // 상황 대사: 때, 곳, 마을과 사람에게 생긴 일에 따라서만 나오는 말
 import { expect, test } from 'vitest';
-import { FOLK, VOICE, type Npc } from '../data/folk';
+import { ALL, FOLK, VOICE, type Npc } from '../data/folk';
 import { DRAFT } from '../data/hero';
 import { ASK, CUE, DEAL, ERRAND, GRUMBLE, HOPE, QUIT, RAISE, REACT, RUN, SOUP, SULK, TALK } from '../data/lines';
 import { FRIEND_REPLY, SCENE, SCENES, TRAIT_SCENE } from '../data/scenes';
@@ -24,7 +24,7 @@ test('상황마다 말투마다 두 줄 이상이고, 14자 이하이고, 모두
   for (const s of lines) { expect(s.length, s).toBeLessThanOrEqual(MAX); expect(s, s).not.toMatch(/\?$|세요$|봐요$|게나$|같이 가요$|[^제]가 할게|말해$|보내$/); }
 });
 test('상황 대사는 다른 대사와 겹치지 않는다', () => {
-  const old = new Set([...FOLK.flatMap((id) => [...TALK[id].good, ...TALK[id].bad, ...Object.values(CUE[id]).flat(), ...Object.values(DEAL[id]), ...Object.values(REACT[id].talk).flat(), RUN[id], SOUP[id], SULK[id], QUIT[id], GRUMBLE[id], HOPE[id], RAISE[id]]), ...Object.values(ASK), ...Object.values(ERRAND)]);
+  const old = new Set([...ALL.flatMap((id) => [...TALK[id].good, ...TALK[id].bad, ...Object.values(CUE[id]).flat(), ...Object.values(DEAL[id]), ...Object.values(REACT[id].talk).flat(), RUN[id], SOUP[id], SULK[id], QUIT[id], GRUMBLE[id], HOPE[id], RAISE[id]]), ...Object.values(ASK), ...Object.values(ERRAND)]);
   for (const s of all()) expect(old.has(s), s).toBe(false);
 });
 

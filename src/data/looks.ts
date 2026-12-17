@@ -1,5 +1,5 @@
 // 겉모습: 머리 모양, 머리색, 피부색, 옷. 치장이라 규칙의 어떤 계산에도 쓰지 않는다
-import type { Sheet } from './folk';
+import type { Comer, Sheet } from './folk';
 import { JOBS, type Color, type Hero, type Job } from './hero';
 
 export type Hair = Job | 'bald';
@@ -24,6 +24,8 @@ export type Wear = { outfit: Job; color: Color | null; hair: Hair; hairColor: nu
 export function wearOf(s: Sheet | Hero, gear: { weapon: number; armor: number } = { weapon: 0, armor: 0 }): Wear {
   const kit = { arms: s.job, weapon: gear.weapon, armor: gear.armor };
   if ('outfit' in s) return { outfit: s.outfit, color: s.color, hair: s.hair, hairColor: s.hairColor < 0 ? null : s.hairColor, skin: s.skin < 0 ? null : s.skin, ...kit };
+  const c = s as Partial<Comer>; // 새 사람은 정해 둔 겉모습에 종족과 소품
+  if (c.look) return { ...c.look, ...kit, kit: c.kit, ...(c.race ? { race: c.race } : {}) };
   return { outfit: s.job, color: null, hair: s.job, hairColor: null, skin: null, ...kit };
 }
 

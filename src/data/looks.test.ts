@@ -9,6 +9,7 @@ import { fixLook, wearOf } from './looks';
 const mulberry = (a: number) => () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 
 test('마을 사람은 원래 그림 그대로', () => expect(wearOf(CAST.sera)).toEqual({ outfit: 'ranger', color: null, hair: 'ranger', hairColor: null, skin: null, arms: 'ranger', weapon: 0, armor: 0 }));
+test('새 사람은 정해 둔 겉모습에 종족과 소품 꾸러미를 입는다', () => expect(wearOf(CAST.bram)).toEqual({ outfit: 'cleric', color: null, hair: 'wizard', hairColor: 3, skin: 1, arms: 'warrior', weapon: 0, armor: 0, kit: 'bram', race: 'dwarf' }));
 test('나는 고른 대로', () => expect(wearOf({ ...DRAFT, job: 'monk', outfit: 'rogue', hair: 'bald', hairColor: 2, skin: 3 })).toEqual({ outfit: 'rogue', color: 0, hair: 'bald', hairColor: 2, skin: 3, arms: 'monk', weapon: 0, armor: 0 }));
 test('무기 종류는 옷이 아니라 직업을 따르고, 장비 단계를 함께 넘긴다', () => expect(wearOf({ ...DRAFT, job: 'warrior', outfit: 'wizard' }, { weapon: 2, armor: 1 })).toMatchObject({ outfit: 'wizard', arms: 'warrior', weapon: 2, armor: 1 }));
 test('모르는 값은 직업의 기본 모습', () => {
