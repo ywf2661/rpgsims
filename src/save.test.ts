@@ -109,6 +109,18 @@ test('닳은 장비와 도시락은 저장된다', () => {
   const b = decode(encode(w))!;
   expect([b.worn, b.delve, b.lunch, b.mates.dorga!.worn]).toEqual([w.worn, true, 4, { weapon: 2, armor: 0 }]);
 });
+test('사정이 없는 예전 동료 기록도 열리고, 사정은 저장된다. 틀린 사정은 못 연다', () => {
+  const w = some();
+  w.mates.dorga = { lv: 1, xp: 0, hp: 30, hurt: 0 };
+  expect(decode(encode(w))!.mates.dorga!.errand).toBeUndefined();
+  w.mates.dorga.errand = { day: 2, k: 'off' };
+  expect(decode(encode(w))!.mates.dorga!.errand).toEqual({ day: 2, k: 'off' });
+  for (const e of [{ day: 2, k: 'gone' }, { day: 9, k: 'due' }, { day: 2 }]) {
+    const d = JSON.parse(encode(w));
+    d.mates.dorga.errand = e;
+    expect(decode(JSON.stringify(d)), JSON.stringify(e)).toBeNull();
+  }
+});
 test('모르는 옷은 버리고 읽는다', () => {
   expect(decode(bent((d) => { d.closet = ['dragon']; }))!.closet).toEqual([hero.job]);
   expect(decode(bent((d) => { d.hero.outfit = 'rogue'; d.closet = ['warrior', 'warrior']; }))!.closet).toEqual(['warrior', 'rogue']);

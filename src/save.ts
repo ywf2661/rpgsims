@@ -35,6 +35,7 @@ const int = (v: unknown, lo: number, hi: number): v is number => num(v, lo, hi) 
 const text = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max;
 const all = (o: unknown, ok: (k: string, v: unknown) => boolean): boolean => obj(o) && Object.entries(o).every(([k, v]) => ok(k, v));
 const isId = (v: unknown): v is Id => IDS.includes(v as Id);
+const ERRANDS = ['due', 'off', 'kept'];
 const isWorn = (v: unknown): boolean => obj(v) && Object.keys(v).length === 2 && int(v.weapon, 0, WEAR) && int(v.armor, 0, WEAR);
 
 // 틀린 것이 하나라도 있으면 null
@@ -61,7 +62,7 @@ export function decode(raw: string): World | null {
 
   // 파티가 생기기 전의 저장에는 없는 값들
   const { party = [], gift = {}, asked = {}, mates = {} } = d;
-  if (!all(mates, (k, v) => FOLK.includes(k as Npc) && obj(v) && Object.keys(v).every((k) => ['lv', 'xp', 'hp', 'hurt', 'soup', 'weapon', 'armor', 'worn'].includes(k)) && (v.worn === undefined || isWorn(v.worn)) && int(v.lv, 1, 5) && int(v.xp, 0, 1e6) && num(v.hp, 0, 200) && num(v.hurt, 0, t + 2880) && (v.soup === undefined || num(v.soup, 0, t + 2880)) && [v.weapon, v.armor].every((g) => g === undefined || int(g, 0, 2)))) return null;
+  if (!all(mates, (k, v) => FOLK.includes(k as Npc) && obj(v) && Object.keys(v).every((k) => ['lv', 'xp', 'hp', 'hurt', 'soup', 'weapon', 'armor', 'worn', 'errand'].includes(k)) && (v.worn === undefined || isWorn(v.worn)) && (v.errand === undefined || (obj(v.errand) && Object.keys(v.errand).length === 2 && int(v.errand.day, 1, day) && ERRANDS.includes(v.errand.k as string))) && int(v.lv, 1, 5) && int(v.xp, 0, 1e6) && num(v.hp, 0, 200) && num(v.hurt, 0, t + 2880) && (v.soup === undefined || num(v.soup, 0, t + 2880)) && [v.weapon, v.armor].every((g) => g === undefined || int(g, 0, 2)))) return null;
   if (!Array.isArray(party) || party.length > 2 || new Set(party).size !== party.length || !party.every((v) => FOLK.includes(v as Npc))) return null;
   if (![gift, asked].every((o) => all(o, (k, v) => FOLK.includes(k as Npc) && int(v, 1, day)))) return null;
 

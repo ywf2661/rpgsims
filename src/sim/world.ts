@@ -55,7 +55,9 @@ export type Side = { foe: number | null; pick: boolean; cd: number; lag: number;
 export type Fight = { side: Partial<Record<Id, Side>>; own: boolean; guard: number; cool: number; wall: number; won: FoeKind[]; got: number; cover: Npc | null; hold: Npc | null };
 export type Ask = 'chest' | 'lair' | 'share' | 'quarrel' | 'meet' | 'build'; // 보물 상자 앞, 던전 주인의 방 앞, 돌아와서 은화 나누기, 동료끼리 다툼, 바깥에서 다른 일행을 만남, 마을에 무엇을 지을지
 // 동료가 된 적 있는 마을 사람의 싸움 기록. hurt: 다 나을 때(t), 0이면 멀쩡하다. soup: 내가 국을 가져다준 다침(hurt)
-export type Mate = { lv: number; xp: number; hp: number; hurt: number; soup?: number; weapon?: number; armor?: number; worn?: Worn }; // weapon, armor: 내가 사 준 장비 단계(0~2), worn: 닳은 칸
+export type Mate = { lv: number; xp: number; hp: number; hurt: number; soup?: number; weapon?: number; armor?: number; worn?: Worn; errand?: Errand }; // weapon, armor: 내가 사 준 장비 단계(0~2), worn: 닳은 칸, errand: 가장 최근의 사정
+// 동료의 사정: day에 생겼고, due 아직 말 안 함, off 그날 빠짐, kept 붙잡혀 함께 감
+export type Errand = { day: number; k: 'due' | 'off' | 'kept' };
 export type Worn = { weapon: number; armor: number }; // 장비마다 닳은 칸(0~WEAR)
 // 던전 준비: 더 살 도시락 수, 더 살 물약 수, 다 고치기
 export type Pack = { lunch: number; potion: number; fix: boolean };

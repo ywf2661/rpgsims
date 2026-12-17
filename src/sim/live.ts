@@ -12,6 +12,7 @@ import { cheer, greet } from './react';
 import { chestLeft, feud, peek } from './den';
 import { tend } from './farm';
 import { stock } from './kit';
+import { excuse } from './errand';
 import { daily, growTown, toil } from './town';
 import { brawl, crew, mend } from './fight';
 import { next } from './orders';
@@ -260,7 +261,7 @@ function comeOut(w: World, p: Person): void {
     Object.assign(p, { hidden: '', food: 100, sleep: 100, social: 70 });
     if (p.id !== 'me' && w.mates[p.id]) setHp(w, p.id, maxHpOf(w, p.id)); // 자고 나면 다 낫는다
     if (rnd(w) < 0.5) cue(w, p, 'morning');
-    if (p.id !== 'me') hope(w, p.id);
+    if (p.id !== 'me') { hope(w, p.id); excuse(w, p.id); }
   } else if (h >= 17.5 || h < 9) {
     Object.assign(p, { hidden: '', food: 30 + rnd(w) * 15, sleep: 60, social: 40 + rnd(w) * 15 });
     cue(w, p, 'back');

@@ -24,7 +24,7 @@ const plusOf = (d: number) => Math.sign(d) * (!d ? 0 : Math.abs(d) < 5 ? 1 : Mat
 const who = (w: World, id: Npc) => w.people.find((p) => p.id === id)!;
 
 // 사람마다 이레에 하루쯤 컨디션이 나쁘다. 내 이름, 사람, 날짜로 정해서 저장하지 않는다
-function low(w: World, id: Npc): boolean {
+export function low(w: World, id: Npc): boolean {
   let h = 7;
   for (const c of `${w.hero?.name ?? ''}${id}${w.day}`) h = (h * 31 + c.charCodeAt(0)) | 0;
   return Math.abs(h) % 7 === 0;
