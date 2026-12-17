@@ -33,6 +33,16 @@
       .pop.tie b { font-size: 20px; font-weight: 800; animation-duration: 0.9s; }
       .pop.tie.up b { color: #9be38c; }
       .pop.tie.down b { color: #ff8f7a; }
+      .face { z-index: 2; position: absolute; left: 0; top: 0; display: grid; justify-items: center; pointer-events: none; text-shadow: 0 0 3px #000, 0 1px 3px #000; }
+      .face .e { display: block; height: 38px; font-size: 30px; line-height: 38px; animation: burst 0.25s ease-out; }
+      .face > b { display: block; height: 18px; font-size: 18px; font-weight: 800; letter-spacing: 1px; line-height: 18px; }
+      .face b.up { color: #9be38c; }
+      .face b.down { color: #ff8f7a; }
+      .face .rel { display: grid; gap: 3px; min-width: 92px; padding: 3px 9px 6px; border-radius: 9px; background: #123a41e6; color: var(--cream); font-size: 13px; text-align: center; text-shadow: none; }
+      .face .rel i { display: block; height: 6px; border-radius: 3px; background: #0d2a30; overflow: hidden; }
+      .face .rel b { display: block; height: 100%; background: #9be38c; }
+      .face .rel.down b { background: #ff8f7a; }
+      @keyframes burst { from { transform: scale(0.4); opacity: 0; } }
       #gate { position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 24px; text-align: center; background: var(--teal); }
       h2 { font-size: 15px; font-weight: 600; color: var(--soft); margin: 14px 0 6px; }
       small { display: block; font-size: 13px; line-height: 1.4; color: var(--soft); }
@@ -171,7 +181,7 @@
         .folded .sheet { top: auto; background: var(--teal); border-radius: 12px 0 0; }
         .folded .low { right: 368px; bottom: 8px; }
       }
-      @media (prefers-reduced-motion: reduce) { .menu { animation: none; } .pop b { animation-name: none; } }
+      @media (prefers-reduced-motion: reduce) { .menu { animation: none; } .pop b, .face .e { animation-name: none; } }
     </style>
   </head>
   <body>

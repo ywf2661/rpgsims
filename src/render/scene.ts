@@ -5,7 +5,8 @@ import { JOBS, type Job } from '../data/hero';
 import type { Sheet } from '../data/folk';
 import { PLACES, wild, type PlaceId } from '../data/places';
 import { asleep } from '../sim/act';
-import { hpOf, maxHpOf, me, pk, sheet, type Id, type Person, type World } from '../sim/world';
+import { LINGER, POP } from '../sim/react';
+import { band, hpOf, level, maxHpOf, me, nameOf, pk, sheet, type Face, type Id, type Person, type World } from '../sim/world';
 import type { Body, Models } from './models';
 import { buildCave } from './cave';
 import { buildField } from './field';
@@ -27,7 +28,7 @@ const pairColor = (a: Id, b: Id) => PAIR[[...pk(a, b)].reduce((n, c) => n + c.ch
 const WARD: Pick<Sheet, 'job' | 'color'> = { job: 'warrior', color: 0 };
 
 type Wear = Pick<Sheet, 'job' | 'color'>;
-type Look = Body & { x: number; y: number; z: number; dir: number; cur: string; acts: Record<string, T.AnimationAction>; bowl: T.Group; bubble: HTMLElement; key: string };
+type Look = Body & { x: number; y: number; z: number; dir: number; cur: string; acts: Record<string, T.AnimationAction>; bowl: T.Group; bubble: HTMLElement; face: HTMLElement; key: string };
 export type View = ReturnType<typeof createView>;
 export type Hit = { p: Person | null; f: number | null; exit: PlaceId | null; foe: number | null }; // f: 가구 번호
 
@@ -90,12 +91,16 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
     bubble.className = 'bub';
     bubble.onclick = () => { opened.set(q.id, performance.now() + 3500); }; // 그림 말풍선을 누르면 글로 펼친다
     says.append(bubble);
+    const face = document.createElement('div');
+    face.className = 'face';
+    face.hidden = true;
+    says.append(face);
     sc.add(body.root);
-    const o: Look = { ...body, x: q.x, y: 0, z: q.z, dir: q.dir, cur: '', acts: {}, bowl, bubble, key };
+    const o: Look = { ...body, x: q.x, y: 0, z: q.z, dir: q.dir, cur: '', acts: {}, bowl, bubble, face, key };
     looks.set(q.id, o);
     return o;
   }
-  function drop(id: Id, o: Look): void { sc.remove(o.root); o.bubble.remove(); looks.delete(id); }
+  function drop(id: Id, o: Look): void { sc.remove(o.root); o.bubble.remove(); o.face.remove(); looks.delete(id); }
   function play(o: Pick<Look, 'acts' | 'mixer' | 'cur'>, clip: string, speed: number): void {
     const a = (o.acts[clip] ??= o.mixer.clipAction(m.clips[clip]));
     a.timeScale = speed;
@@ -110,8 +115,35 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
   const toScreen = (x: number, y: number, z: number): [number, number] => { v.set(x, y, z).project(cam); return [((v.x + 1) / 2) * canvas.clientWidth, ((1 - v.y) / 2) * canvas.clientHeight]; };
   const shown = (q: Person) => q.place === place && !q.hidden;
 
+  // 대성공이면 터지는 처음에 두 번 통통 뛴다. 시간은 규칙의 시간이라 멈추면 같이 멈춘다
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const HOP = 1.2; // 틱 초
+  function hop(f: Face | null): number {
+    const el = f && f.hop && !still ? POP + LINGER - f.t : HOP;
+    return el < HOP ? Math.abs(Math.sin((el / HOP) * Math.PI * 2)) * 0.25 : 0;
+  }
+  // 반응 하나를 그린다: 터질 때는 이모지와 +, 여운에는 「이름 · 사이」와 막대. 그릴 것이 없으면 false
+  const FILL = 1.2; // 막대가 다 움직이는 틱 초
+  function drawFace(q: Person, e: HTMLElement): boolean {
+    const f = q.face!;
+    let html: string;
+    if (f.t > LINGER) {
+      const n = Math.abs(f.plus);
+      html = `<span class="e">${f.e}</span>${n ? `<b class="${f.plus > 0 ? 'up' : 'down'}">${Array(n).fill(f.plus > 0 ? '+' : '−').join(' ')}</b>` : ''}`;
+    } else if (f.bar) {
+      const [from, to] = f.bar;
+      const v = from + (to - from) * Math.min(1, (LINGER - f.t) / FILL);
+      const [lo, hi] = band(v);
+      const pct = Math.round(((v - lo) / (hi - lo)) * 100);
+      html = `<span class="rel ${to >= from ? 'up' : 'down'}">${nameOf(q.id)} · ${level(v)}<i><b style="width:${pct}%"></b></i></span>`;
+    } else return false;
+    if (e.dataset.k !== html) { e.dataset.k = html; e.innerHTML = html; } // innerHTML은 읽으면 모양이 바뀌어 비교하면 늘 다르다
+    e.hidden = false;
+    return true;
+  }
   function drawPeople(w: World, dt: number, run: boolean): void {
-    const tags: { b: HTMLElement; hw: number; h: number; x: number; y: number }[] = [];
+    const tags: { b: HTMLElement; hw: number; h: number; bh: number; x: number; y: number }[] = []; // h: 말풍선과 그 위의 반응을 합친 높이, bh: 말풍선만
+    const faces: { o: Look; head: [number, number]; fh: number }[] = [];
     const f = 1 - Math.exp(-dt * 12);
     for (const q of w.people) {
       const o = lookOf(w, q);
@@ -131,7 +163,8 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
       o.y += ((lie ? (wild(q.place) ? 0.05 : 0.5) : sit ? SEAT : 0) - o.y) * f; // 초원에서 쓰러지면 땅에 눕는다
       const turn = q.dir - o.dir;
       o.dir += Math.atan2(Math.sin(turn), Math.cos(turn)) * f;
-      o.root.position.set(o.x, o.y, o.z);
+      o.root.position.set(o.x, o.y + hop(q.face), o.z);
+      if (q.face && drawFace(q, o.face)) faces.push({ o, head: toScreen(o.x, o.y + (lie ? 0.9 : sit ? 1.75 : 2.05), o.z), fh: o.face.offsetHeight + 2 });
       o.root.rotation.y = o.dir;
       if (o.weapon) o.weapon.visible = q.hold === 'weapon';
       o.bowl.visible = q.hold === 'bowl' || q.bowl;
@@ -157,14 +190,27 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
       if (mate) { const [mx] = toScreen(mate.x, 1, mate.z); c.toggle('left', mx < x); } // 꼬리가 상대 쪽을 가리킨다
       const hw = o.bubble.offsetWidth / 2 + 4;
       if (x < -20 || x > canvas.clientWidth + 20 || y < 0 || y > canvas.clientHeight + 60) { o.bubble.hidden = true; continue; } // 화면 밖 사람의 말은 안 보인다
-      tags.push({ b: o.bubble, hw, h: o.bubble.offsetHeight + 3, x: Math.max(hw, Math.min(canvas.clientWidth - hw, x)), y });
+      const bh = o.bubble.offsetHeight + 3;
+      tags.push({ b: o.bubble, hw, h: bh + (faces.find((f) => f.o === o)?.fh ?? 0), bh, x: Math.max(hw, Math.min(canvas.clientWidth - hw, x)), y });
     }
     // 겹치면 뒤엣것을 위로 민다. 맨 위에서 막히면 아래쪽 것이 내려간다
     tags.sort((a, b) => b.y - a.y);
     tags.forEach((t, i) => { for (let k = 0; k < i; k++) { const o = tags[k]; if (Math.abs(o.x - t.x) < o.hw + t.hw - 4 && t.y > o.y - o.h && t.y - t.h < o.y) { t.y = o.y - o.h; k = -1; } } });
-    let top = 60; // 위쪽 줄 아래
+    const TOP = 60; // 위쪽 줄 아래
+    let top = TOP;
     for (const t of tags.reverse()) { if (t.y - t.h < top) { t.y = top + t.h; top = t.y; } }
     for (const t of tags) t.b.style.transform = `translate(${Math.round(t.x)}px,${Math.round(t.y)}px) translate(-50%,-100%)`;
+    // 반응: 말풍선 바로 위에(말풍선을 쌓을 때 자리를 같이 잡았다), 말풍선이 없으면 머리 위에
+    // 매번 숨겼다 보이면 나타나는 효과가 처음부터 다시 돌아서, 사라질 것만 숨긴다
+    const drawn = new Set<HTMLElement>();
+    for (const { o, head, fh } of faces) {
+      const t = o.bubble.hidden ? null : tags.find((g) => g.b === o.bubble);
+      const [x, y] = t ? [t.x, t.y - t.bh] : [head[0], Math.max(TOP + fh, head[1])];
+      if (x < -20 || x > canvas.clientWidth + 20 || head[1] < 0 || y > canvas.clientHeight + 60) continue; // 화면 밖 사람은 안 보인다
+      drawn.add(o.face);
+      o.face.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px) translate(-50%,-100%)`;
+    }
+    for (const o of looks.values()) if (!drawn.has(o.face)) { o.face.hidden = true; delete o.face.dataset.k; }
   }
 
   // ── 괴물, 은화, 떠오르는 숫자 ──
@@ -428,7 +474,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
       eye.updateProjectionMatrix();
       R.render(stand, eye);
     },
-    poseEnd(): void { for (const [id, o] of mobs) scrap(id, o); for (const [tag] of ours.values()) tag.hidden = true; for (const o of looks.values()) o.bubble.hidden = true; vw = 0; },
+    poseEnd(): void { for (const [id, o] of mobs) scrap(id, o); for (const [tag] of ours.values()) tag.hidden = true; for (const o of looks.values()) { o.bubble.hidden = true; o.face.hidden = true; } vw = 0; },
     face(h: Wear): string {
       const key = h.job + h.color;
       const old = faces.get(key);

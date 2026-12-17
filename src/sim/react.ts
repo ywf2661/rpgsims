@@ -100,7 +100,7 @@ export function scene(w: World, m: Person, q: Person, k: Try, land: () => { t: T
     if (!r) { if (q.say === '…') q.say = ''; return; }
     show(q, emoji(k, r.t), r.t === 'best', from, rel(w, 'me', q.id));
     if (r.t === 'best') after.anim = 'yes';
-    if (r.t === 'bad') m.face = { e: '😓', t: POP, hop: false, plus: 0, bar: null };
+    if (r.t === 'bad') m.face = { e: '😓', t: POP + LINGER, hop: false, plus: 0, bar: null }; // 막대가 없어 터질 때만 보인다
     if (!hold) return; // 앉았거나 스프를 든 사람은 이모지와 대답으로만 보여 준다
     const walk = r.t === 'bad' && k !== 'ask' ? away(w, q, m) : null;
     q.steps.unshift(walk ?? { k: 'stay', anim: r.t === 'good' ? 'yes' : r.t === 'best' ? 'idle' : 'fold', dur: POP, face: m });
