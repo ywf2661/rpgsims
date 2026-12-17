@@ -3,7 +3,7 @@ import { note } from './news';
 import { CHEST } from '../data/places';
 import { stop, travel } from './act';
 import { bandName, greet } from './band';
-import { answer, errandWhy } from './errand';
+import { answer, errandWhy, offToday } from './errand';
 import { SHOP, found, left, type Build } from './town';
 import type { Npc } from '../data/folk';
 import { CUE, DEAL, GRUMBLE, TALK } from '../data/lines';
@@ -74,7 +74,7 @@ const FEUD = -12; // 동료 둘 사이가 이 아래면 다툰다
 // 사이 나쁜 동료 둘이 내 곁에 있으면 하루 한 번 다투고, 누구 편을 들지 묻는다
 export function feud(w: World, m: Person): void {
   if (w.fight || w.ask || w.plea || w.feudDay === w.day) return;
-  const near = w.party.map((id) => w.people.find((p) => p.id === id)!).filter((q) => !q.hidden && q.place === m.place && Math.hypot(q.x - m.x, q.z - m.z) < 6 && !w.mates[q.id as Npc]?.hurt);
+  const near = w.party.map((id) => w.people.find((p) => p.id === id)!).filter((q) => !q.hidden && q.place === m.place && Math.hypot(q.x - m.x, q.z - m.z) < 6 && !w.mates[q.id as Npc]?.hurt && !offToday(w, q.id));
   if (near.length < 2 || rel(w, near[0].id, near[1].id) >= FEUD) return;
   const [a, b] = near;
   Object.assign(w, { feudDay: w.day, feud: [a.id, b.id], ask: 'quarrel' });

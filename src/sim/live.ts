@@ -12,7 +12,7 @@ import { cheer, greet } from './react';
 import { chestLeft, feud, peek } from './den';
 import { tend } from './farm';
 import { stock } from './kit';
-import { broach, excuse } from './errand';
+import { broach, excuse, offToday } from './errand';
 import { daily, growTown, toil } from './town';
 import { brawl, crew, mend } from './fight';
 import { next } from './orders';
@@ -61,7 +61,7 @@ function decide(w: World, p: Person): void {
     if (p.place !== 'home') { travel(w, p, 'home'); return; }
     if ((h >= NIGHT || h < wakeAt(w, p)) && sleep(w, p)) return;
   }
-  if (p.id !== 'me' && (w.party.includes(p.id) || w.guests.includes(p.id)) && follow(w, p)) return;
+  if (p.id !== 'me' && ((w.party.includes(p.id) && !offToday(w, p.id)) || w.guests.includes(p.id)) && follow(w, p)) return; // 오늘 빠진 동료는 제 일을 한다
   if (p.id !== 'me' && dare(w, p)) return; // 대왕슬라임을 혼자 잡고 싶은 사람
   if (p.id !== 'me' && venture(w, p)) return; // 모험을 떠난 사람은 바깥에서 괴물을 잡는다
   if (wild(p.place)) { if (p.id === 'me') outside(w, p); else travel(w, p, 'village'); return; } // 파티를 떠났거나 모험을 마친 사람은 돌아간다
@@ -403,7 +403,7 @@ export function tick(w: World): void {
     if (bed && p === my && s && 'bed' in s && s.dur !== Infinity && w.hp >= maxHp(w)) s.left = 0; // 다 나으면 쉬다가 일어난다
     if (p === my && brawl(w, p)) continue;
     if (p !== my && w.fight?.side[p.id] && p.place === my?.place) continue; // 싸우는 동료는 brawl이 움직인다
-    if (p.id !== 'me' && w.party.includes(p.id) && my && strayed(w, p)) stop(w, p);
+    if (p.id !== 'me' && w.party.includes(p.id) && !offToday(w, p.id) && my && strayed(w, p)) stop(w, p);
     if (!p.steps.length && !(p.id === 'me' && next(w, p))) decide(w, p);
     step(p, min);
   }

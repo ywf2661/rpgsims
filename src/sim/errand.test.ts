@@ -6,12 +6,16 @@ import { ERRAND } from '../data/lines';
 import type { PlaceId } from '../data/places';
 import { decode, encode } from '../save';
 import { stop } from './act';
-import { options, title } from './den';
+import { feud, options, title } from './den';
+import { crew } from './fight';
+import { wear } from './kit';
+import { order } from './orders';
+import { dare } from './wish';
 import { CHANCE, GAP, answer, broach, excuse, offToday } from './errand';
 import { run, until } from './testkit';
 import { low } from './react';
 import type { WishK } from './wish';
-import { createWorld, mate, me, pk, rel, type Person, type World } from './world';
+import { createWorld, mate, me, pk, rel, spawn, type Person, type World } from './world';
 
 // 세라가 동료인 날 아침. wish를 주면 세라에게 그 바람이 하나 있다
 export function morning(seed: number, wish?: WishK, day = 2): World {
@@ -141,4 +145,52 @@ test('헤어진 동료는 사정을 말하지 않는다', () => {
   expect(broach(w, q)).toBe(false);
   run(w, 5);
   expect(w.ask).toBeNull();
+});
+
+// 세라를 보낸 뒤
+const gone = (wish: WishK = 'buy') => { const o = due(1, wish); wait(o.w); answer(o.w, 'wave'); return o; };
+
+test('다녀오게 한 동료는 따라오지 않고 제 바람을 좇는다', () => {
+  const { w, q } = gone();
+  const m = me(w)!;
+  m.steps = [];
+  expect(order(w, { k: 'go', to: 'meadow' })).toBeNull();
+  let went = false;
+  for (let i = 0; i < 3000 && !w.wish.sera?.n; i++) { run(w, 0.1); went ||= m.place === 'meadow'; expect(q.place).not.toBe('meadow'); if (w.ask) w.ask = null; }
+  expect(went).toBe(true);
+  expect(w.wish.sera!.n).toBeGreaterThan(0);
+});
+test('빠진 동료는 마주쳐도 내 싸움에 끼지 않고, 다툼에도 안 끼고, 장비도 닳지 않는다', () => {
+  const { w, q } = gone();
+  const m = me(w)!;
+  put(w, m, 'meadow', 5, 5);
+  put(w, q, 'meadow', 6, 5);
+  expect(crew(w).map((p) => p.id)).toEqual(['me']);
+  Object.assign(mate(w, 'sera'), { weapon: 1, worn: { weapon: 0, armor: 0 } });
+  w.gear = { weapon: 1, armor: 0 };
+  wear(w, 1);
+  expect([w.worn.weapon, mate(w, 'sera').worn]).toEqual([1, { weapon: 0, armor: 0 }]);
+  const d = w.people.find((p) => p.id === 'dorga')!;
+  w.party = ['sera', 'dorga'];
+  put(w, d, 'meadow', 5, 6);
+  w.rel[pk('sera', 'dorga')] = -50;
+  feud(w, m);
+  expect(w.ask).toBeNull();
+});
+test('대왕슬라임을 벼르는 동료를 보내면 혼자 초원에 나간다', () => {
+  const kept = due(1, 'slay');
+  wait(kept.w);
+  spawn(kept.w);
+  expect(dare(kept.w, kept.q)).toBe(false); // 아직 동료로 곁에 있다
+  const { w, q } = gone('slay');
+  spawn(w);
+  expect(dare(w, q)).toBe(true);
+});
+test('빠진 날이 지나면 다음 날 다시 따라온다', () => {
+  const { w, q } = gone();
+  Object.assign(w, { day: 3, t: w.t + 1440 });
+  expect(offToday(w, 'sera')).toBe(false);
+  put(w, me(w)!, 'meadow', 5, 5);
+  put(w, q, 'meadow', 6, 5);
+  expect(crew(w).map((p) => p.id)).toEqual(['me', 'sera']);
 });

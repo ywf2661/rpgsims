@@ -4,6 +4,7 @@ import { DOORS, wild } from '../data/places';
 import { find, go, stop, travel, walkTo } from './act';
 import { approach, busy, canWork, chat, metLately, work } from './live';
 import { note } from './news';
+import { offToday } from './errand';
 import { J, gearOf, has, hour, log, mate, nameOf, rel, rnd, type Id, type Person, type World } from './world';
 
 export type WishK = 'buy' | 'slay' | 'friend' | 'mend';
@@ -105,7 +106,7 @@ export function dare(w: World, p: Person): boolean {
   const id = p.id as Npc;
   const h = w.wish[id];
   const hr = hour(w);
-  if (p.id === 'me' || h?.k !== 'slay' || (h.tried ?? 0) >= w.day || w.party.includes(id) || w.guests.includes(id) || mate(w, id).hurt || hr < SLAY[0] || hr >= SLAY[1]) return false;
+  if (p.id === 'me' || h?.k !== 'slay' || (h.tried ?? 0) >= w.day || (w.party.includes(id) && !offToday(w, id)) || w.guests.includes(id) || mate(w, id).hurt || hr < SLAY[0] || hr >= SLAY[1]) return false;
   const king = w.foes.find((f) => f.kind === 'king' && !f.mad);
   if (!king) { h.tried = w.day; return false; } // 오늘은 없다
   if (p.place !== king.place) return travel(w, p, king.place);

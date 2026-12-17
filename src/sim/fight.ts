@@ -10,6 +10,7 @@ import { listed, wrap } from './tale';
 import { note } from './news';
 import { slewWith } from './wish';
 import { snack, wear } from './kit';
+import { offToday } from './errand';
 import { DT, J, bond, edgeOf, grid, has, hpOf, log, lvOf, mate, maxHp, maxHpOf, nameOf, pick, rnd, say, setHp, sheet, statOf, type Fight, type Id, type Foe, type Person, type Side, type World } from './world';
 export { hpOf, lvOf, maxHp, maxHpOf, spawn } from './world';
 
@@ -51,7 +52,7 @@ const far = (job: Job) => job === 'ranger' || job === 'wizard' || job === 'cleri
 // 나와 같은 곳에 있는 우리 편(동료와 함께 싸우기로 한 일행). 내가 맨 앞이다
 export function crew(w: World): Person[] {
   const m = w.people.find((p) => p.id === 'me')!;
-  return [m, ...w.people.filter((p) => p.id !== 'me' && p.place === m.place && !p.hidden && (w.party.includes(p.id as Npc) || w.guests.includes(p.id as Npc)) && !mate(w, p.id as Npc).hurt)];
+  return [m, ...w.people.filter((p) => p.id !== 'me' && p.place === m.place && !p.hidden && ((w.party.includes(p.id as Npc) && !offToday(w, p.id)) || w.guests.includes(p.id as Npc)) && !mate(w, p.id as Npc).hurt)];
 }
 const newSide = (w: World, p: Person): Side => ({ foe: null, pick: false, cd: 0.3, lag: has(w, p, 'easy') ? 1 : 0, hurtT: 0, skill: 1, down: false, out: false });
 const standing = (s: Side | undefined) => !!s && !s.down && !s.out;

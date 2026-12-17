@@ -6,6 +6,7 @@ import { pop } from './fight';
 import { go } from './act';
 import { DEN_LV, HUNGRY } from './live';
 import { COUNT } from './tale';
+import { offToday } from './errand';
 import { J, WEAR, gearOf, hour, hpOf, log, mate, maxHpOf, of, setHp, wornOf, type Id, type Pack, type Person, type World } from './world';
 export { WEAR } from './world';
 export type { Pack } from './world';
@@ -23,7 +24,7 @@ const both = (a: string[]) => (a.length === 2 ? `${J(a[0], '과', '와')} ${a[1]
 export function wear(w: World, n: number): void {
   const lines: string[] = [];
   let any = false;
-  for (const id of ['me', ...w.party] as Id[]) {
+  for (const id of ['me', ...w.party.filter((q) => !offToday(w, q))] as Id[]) { // 오늘 빠진 동료는 함께 가지 않았다
     const gone: string[] = [];
     for (const k of KS) {
       const was = wornOf(w, id, k);
