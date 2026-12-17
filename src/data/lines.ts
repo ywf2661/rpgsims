@@ -144,4 +144,6 @@ export const REACT: Record<Npc, Reaction> = {
 };
 // 사람을 누르면 보이는 기분. {N}에는 「핀과」처럼 이름이 든다
 export const MOODS = { feud: '😞 {N} 싸워서 시무룩해 보여요.', hungry: '😣 배가 고파 보여요.', sleepy: '😪 졸려 보여요.', low: '🌧️ 오늘은 기운이 없어 보여요.', wish: '😄 좋은 일이 있어 보여요.', fine: '😊 기분이 좋아 보여요.' };
+// 동료가 빠지고 싶다고 말을 꺼낼 때(까닭마다)와 내 답을 들었을 때
+export const ERRAND = { buy: '일거리 좀 하고 올게', slay: '혼자 해 볼 게 있어', friend: '만날 사람이 있어', mend: '풀어야 할 일이 있어', low: '오늘은 좀 쉴게', wave: '고마워, 다녀올게', yes: '알았어, 오늘만이야', no: '미안, 오늘은 안 돼' };
 export const FEEL = { good: '느낌이 좋아요.', bad: '느낌이 안 좋아요.' };

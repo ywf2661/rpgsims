@@ -12,7 +12,7 @@ import { cheer, greet } from './react';
 import { chestLeft, feud, peek } from './den';
 import { tend } from './farm';
 import { stock } from './kit';
-import { excuse } from './errand';
+import { broach, excuse } from './errand';
 import { daily, growTown, toil } from './town';
 import { brawl, crew, mend } from './fight';
 import { next } from './orders';
@@ -119,6 +119,7 @@ function follow(w: World, p: Person): boolean {
     const path = beside(w, p, m);
     if (path) { p.steps.push({ k: 'walk', path }, { k: 'stay', anim: 'idle', dur: 0.5, face: m }); return true; }
   }
+  if (broach(w, p)) return true; // 오늘 빠지고 싶으면 곁에 와서 말을 꺼낸다
   if (m.on && sit(w, p)) return true; // 내가 앉으면 같이 앉는다
   p.steps.push({ k: 'stay', anim: pick(w, ['idle', 'fold', 'idle'] as const), dur: 1 + rnd(w), face: m });
   return true;
