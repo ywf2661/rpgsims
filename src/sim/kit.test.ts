@@ -256,3 +256,20 @@ test('빈손에서 시작해도 일주일 안에 한 번 준비해서 갈 돈이
     expect(w.pack, `${seed}: 놔두면 준비한다`).not.toBeNull();
   }
 }, 120000);
+
+test('한 단계 위 장비를 사면 새것이라 닳은 칸이 없다. 나도 동료도', () => {
+  const w = createWorld(1, hero(['brave', 'kind']));
+  w.t = 600;
+  w.gold = 800;
+  w.party = ['sera'];
+  w.gear = { weapon: 1, armor: 1 };
+  w.worn = { weapon: 5, armor: 5 };
+  w.mates.sera = { lv: 1, xp: 0, hp: 30, hurt: 0, weapon: 1, armor: 1, worn: { weapon: 5, armor: 3 } };
+  const f = w.furn.find((q) => q.kind === 'stall')!;
+  for (const o of [{ item: 'weapon' }, { item: 'armor' }, { item: 'weapon', for: 'sera' }] as const) {
+    expect(order(w, { k: 'buy', f: f.id, ...o })).toBeNull();
+    for (let i = 0; i < 60 && w.orders.length; i++) run(w, 1);
+  }
+  expect([w.gear, w.worn, edgeOf(w, 'me', 'weapon'), edgeOf(w, 'me', 'armor')]).toEqual([{ weapon: 2, armor: 2 }, { weapon: 0, armor: 0 }, 2, 2]);
+  expect([mate(w, 'sera').weapon, mate(w, 'sera').worn, edgeOf(w, 'sera', 'weapon')]).toEqual([2, { weapon: 0, armor: 3 }, 2]);
+});

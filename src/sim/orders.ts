@@ -222,6 +222,7 @@ function gift(w: World, id: Npc, item: 'weapon' | 'armor'): void {
   w.gold -= price(w, item, id);
   const o = mate(w, id);
   o[item] = gearOf(w, id, item) + 1;
+  if (o.worn) o.worn[item] = 0; // 새것이다
   if (item === 'armor') o.hp += 8;
   const q = other(w, id);
   const from = rel(w, 'me', id);
@@ -290,7 +291,7 @@ function begin(w: World, p: Person, o: Order): boolean {
       if (o.for) return gift(w, o.for, o.item as 'weapon' | 'armor');
       const what = goods(w, o.item);
       w.gold -= price(w, o.item);
-      if (o.item === 'potion') w.potion++; else w.gear[o.item]++;
+      if (o.item === 'potion') w.potion++; else { w.gear[o.item]++; w.worn[o.item] = 0; } // 새것이다
       if (o.item === 'armor') w.hp += 8;
       log(w, `${label(w, f)?.[0] ?? '시장'}에서 ${o.item === 'potion' ? '물약 한 병을' : J(what, '을', '를')} 샀다.`, ['me'], 1);
     } });
