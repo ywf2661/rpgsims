@@ -391,6 +391,23 @@ function pub(ids: Npc[]): World {
 }
 const counter = (w: World) => w.furn.find((f) => f.kind === 'counter')!;
 const treat = (w: World) => choices(w, { f: counter(w) }).find((c) => c.text.startsWith('한턱내기'));
+test('수습하는 30분 사이에 은화나 거둔 것을 써 버려 고른 일을 못 하게 되면, 이웃이 수습한 것으로 끝나고 저장이 열린다', async () => {
+  const { encode, decode } = await import('../save');
+  const a = asked('fire', undefined, 1, bakery);
+  expect(choose(a, 'hire' as never)).toBe(true);
+  a.gold = 5; // 그 사이에 써 버렸다
+  for (let n = 0; n < 400 && a.ev.on; n++) run(a, 0.1);
+  expect(a.ev.on).toBeNull();
+  expect(a.gold).toBe(5);
+  expect(a.log.at(-1)!.text).not.toMatch(/일손/);
+  expect(decode(encode(a))).not.toBeNull();
+  const b = asked('slime', undefined, 1, (w) => { fields(w); w.farm.bag.wheat = 1; });
+  expect(choose(b, 'lure' as never)).toBe(true);
+  b.farm.bag.wheat = 0;
+  for (let n = 0; n < 400 && b.ev.on; n++) run(b, 0.1);
+  expect(Object.values(b.farm.bag).every((n) => n >= 0)).toBe(true);
+  expect(decode(encode(b))).not.toBeNull();
+});
 test('한턱내기: 주점에 나 말고 둘 이상 있을 때만 고를 수 있고, 값은 사람 수에 따라 오른다', () => {
   expect(treat(pub(['sera']))).toBeUndefined();
   expect(treat(pub(['sera', 'fin']))!.text).toBe('한턱내기 · 12닢');

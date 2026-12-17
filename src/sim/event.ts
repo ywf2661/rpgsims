@@ -133,6 +133,8 @@ export function finish(w: World): void {
 }
 function settle(w: World, K: Kind, c: string): void {
   const on = w.ev.on!;
+  // 그 사이에 은화나 거둔 것을 써 버려 고른 일을 못 하게 됐으면 이웃들이 수습한 것으로 끝난다
+  if (K.why(w, c)) { K.auto(w); if (w.ev.on === on) w.ev.on = null; bonds(w, helpers(w, on)); return; }
   K.act(w, c);
   if (w.ev.on === on) w.ev.on = null;
   add(w, GOOD);
