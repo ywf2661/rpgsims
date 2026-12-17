@@ -4,6 +4,7 @@ import { FOES } from '../data/foes';
 import { FOLK, type Npc } from '../data/folk';
 import { KINDS } from '../data/furniture';
 import { GOALS, JOBS, NEEDS, STATS, TRAITS, keys, type Goal, type Need } from '../data/hero';
+import { wearOf } from '../data/looks';
 import { PLACES, wild } from '../data/places';
 import type { View } from '../render/scene';
 import type { Saves } from '../save';
@@ -66,7 +67,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
   const goalNote = el('small', {}, GOALS[hero.goal].note);
   goal.onchange = () => { hero.goal = goal.value as Goal; goalNote.textContent = GOALS[hero.goal].note; save(); };
   const info = el('div', { className: 'info' },
-    el('div', { className: 'card' }, el('img', { src: view.face(hero), alt: '' }), el('div', {}, el('b', {}, hero.name), el('small', {}, JOBS[hero.job].name), el('small', {}, hero.traits.map((t) => TRAITS[t].name).join(', ')))),
+    el('div', { className: 'card' }, el('img', { src: view.face(wearOf(hero)), alt: '' }), el('div', {}, el('b', {}, hero.name), el('small', {}, JOBS[hero.job].name), el('small', {}, hero.traits.map((t) => TRAITS[t].name).join(', ')))),
     ...bars.map(({ n, bar }) => el('div', { className: 'row' }, el('span', { className: 'label' }, NEEDS[n]), bar)),
     el('h2', {}, '스탯'), growth, stats, kit,
     el('h2', {}, '인생 목표'), goal, goalNote,
@@ -255,7 +256,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     const heard = rumors(w);
     if (changed('news', heard.join())) { news.replaceChildren(...heard.map((s) => el('li', {}, s))); newsHead.hidden = news.hidden = !heard.length; }
     if (changed('ties', known.map((k) => k.id + level(k.v) + mate(k.id) + hurt(k.id) + soup(k.id)).join())) ties.replaceChildren(...known.map(({ id, v }) => el('li', {},
-      el('img', { src: view.face(sheet(w, id)), alt: '' }), nameOf(id),
+      el('img', { src: view.face(wearOf(sheet(w, id))), alt: '' }), nameOf(id),
       el('small', {}, (mate(id) ? '동료 · ' : '') + (hurt(id) ? '다쳐서 쉬는 중' : v ? level(v) : '아직 잘 몰라요')),
       soup(id) ? el('button', { type: 'button', onclick: () => give(order(w, { k: 'soup', to: id })) }, '스프 가져다주기') : null)));
   }

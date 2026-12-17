@@ -1,8 +1,8 @@
 // 한 장면: 카메라, 빛, 지금 있는 장소, 사람, 말풍선. 세계를 읽어 그리기만 한다
 import * as T from 'three';
 import { FOES } from '../data/foes';
-import { JOBS, type Job } from '../data/hero';
-import type { Sheet } from '../data/folk';
+import type { Job } from '../data/hero';
+import { wearOf, type Wear } from '../data/looks';
 import { PLACES, wild, type PlaceId } from '../data/places';
 import { asleep } from '../sim/act';
 import { LINGER, POP } from '../sim/react';
@@ -25,9 +25,8 @@ const SEAT = -0.02;
 const NEAR = 3.5; // 이 안에서 하는 말은 글로 보인다
 const PAIR = ['#ff9e7a', '#6fc3f7', '#b79cff', '#7fd68a', '#f2c94c']; // 한 대화의 두 사람이 같이 쓰는 테두리 색
 const pairColor = (a: Id, b: Id) => PAIR[[...pk(a, b)].reduce((n, c) => n + c.charCodeAt(0), 0) % PAIR.length];
-const WARD: Pick<Sheet, 'job' | 'color'> = { job: 'warrior', color: 0 };
+const WARD: Wear = { outfit: 'warrior', color: null, hair: 'warrior', hairColor: null, skin: null };
 
-type Wear = Pick<Sheet, 'job' | 'color'>;
 type Look = Body & { x: number; y: number; z: number; dir: number; cur: string; acts: Record<string, T.AnimationAction>; bowl: T.Group; bubble: HTMLElement; face: HTMLElement; key: string };
 export type View = ReturnType<typeof createView>;
 export type Hit = { p: Person | null; f: number | null; exit: PlaceId | null; foe: number | null }; // f: 가구 번호
@@ -78,12 +77,13 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
   const looks = new Map<Id, Look>();
   const opened = new Map<Id, number>(); // 그림 말풍선을 눌러 펼친 사람과 접힐 때
   function lookOf(w: World, q: Person): Look {
-    const { job, color } = sheet(w, q.id) ?? WARD;
-    const key = job + color;
+    const s = sheet(w, q.id);
+    const wear = s ? wearOf(s) : WARD;
+    const key = JSON.stringify(wear);
     const old = looks.get(q.id);
     if (old?.key === key) return old;
     if (old) drop(q.id, old);
-    const body = m.person(JOBS[job].model, color);
+    const body = m.person(wear);
     const bowl = m.prop('Mug', 0, 0.25, 0.1, 0, 1.9);
     bowl.rotation.x = Math.PI / 2;
     body.bone.Fist_R.add(bowl);
@@ -458,10 +458,10 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
     mark(x: number, z: number): void { tap.position.x = x; tap.position.z = z; tap.material.opacity = 1; },
     // 캐릭터 만들기: 한 사람만 크게
     pose(h: Wear, turn: number, dt: number): void {
-      const key = h.job + h.color;
+      const key = JSON.stringify(h);
       if (model?.key !== key) {
         if (model) stand.remove(model.o.root);
-        model = { key, o: { ...m.person(JOBS[h.job].model, h.color), acts: {}, cur: '' } };
+        model = { key, o: { ...m.person(h), acts: {}, cur: '' } };
         stand.add(model.o.root);
         play(model.o, 'idle', 1);
       }
@@ -476,12 +476,12 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
     },
     poseEnd(): void { for (const [id, o] of mobs) scrap(id, o); for (const [tag] of ours.values()) tag.hidden = true; for (const o of looks.values()) { o.bubble.hidden = true; o.face.hidden = true; } vw = 0; },
     face(h: Wear): string {
-      const key = h.job + h.color;
+      const key = JSON.stringify(h);
       const old = faces.get(key);
       if (old) return old;
       const n = 112;
       const s = studio();
-      const o = m.person(JOBS[h.job].model, h.color);
+      const o = m.person(h);
       if (o.weapon) o.weapon.visible = false;
       s.add(o.root);
       o.mixer.clipAction(m.clips.idle).play();

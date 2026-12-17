@@ -1,5 +1,6 @@
 // 캐릭터 만들기
 import { DRAFT, GOALS, JOBS, NEEDS, SILVER_MAX, SILVER_MIN, SILVER_STEP, STATS, STAT_MAX, STAT_MIN, TRAITS, keys, left, problem, randomHero, type Color, type Hero } from '../data/hero';
+import { wearOf } from '../data/looks';
 import type { View } from '../render/scene';
 import { el, refill, tabs } from './el';
 
@@ -51,7 +52,7 @@ export function createHero(root: HTMLElement, view: View, news = ''): Promise<He
         el('div', { className: 'grid' }, ...keys(JOBS).map((job) => option(job, h.job === job, { job }, false, el('b', {}, JOBS[job].name), el('small', {}, `주로 쓰는 스탯: ${STATS[JOBS[job].stat]}`)))),
         el('h2', {}, '옷 색'),
         el('div', { className: 'colors' }, ...([0, 1, 2, 3] as Color[]).map((color) => {
-          const b = option(`c${color}`, h.color === color, { color }, false, el('img', { src: view.face({ job: h.job, color }), alt: '' }));
+          const b = option(`c${color}`, h.color === color, { color }, false, el('img', { src: view.face(wearOf({ ...h, color })), alt: '' }));
           b.setAttribute('aria-label', `옷 색 ${color + 1}`);
           return b;
         })),
@@ -102,7 +103,7 @@ export function createHero(root: HTMLElement, view: View, news = ''): Promise<He
     let last = performance.now();
     const frame = (now: number) => {
       if (!alive) return;
-      view.pose(h, turn, Math.min(0.1, (now - last) / 1000));
+      view.pose(wearOf(h), turn, Math.min(0.1, (now - last) / 1000));
       last = now;
       requestAnimationFrame(frame);
     };

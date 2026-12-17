@@ -1,8 +1,9 @@
 # 캐릭터 JSON + Fantasy Props MegaKit 가구 + 그림을 public/models.json 하나로 묶는다
 # python -I pack.py <chars.json> <RPG Textures 폴더> <MegaKit 폴더> <출력 models.json>
+# 사람만 바꿀 때는 MegaKit 폴더 대신 지금의 models.json을 주면 가구와 그 그림을 그대로 옮긴다
 # 마을 건물(Medieval Village MegaKit)만 따로 묶을 때: python -I pack.py village <MegaKit 폴더> <출력 village.json>
-import sys, json, base64, io, os, struct, array, glob
-from PIL import Image
+import sys, json, base64, io, os, struct, array, glob, colorsys
+from PIL import Image, ImageDraw
 VILLAGE = sys.argv[1] == 'village'
 if VILLAGE: KIT, OUT = sys.argv[2:]
 else: CH, TX, KIT, OUT = sys.argv[1:]
@@ -12,25 +13,43 @@ def img(p, n, q=82):
 arr = lambda t, v: array.array(t, v)
 if VILLAGE: out = {'tex': {}, 'props': {}}
 else:
-    d = json.load(open(CH)); out = {'bones': d['bones'], 'fps': d['fps'], 'clips': {}, 'chars': {}, 'tex': {}, 'props': {}}
+    d = json.load(open(CH)); out = {'bones': d['bones'], 'fps': d['fps'], 'clips': {}, 'chars': {}, 'tex': {}, 'props': {}, 'heads': d['heads'], 'hairLum': {}}
     for k, (n, c) in d['clips'].items(): out['clips'][k] = [n, {b: [b64(arr('h', [round(x * 8000) for t in T for x in t])), b64(arr('h', [round(x * 32000) for q in Q for x in q]))] for b, (T, Q) in c.items()}]
     for n, parts in d['chars'].items():
         out['chars'][n] = {}
-        for tag in 'BW':
+        for tag in 'BHW':
             P, N, U, J, W, I = [], [], [], [], [], []
             for p in parts:
                 if p[1] != tag: continue
                 base = len(P) // 3; P += [round(x * 8000) for x in p[2]]; N += [round(x * 127) for x in p[3]]; U += [round(x * 4096) for x in p[4]]; J += p[5]; W += [round(x * 255) for x in p[6]]; I += [i + base for i in p[7]]
             if I: out['chars'][n][tag] = [b64(arr('h', P)), b64(arr('b', N)), b64(arr('h', U)), b64(arr('B', J)), b64(arr('B', W)), b64(arr('H', I))]
         out['tex'][n] = img(f'{TX}/{n}_Texture.png', 512)
+        # 머리 덮기 표시: 민머리에 칠해진 머리카락을 피부색으로 덮을 자리(흰색)
+        M = 256; mask = Image.new('L', (M, M), 0); g = ImageDraw.Draw(mask)
+        for t in d['headuv'][n]: g.polygon([(u * M, (1 - v) * M) for u, v in t], fill=255)
+        f = io.BytesIO(); mask.save(f, 'PNG', optimize=True); out['tex'][n + 'M'] = 'data:image/png;base64,' + base64.b64encode(f.getvalue()).decode()
+        # 머리 부품에서 살색이 아닌 화소의 평균 밝기(HSL의 L). 머리색을 칠할 때 밝기를 맞춘다
+        hm = Image.new('L', (M, M), 0); g = ImageDraw.Draw(hm)
+        for t in d['hairuv'][n]: g.polygon([(u * M, (1 - v) * M) for u, v in t], fill=255)
+        tx = Image.open(f'{TX}/{n}_Texture.png').convert('RGB').resize((M, M)); L = []
+        for (rr, gg, bb), on in zip(tx.getdata(), hm.getdata()):
+            if not on: continue
+            h, l, s_ = colorsys.rgb_to_hls(rr / 255, gg / 255, bb / 255)
+            if not (0.02 < h < (0.093 if n == 'Monk' else 0.11) and 0.2 < s_ < 0.7 and l > (0.2 if n == 'Monk' else 0.38)): L.append(l)
+        out['hairLum'][n] = round(sum(L) / len(L), 3)
         w = {'Warrior': 'Sword', 'Wizard': 'Staff', 'Ranger': 'Bow', 'Rogue': 'Dagger', 'Cleric': 'Staff'}.get(n)
         if w: out['tex'][n + 'W'] = img(f'{TX}/{n}_{w}_Texture.png', 128)
-    for t in ('Cloth', 'Furniture', 'Metal', 'Props'): out['tex'][t] = img(f'{KIT}/Textures/T_Trim_{t}_BaseColor.png', 512)
+    if KIT.endswith('.json'):
+        old = json.load(open(KIT)); out['props'] = old['props']
+        for t in ('Cloth', 'Furniture', 'Metal', 'Props'): out['tex'][t] = old['tex'][t]
+    else:
+        for t in ('Cloth', 'Furniture', 'Metal', 'Props'): out['tex'][t] = img(f'{KIT}/Textures/T_Trim_{t}_BaseColor.png', 512)
 want = 'Table_Large Chair_1 Stool Bench Bed_Twin1 Bed_Twin2 Cabinet Cauldron Barrel Barrel_Holder Barrel_Apples Workbench Dummy WeaponStand Chest_Wood CandleStick_Triple CandleStick Mug Table_Plate Banner_1 Banner_2 Shelf_Small_Bottles Book_Stack_1 Potion_1 Potion_2 Potion_4 Bottle_1 Pot_1 Crate_Wooden Vase_4 Lantern_Wall Peg_Rack Shield_Wooden Scroll_1 Chalice FarmCrate_Carrot Bookcase_2'.split()
 if VILLAGE:
     want = 'Wall_Plaster_Straight Wall_Plaster_WoodGrid Wall_Plaster_Window_Wide_Flat Wall_UnevenBrick_Straight Wall_UnevenBrick_Window_Wide_Flat Corner_ExteriorWide_Wood DoorFrame_Flat_WoodDark Door_1_Flat WindowShutters_Wide_Flat_Open Window_Wide_Flat1 Roof_RoundTiles_4x4 Roof_RoundTiles_4x6 Roof_Front_Brick4 Prop_Chimney2 Prop_Crate Prop_Wagon Prop_WoodenFence_Extension1 Prop_WoodenFence_Single'.split()
     for t in ('Plaster', 'WoodTrim', 'RockTrim', 'UnevenBrick', 'Brick', 'RoundTiles'): out['tex'][t] = img(f'{KIT}/Textures/T_{t}_BaseColor.png', 512)
 F = {p.replace('\\', '/').split('/')[-1][:-5]: p for p in glob.glob(glob.escape(KIT) + '/**/*.gltf', recursive=True)}
+if not VILLAGE and KIT.endswith('.json'): want = []
 CT = {5126: ('f', 4), 5123: ('H', 2), 5125: ('I', 4), 5121: ('B', 1)}; CN = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}
 for n in want:
     j = json.load(open(F[n])); buf = open(os.path.join(os.path.dirname(F[n]), j['buffers'][0]['uri']), 'rb').read()
