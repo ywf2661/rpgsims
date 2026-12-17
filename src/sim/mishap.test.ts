@@ -10,7 +10,7 @@ import { KINDS, marked, type EvK } from './event';
 import { evening } from './mishap';
 import { run } from './testkit';
 import { choreWhy, tend } from './farm';
-import { choices } from './orders';
+import { choices, order } from './orders';
 import { label, raise, shop } from './town';
 import { createWorld, hour, me, pk, rel, type Person, type World } from './world';
 
@@ -376,4 +376,40 @@ test('도둑: 범인이 내 동료일 때 알리면 사이가 0 아래로 떨어
   const j = w.log.findIndex((l) => SAY.theft.end.tell.map((s) => s.replace('{A}', '도르가')).includes(l.text));
   expect(i).toBeGreaterThanOrEqual(0);
   expect(j).toBeGreaterThan(i); // 최근 것이 앞에 있다
+});
+
+// ── 한턱내기 ──
+// 둘째 날 저녁 7시, 나는 주점에 있고 ids가 함께 있다. 나머지는 집에 있다
+function pub(ids: Npc[]): World {
+  const w = createWorld(1, { ...DRAFT, name: '나린', traits: ['timid', 'kind'] });
+  Object.assign(w, { t: 1440 + 19 * 60, day: 2, gold: 100 });
+  w.ev.next = 1e8;
+  for (const p of w.people) { stop(w, p); Object.assign(p, { hidden: p.id === 'me' ? '' : 'home', food: 40, sleep: 100, social: 100 }); }
+  put(w, me(w)!, 'tavern', 3, 2);
+  ids.forEach((id, i) => { put(w, who(w, id), 'tavern', 4 + i, 6); who(w, id).steps = [{ k: 'stay', anim: 'sit', dur: 99 }]; });
+  return w;
+}
+const counter = (w: World) => w.furn.find((f) => f.kind === 'counter')!;
+const treat = (w: World) => choices(w, { f: counter(w) }).find((c) => c.text.startsWith('한턱내기'));
+test('한턱내기: 주점에 나 말고 둘 이상 있을 때만 고를 수 있고, 값은 사람 수에 따라 오른다', () => {
+  expect(treat(pub(['sera']))).toBeUndefined();
+  expect(treat(pub(['sera', 'fin']))!.text).toBe('한턱내기 · 12닢');
+  expect(treat(pub(['sera', 'fin', 'dorga']))!.text).toBe('한턱내기 · 16닢');
+  const w = pub(['sera', 'fin']);
+  w.gold = 10;
+  expect(treat(w)!.why).toBe('은화가 모자라요.');
+});
+test('한턱내기: 함께 먹은 사람마다 사이가 4, 배부름이 30 오르고 소문이 난다. 하루 한 번', () => {
+  const w = pub(['sera', 'fin']);
+  const [a, b] = [rel(w, 'me', 'sera'), rel(w, 'me', 'fin')];
+  expect(order(w, treat(w)!.order)).toBeNull();
+  for (let n = 0; n < 200 && w.ev.feast !== w.day; n++) run(w, 0.1);
+  expect(w.gold).toBe(88);
+  expect(rel(w, 'me', 'sera')).toBeCloseTo(a + 4, 0);
+  expect(rel(w, 'me', 'fin')).toBeCloseTo(b + 4, 0);
+  expect(who(w, 'sera').food).toBeGreaterThan(65);
+  expect(who(w, 'fin').food).toBeGreaterThan(65);
+  expect(w.log.some((l) => l.text === '주점에서 한턱냈다. 세라, 핀과 함께 먹었다.')).toBe(true);
+  expect(w.news.some((n) => n.k === 'treat' && n.a === 'me')).toBe(true);
+  expect(treat(w)!.why).toBe('오늘은 벌써 한턱냈어요.');
 });
