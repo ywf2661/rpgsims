@@ -6,6 +6,7 @@ import { CUE, MINE, SOUP, TALK, THANK, type Cue } from '../data/lines';
 import { CHEST, DOORS, GATE, PLACES, wild } from '../data/places';
 import { meet, venture } from './band';
 import { note, topic } from './news';
+import { scene } from './scene';
 import { check, dare, drive, earn, hope } from './wish';
 import { arcs, pull } from './arc';
 import { cheer, greet } from './react';
@@ -22,7 +23,7 @@ import { asleep, at, beside, find, go, near, seat, step, stop, travel, walkTo } 
 import { DT, J, bond, dawn, has, hour, log, maxHp, me, nameOf, of, pick, pk, rel, rnd, say, setHp, hpOf, maxHpOf, sheet, slot, spawn, stat, type Foe, type Furn, type Person, type Tone, type World } from './world';
 
 export const HUNGRY = 62; // 이 아래로 내려가면 먹을 생각을 한다
-const TIRED = 25; // 이 아래로 내려가면 낮에도 집에 가서 눈을 붙인다
+export const TIRED = 25; // 이 아래로 내려가면 낮에도 집에 가서 눈을 붙인다
 const SAME = 25; // 바로 전에 한 일은 덜 하고 싶다
 const CHAT_GAP = 60; // 같은 사람에게 다시 다가가 말을 걸기까지(게임 시간 분)
 
@@ -318,6 +319,8 @@ const taste = (w: World, p: Person, q: Person) => (p.id === 'me' ? 0 : (has(w, q
 export function opener(w: World, p: Person, q: Person, bad: boolean): { text: string; tone: Tone; reply: string; heard?: () => void } {
   const t = topic(w, p, q, bad); // 있었던 일이 먼저다
   if (t) return { text: t.text, tone: t.tone, reply: t.reply || pick(w, CUE[q.id].yes), heard: t.heard };
+  const s = bad ? null : scene(w, p, q); // 그다음은 지금 상황에 맞는 말
+  if (s) return { ...s, reply: s.reply || pick(w, CUE[q.id].yes) };
   const key = bad ? 'bad' : 'good';
   const lines = p.id === 'me' ? w.hero!.traits.flatMap((t) => MINE[t][key]) : TALK[p.id][key];
   const left = lines.filter((s) => !w.recent.includes(s));

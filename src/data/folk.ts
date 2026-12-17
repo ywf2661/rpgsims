@@ -3,6 +3,9 @@ import type { Color, Job, Stat, Trait } from './hero';
 
 export type Npc = 'dorga' | 'miren' | 'sera' | 'fin' | 'azel' | 'rowen';
 export const FOLK: Npc[] = ['dorga', 'miren', 'sera', 'fin', 'azel', 'rowen'];
+// 말투: 반말, 해요, 어르신
+export type Voice = 'ban' | 'yo' | 'old';
+export const VOICE: Record<Npc, Voice> = { dorga: 'ban', fin: 'ban', miren: 'yo', sera: 'yo', rowen: 'yo', azel: 'old' };
 export type Sheet = { name: string; job: Job; color: Color; traits: Trait[]; stats: Record<Stat, number> };
 export const CAST: Record<Npc, Sheet & { likes: Trait; hates: Trait }> = {
   dorga: { name: '도르가', job: 'warrior', color: 0, traits: ['brave', 'hot'], likes: 'brave', hates: 'timid', stats: { str: 7, dex: 4, wis: 3, vit: 6, cha: 4 } },

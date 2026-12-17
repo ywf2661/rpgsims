@@ -1,7 +1,7 @@
 // 기억과 소문: 일어난 일을 겪은 사람과 본 사람이 기억하고, 말을 섞을 때 모르는 사람에게 전한다
 // 함께 겪은 일은 그 사람에게 다시 꺼낸다(고마웠다, 서운했다). 나에 대한 소문을 들으면 나를 보는 눈이 바뀐다
 import { FOES, type FoeKind } from '../data/foes';
-import type { Npc } from '../data/folk';
+import { VOICE, type Npc, type Voice } from '../data/folk';
 import { J, bond, has, log, nameOf, type Id, type Person, type World } from './world';
 
 export type NewsK = 'snap' | 'treat' | 'hunt' | 'fell' | 'hold' | 'cover' | 'soup' | 'gift' | 'keep' | 'even' | 'quit' | 'join' | 'side' | 'boss' | 'close' | 'cold' | 'bought' | 'slew' | 'lost' | 'mend' | 'help' | 'brawl' | 'sorry' | 'shun' | 'calm' | 'thief';
@@ -21,9 +21,7 @@ const OWE: Partial<Record<NewsK, 1 | -1>> = { calm: 1, help: 1, soup: 1, gift: 1
 
 // 큰일일수록 먼저 전한다
 const BIG: Record<NewsK, number> = { hold: 5, boss: 5, cover: 4, quit: 4, keep: 4, side: 3, soup: 3, join: 3, fell: 3, even: 3, gift: 2, hunt: 2, close: 3, cold: 3, bought: 3, slew: 4, lost: 3, mend: 3, help: 3, brawl: 4, sorry: 3, shun: 3, calm: 3, treat: 1, snap: 1, thief: 4 };
-// 사람마다 말투: 반말, 해요, 어르신
-export type Voice = 'ban' | 'yo' | 'old';
-const VOICE: Record<Npc, Voice> = { dorga: 'ban', fin: 'ban', miren: 'yo', sera: 'yo', rowen: 'yo', azel: 'old' };
+export type { Voice };
 // "…했대"를 말투에 맞춘다
 const end = (s: string, v: Voice) => (v === 'ban' ? s : v === 'yo' ? `${s}요` : `${s.slice(0, -1)}다네`);
 

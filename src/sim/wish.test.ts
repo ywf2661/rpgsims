@@ -78,7 +78,7 @@ test('산 사람은 모르는 사람에게 자랑하고, 욕심 많거나 욱하
 });
 test('대왕슬라임을 바라면 혼자 덤빈다. 이기면 소문이 나고, 지면 다쳐서 이튿날 저녁까지 쉰다', () => {
   let [won, lost] = [0, 0];
-  for (let s = 1; s <= 12; s++) {
+  for (let s = 1; s <= 30; s++) {
     const w = fresh(s);
     until(w, 2, 8);
     w.hurt = 1e6;
@@ -103,7 +103,7 @@ test('누구와 친해지길 바라면 그 사람을 찾아가 말을 걸고, �
   give(w, 'sera', { k: 'friend', to: 'rowen', n: 0, day: 2 });
   until2(w, () => !w.wish.sera || w.wish.sera.k !== 'friend', 4);
   expect(rel(w, 'sera', 'rowen')).toBeGreaterThanOrEqual(25);
-  expect(w.log.map((l) => l.text)).toContain('세라가 바라던 대로 로웬과 친해졌다.');
+  expect(w.log.map((l) => l.text)).toContainEqual(expect.stringMatching(/^세라가 바라던 대로 로웬과 친해졌다(고 한다)?\.$/)); // 본 일과 들은 일
 });
 test('사이 나쁜 사람과 화해하길 바라면 먼저 다가가고, 사이가 0을 넘으면 화해한다', () => {
   const w = fresh();
