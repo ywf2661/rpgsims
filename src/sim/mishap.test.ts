@@ -8,7 +8,7 @@ import { stop } from './act';
 import { blocked, choose, hint, options, title } from './den';
 import { KINDS, marked, type EvK } from './event';
 import { evening } from './mishap';
-import { run } from './testkit';
+import { run, watch } from './testkit';
 import { choreWhy, tend } from './farm';
 import { choices, order } from './orders';
 import { label, raise, shop } from './town';
@@ -413,3 +413,27 @@ test('한턱내기: 함께 먹은 사람마다 사이가 4, 배부름이 30 오�
   expect(w.news.some((n) => n.k === 'treat' && n.a === 'me')).toBe(true);
   expect(treat(w)!.why).toBe('오늘은 벌써 한턱냈어요.');
 });
+
+// ── 한 달 ──
+test('시드 20개로 28일 놔두면 사고 넷이 모두 나오고, 멈추는 사람이 없고, 은화·살림·체력이 0 아래로 안 간다', () => {
+  const seen = new Set<EvK>();
+  const PAIRS: Trait[][] = [['timid', 'greedy'], ['brave', 'hot'], ['kind', 'talky'], ['quiet', 'easy']];
+  for (let seed = 1; seed <= 20; seed++) {
+    const w = createWorld(seed, { ...DRAFT, name: '나린', traits: PAIRS[seed % 4], silver: 60 });
+    w.farm.beds = [{ crop: 'carrot', ripe: 2000, seed: 'carrot' }, { crop: 'wheat', ripe: 3000, seed: 'wheat' }, null]; // 밭 두 뙈기를 놔두고 가꾼다
+    let n = 0;
+    let was: unknown = null;
+    let worst = 0;
+    const { stuck } = watch(w, 28, undefined, () => {
+      const on = w.ev.on;
+      if (on && on !== was && on.step === 'hint') { seen.add(on.k); n++; }
+      was = on;
+      worst = Math.min(worst, w.gold, w.town.good, w.hp);
+    });
+    const at = `시드 ${seed}`;
+    expect(stuck, at).toBeLessThan(30);
+    expect(worst, at).toBeGreaterThanOrEqual(0);
+    expect(n, at).toBeGreaterThanOrEqual(5); // 처음에는 올 수 있는 일이 술과 슬라임뿐이고, 같은 일은 이레에 한 번이다
+  }
+  expect([...seen].sort()).toEqual(['dry', 'fire', 'slime', 'theft']);
+}, 300_000);

@@ -164,7 +164,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     drop();
     const K = EVENTS[on.k];
     if (!K) return;
-    card = el('div', { className: 'card', role: 'status' }, el('b', {}, K.title(w)[0]),
+    card = el('div', { className: 'happen', role: 'status' }, el('b', {}, K.title(w)[0]),
       el('div', {}, el('button', { type: 'button', onclick: () => { drop(); give(order(w, { k: 'look' })); } }, '가 보기'), el('button', { type: 'button', onclick: () => drop() }, '나중에')));
     root.append(card);
     shut = setTimeout(drop, 8000);
@@ -338,7 +338,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
       if (w.ask && !menu) den();
       const on = w.ev.on;
       if (on?.step === 'on' && on !== told) { told = on; alert(on); }
-      if (card && on?.step !== 'on') drop();
+      if (card && (on?.step !== 'on' || w.ask)) drop(); // 묻는 창이 뜨면 닫는다
       if (w.note) { tell(w.note); w.note = ''; }
       if (my.place !== place) { place = my.place; if (place === 'meadow' && w.lv === 1 && !w.xp) tell('놔두면 알아서 괴물을 찾아 싸워요. 괴물을 누르면 그 녀석부터 쳐요.'); else if (place === 'cave1' && !w.party.length) tell('던전의 괴물은 강해요. 동료와 함께 오면 든든해요.'); canvas.animate([{ opacity: 0 }, { opacity: 1 }], 350); save(); }
       if (morning(w) !== day) { day = morning(w); save(); }
