@@ -14,7 +14,8 @@ import { cheer, feel, greet } from './react';
 import { GIFT, TREAT, dealt, dealWhy } from './deal';
 import { CROPS } from '../data/crops';
 import { bedOf, chore, choreWhy, cost, crops, sell, worth, type Chore } from './farm';
-import { builtOf, give, giveWhy, help, label, shop, type Gift } from './town';
+import { builtOf, give, giveWhy, help, label, scorched, shop, type Gift } from './town';
+import { FIRE } from '../data/events';
 import { walkable } from './path';
 import { look } from './event';
 import { POTION, POTIONS, buy, pack, packWhy, prepWhy } from './kit';
@@ -81,6 +82,7 @@ function why(w: World, o: Order): string | null {
   }
   const f = furn(w, o.f);
   if (!f || f.place !== m.place) return '여기서는 할 수 없어요.';
+  if (scorched(w, f)) return FIRE.burnt;
   if (o.k === 'farm') return choreWhy(w, f, o.d);
   if (o.k === 'give') return giveWhy(w, o.what) ?? (open(f) ? null : '다른 사람이 쓰고 있어요.');
   if (o.k === 'prep') return prepWhy(w, o.pack) ?? (open(f) ? null : '다른 사람이 쓰고 있어요.');

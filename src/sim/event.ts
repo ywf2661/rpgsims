@@ -34,6 +34,8 @@ export type Kind = {
   go?: (w: World, p: Person, c: string) => boolean; // 그 자리에서 몸짓하는 대신 다녀온다. 다 하면 finish를 부른다
 };
 export const KINDS: Partial<Record<EvK, Kind>> = {};
+// 흔적이 사라질 때 할 일
+export const FADE: Partial<Record<Mark['k'], (w: World, m: Mark) => void>> = {};
 
 const HINT = 20; // 낌새에서 벌어지기까지(분)
 const WAIT = 180; // 이만큼 안 가면 이웃들이 수습한다(분)
@@ -84,7 +86,11 @@ function murmur(w: World, K: Kind): void {
 // 틱마다: 흔적을 지우고, 때가 되면 일을 벌이고, 걸음을 넘기고, 가까이 오면 묻는다
 export function stir(w: World): void {
   const e = w.ev;
-  if (e.marks.some((m) => m.until <= w.t)) e.marks = e.marks.filter((m) => m.until > w.t);
+  if (e.marks.some((m) => m.until <= w.t)) {
+    const gone = e.marks.filter((m) => m.until <= w.t);
+    e.marks = e.marks.filter((m) => m.until > w.t);
+    for (const m of gone) FADE[m.k]?.(w, m);
+  }
   const m = me(w);
   if (!m) return;
   const on = e.on;

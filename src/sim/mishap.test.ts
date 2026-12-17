@@ -10,6 +10,8 @@ import { KINDS, marked, type EvK } from './event';
 import { evening } from './mishap';
 import { run } from './testkit';
 import { choreWhy, tend } from './farm';
+import { choices } from './orders';
+import { label, raise, shop } from './town';
 import { createWorld, hour, me, pk, rel, type Person, type World } from './world';
 
 const put = (w: World, p: Person, place: PlaceId, x: number, z: number) => { stop(w, p); Object.assign(p, { place, x: x + 0.5, z: z + 0.5, hidden: '' }); };
@@ -194,4 +196,77 @@ test('슬라임: 이웃이 수습하면 그 뙈기의 작물을 잃는다. 놔�
   expect(w.farm.beds[0]!.crop).toBeNull();
   expect(marked(w, 'dug', (m) => m.bed === 0)).toBe(true);
   expect(tend(w, me(w)!).length).toBe(0);
+});
+
+// ── 불이 났다 ──
+const bakery = (w: World) => { Object.assign(w.town, { stage: 1, built: [{ k: 'bakery', at: 0, open: true }] }); raise(w); };
+const house = (w: World) => w.furn.find((f) => f.kind === 'house')!;
+const burnt = (w: World) => w.ev.marks.find((m) => m.k === 'burnt');
+// 그을린 날 수: 오늘부터 며칠째 아침 8시에 다 고치나
+const days = (w: World) => (burnt(w)!.until - 480) / 1440 - (w.day - 1);
+test('불: 문을 연 새 건물이 있어야 벌어지고, 빵집이나 대장간이면 잘 난다', () => {
+  const w = createWorld(1, { ...DRAFT, name: '나린' });
+  expect(KINDS.fire!.weight(w)).toBe(0);
+  Object.assign(w.town, { stage: 1, built: [{ k: 'inn', at: 0, open: false }] });
+  expect(KINDS.fire!.weight(w)).toBe(0);
+  w.town.built[0].open = true;
+  expect(KINDS.fire!.weight(w)).toBe(1);
+  w.town.built[0].k = 'smithy';
+  expect(KINDS.fire!.weight(w)).toBe(2);
+  const v = asked('fire', undefined, 1, bakery);
+  expect(v.ev.on).toMatchObject({ place: 'village', lot: 0 });
+  expect(title(v)).toEqual(['빵집에 불이 났어요!', '로웬이 안에서 일하고 있었대요.']);
+  expect(options(v)).toEqual({ water: '물을 나른다', save: '사람부터 구한다', hire: '은화로 일손을 산다' });
+  expect(hint(v, 'water' as never)).toBe('체력이 좋으면 쉬워요. 곁에 친구가 있으면 더 쉬워요.');
+  v.gold = 20;
+  expect(blocked(v, 'hire' as never)).toBe('은화가 모자라요.');
+});
+test('불: 물 나르기가 되거나 일손을 사면 이틀, 물 나르기가 안 되거나 사람부터 구하면 사흘, 이웃이 수습하면 나흘 그을린다', () => {
+  const got = new Set<number>();
+  for (let s = 1; s <= 12; s++) {
+    const w = asked('fire', undefined, s, bakery);
+    settle(w, 'water');
+    got.add(days(w));
+    expect(w.log.some((l) => SAY.fire.end[days(w) === 2 ? 'water' : 'soaked'].includes(l.text))).toBe(true);
+  }
+  expect(got).toEqual(new Set([2, 3]));
+  const a = asked('fire', undefined, 1, bakery);
+  const gold = a.gold;
+  settle(a, 'hire');
+  expect([days(a), a.gold]).toEqual([2, gold - 30]);
+  const b = asked('fire', undefined, 1, bakery);
+  const r = rel(b, 'me', 'rowen');
+  settle(b, 'save');
+  expect(days(b)).toBe(3);
+  expect(rel(b, 'me', 'rowen')).toBeGreaterThanOrEqual(r + 14.9);
+  const c = asked('fire', undefined, 1, bakery);
+  c.ask = null;
+  c.t += 181;
+  run(c, 0.1);
+  expect(days(c)).toBe(4);
+  expect(SAY.fire.end.auto).toContain(c.log[0].text);
+});
+test('불: 그을린 동안 좋은 점이 없고 메뉴에 이유가 보인다. 다 고친 날 저녁에 이웃들이 주점에 모인다', () => {
+  const w = asked('fire', undefined, 1, bakery);
+  settle(w, 'hire');
+  expect(shop(w, 'bakery')).toBe(false);
+  expect(label(w, house(w))).toEqual(['빵집', '그을려서 쓸 수 없어요.']);
+  w.farm.bag.wheat = 3;
+  const menu = choices(w, { f: house(w) });
+  expect(menu.length).toBeGreaterThan(0);
+  for (const c of menu) expect(c.why).toBe('그을려서 쓸 수 없어요.');
+  w.t = burnt(w)!.until;
+  run(w, 0.1);
+  expect(shop(w, 'bakery')).toBe(true);
+  expect(w.log.some((l) => SAY.fire.end.mend.map((s) => s.replace('{B}', '빵집을')).includes(l.text))).toBe(true);
+  expect(marked(w, 'tavern', (m) => m.v === 'mend')).toBe(true);
+  w.t = (w.day - 1) * 1440 + 18.5 * 60;
+  const p = who(w, 'dorga');
+  put(w, p, 'village', 12, 12);
+  const [want] = evening(w, p);
+  expect(want).toBeDefined();
+  want[2]();
+  for (let n = 0; n < 300 && p.place !== 'tavern'; n++) run(w, 0.1);
+  expect(p.place).toBe('tavern');
+  expect(tonight(w, 'dorga')).toBe('talk');
 });

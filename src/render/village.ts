@@ -3,7 +3,7 @@ import * as T from 'three';
 import { DOORS, GATE, LOTS, PLACES, type PlaceId } from '../data/places';
 import type { World } from '../sim/world';
 import type { Models } from './models';
-import { phase } from '../sim/town';
+import { burnt, phase } from '../sim/town';
 import { pad } from './meadow';
 import { DEEP, LOOK, frame, goods, pile, stakes } from './shop';
 import { box, buildFurniture, canvas, color, daylight, tintGlass, woods, type Stage } from './props';
@@ -176,6 +176,44 @@ export function buildVillage(m: Models, w: World): Stage {
       root.add(o.g);
     });
   }
+  // 불(뜻밖의 일): 낌새에는 연기만 가늘게, 벌어지면 불길과 굵은 연기. 그을린 동안은 벽과 땅에 검댕
+  const puff = new T.IcosahedronGeometry(1, 1);
+  const fog = new T.MeshLambertMaterial({ color: 0x6d6a66, transparent: true, opacity: 0.55, depthWrite: false });
+  const flame = new T.MeshBasicMaterial({ color: 0xff8a2a, transparent: true, opacity: 0.85 });
+  const soot = new T.MeshLambertMaterial({ color: 0x2a2420, transparent: true, opacity: 0.7, depthWrite: false });
+  const smoke = new T.Group();
+  const puffs = Array.from({ length: 8 }, () => { const o = new T.Mesh(puff, fog); smoke.add(o); return o; });
+  const flames = Array.from({ length: 4 }, (_, i) => { const o = new T.Mesh(new T.ConeGeometry(0.28, 1, 6), flame); o.position.set(-1.2 + i * 0.8, 0.5, 0); smoke.add(o); return o; });
+  smoke.visible = false;
+  root.add(smoke);
+  const scars = lots.map(({ x, z }) => {
+    const g = new T.Group();
+    for (let i = 0; i < 5; i++) { const o = box(0.6 + (i % 2) * 0.4, 0.5 + (i % 3) * 0.3, 0.04, x + 0.5 + i * 0.75, 0.6 + (i % 2) * 0.5, z + DEEP + 0.03, soot, g); o.castShadow = false; }
+    const ash = new T.Mesh(new T.CircleGeometry(1.4, 12), soot);
+    ash.rotation.x = -Math.PI / 2;
+    ash.position.set(x + 2, 0.02, z + DEEP + 0.8);
+    g.add(ash);
+    g.visible = false;
+    root.add(g);
+    return g;
+  });
+  let blaze = 0;
+  function drawFire(w: World, dt: number): void {
+    scars.forEach((g, i) => (g.visible = burnt(w, i)));
+    const on = w.ev.on;
+    smoke.visible = on?.k === 'fire' && on.lot !== undefined;
+    if (!smoke.visible || !on) return;
+    blaze += dt;
+    const big = on.step !== 'hint';
+    const [x, z] = LOTS[on.lot!];
+    smoke.position.set(x + 2, 0, z + DEEP - 0.6);
+    puffs.forEach((o, i) => {
+      const k = (blaze * 0.35 + i / puffs.length) % 1;
+      o.position.set(Math.sin(i * 2.3 + blaze * 0.4) * 0.5, 2.6 + k * (big ? 3.2 : 2), Math.cos(i * 1.7) * 0.3 - 0.8);
+      o.scale.setScalar((big ? 0.45 : 0.22) + k * (big ? 0.6 : 0.3));
+    });
+    flames.forEach((o, i) => { o.visible = big; o.scale.set(1, 0.8 + Math.abs(Math.sin(blaze * 7 + i * 1.9)) * 0.8, 1); });
+  }
   // 나무와 덤불은 마을 밖에만 둔다. 앞쪽은 시야를 가리지 않게 낮은 덤불만
   const { r, blob, tree } = woods(root, 9);
   for (let i = -3; i < W + 8; i += 2.3) { tree(i + r(), -1.8 - r()); tree(i + r() * 2, -4.6 - r() * 2); }
@@ -210,6 +248,7 @@ export function buildVillage(m: Models, w: World): Stage {
       inn.intensity = night * 22;
       tintGlass(glass, w, true);
       drawLots(w);
+      drawFire(w, dt);
       // 내가 건물 뒤에 있으면 그 건물을 흐리게 해서 내가 비쳐 보이게 한다
       for (const h of houses) {
         const [x, z, a, b] = h.s;

@@ -5,6 +5,8 @@ import { HOPE, RAISE } from '../data/lines';
 import { LOTS } from '../data/places';
 import { at, find, go, stop, travel, walkTo } from './act';
 import { crops, list } from './farm';
+import { marked } from './event';
+import { FIRE } from '../data/events';
 import { J, has, hour, log, me, nameOf, pick, rnd, say, type Furn, type Person, type World } from './world';
 
 export type Build = 'bakery' | 'smithy' | 'inn';
@@ -30,7 +32,10 @@ const HELP = 240; // 한 시간 거들면 앞당겨지는 시간(분)
 const [OPEN, SHUT] = [9, 17]; // 모이고 일하는 시간
 const PLAZA = [10, 9]; // 모이는 곳. 게시판 앞
 
-export const shop = (w: World, k: Build) => w.town.built.some((b) => b.k === k && b.open);
+// 불에 그을린 건물(뜻밖의 일)
+export const burnt = (w: World, i: number) => marked(w, 'burnt', (m) => m.lot === i);
+export const scorched = (w: World, f: Furn) => f.kind === 'house' && burnt(w, LOTS.findIndex(([x, z]) => x === f.x && z === f.z));
+export const shop = (w: World, k: Build) => w.town.built.some((b, i) => b.k === k && b.open && !burnt(w, i));
 export const builtOf = (w: World, f: Furn): Built | undefined => w.town.built[LOTS.findIndex(([x, z]) => x === f.x && z === f.z)];
 // 짓는 모습. 0: 뼈대, 1: 지붕 없는 벽, 2: 다 지었다
 export const phase = (w: World, b: Built): 0 | 1 | 2 => (b.open || w.t >= b.at + 2 * DAY ? 2 : w.t >= b.at + DAY ? 1 : 0);
@@ -131,7 +136,7 @@ export function toil(w: World, p: Person): Want[] {
   if (p.id === 'me' || p.place !== 'village' || h < 8 || h >= SHUT) return want;
   for (const f of w.furn.filter((q) => q.kind === 'house')) {
     const b = builtOf(w, f)!;
-    const i = b.open ? (SHOP[b.k].who === p.id && !f.by[0] ? 0 : -1) : f.by.indexOf(null);
+    const i = b.open ? (SHOP[b.k].who === p.id && !f.by[0] && !scorched(w, f) ? 0 : -1) : f.by.indexOf(null);
     if (i >= 0) want.push([b.open ? 36 + rnd(w) * 16 : 28 + rnd(w) * 14 + (has(w, p, 'kind') ? 8 : 0), b.open ? '' : 'build', () => go(w, p, f, i, { anim: 'use', dur: b.open ? 14 : 8 })]);
   }
   return want;
@@ -169,5 +174,5 @@ export function status(w: World): { name: string; next: string; left: number; pa
 export function label(w: World, f: Furn): [name: string, note: string] | null {
   if (f.kind === 'barn') return ['곳간', `마을 살림 ${w.town.good}`];
   const b = f.kind === 'house' && builtOf(w, f);
-  return b ? [SHOP[b.k].name, b.open ? SHOP[b.k].good : soon(w, b)] : null;
+  return b ? [SHOP[b.k].name, scorched(w, f) ? FIRE.burnt : b.open ? SHOP[b.k].good : soon(w, b)] : null;
 }

@@ -1,9 +1,10 @@
 // 사고 넷: 일마다 언제 벌어지는지, 어디서, 무엇을 고르고, 어떻게 끝나는지. 흐름은 event.ts가 맡는다
 import { CROPS, type Crop } from '../data/crops';
-import { DRY, EASY, SAY, SLIME } from '../data/events';
-import { GATE } from '../data/places';
+import { DRY, EASY, FIRE, SAY, SLIME } from '../data/events';
+import { GATE, LOTS } from '../data/places';
 import { go, seat, travel, walkTo } from './act';
-import { KINDS, finish, odds } from './event';
+import { FADE, KINDS, finish, odds } from './event';
+import { SHOP, burnt } from './town';
 import { crops } from './farm';
 import { FOLK, type Npc } from '../data/folk';
 import { J, bond, center, hour, log, nameOf, pick, rel, rnd, stat, type Anim, type Person, type World } from './world';
@@ -15,10 +16,11 @@ const say = (w: World, lines: string[], tone: -1 | 0 | 1) => log(w, pick(w, line
 const FETCH = 20; // 이웃 마을에서 사 오는 값
 const ROAD = 240; // 다녀오는 시간(분)
 // 그날 저녁 주점의 모습. tasty: 맛있는 술, odd: 이상한 술, tea: 차를 마신다, sour: 투덜거린다
-function tavern(w: World, v: 'tasty' | 'odd' | 'tea' | 'sour'): void {
+// mend: 그을린 건물을 다 고쳐서 모인다
+function tavern(w: World, v: 'tasty' | 'odd' | 'tea' | 'sour' | 'mend'): void {
   const until = Math.floor(w.t / 1440) * 1440 + 22 * 60;
   w.ev.marks = w.ev.marks.filter((m) => m.k !== 'tavern');
-  if (until > w.t && hour(w) >= 9) w.ev.marks.push({ k: 'tavern', until, v });
+  if (until > w.t) w.ev.marks.push({ k: 'tavern', until, v });
 }
 KINDS.dry = {
   mood: 'bad', say: SAY.dry,
@@ -103,12 +105,57 @@ KINDS.slime = {
   },
   auto: (w) => { dig(w, w.ev.on?.bed ?? 0); say(w, SAY.slime.end.auto, -1); },
 };
-// 술이 떨어진 날 저녁(18~22시) 주점에 있는 마을 사람의 몸짓
+// ── 불이 났다 ──
+const HIRE = 30;
+const SAVE = 15; // 사람부터 구하면 그 사람과 오르는 사이
+const FRIENDS = 3.5; // 이만큼 곁에 있는 친구가 물 나르기를 거든다
+// 문을 열었고 그을리지 않은 새 건물. 가장 나중에 지은 것부터
+const lit = (w: World) => w.town.built.map((b, i) => ({ b, i })).filter(({ b, i }) => b.open && !burnt(w, i));
+// 다 고치는 날 아침 8시까지 그을린다
+const scorch = (w: World, lot: number, days: number) => w.ev.marks.push({ k: 'burnt', until: (w.day - 1 + days) * 1440 + 480, lot });
+const builtAt = (w: World) => w.town.built[w.ev.on?.lot ?? 0];
+KINDS.fire = {
+  mood: 'bad', say: SAY.fire,
+  weight: (w) => { const l = lit(w); return !l.length ? 0 : l.some(({ b }) => b.k === 'bakery' || b.k === 'smithy') ? 2 : 1; },
+  spot: (w) => { const l = lit(w).at(-1); if (!l) return null; const [x, z] = LOTS[l.i]; return { place: 'village', x: x + 2, z: z + 3.6, lot: l.i }; },
+  title: (w) => { const b = builtAt(w); return [FIRE.title(SHOP[b.k].name), FIRE.more(J(nameOf(SHOP[b.k].who), '이', '가'))]; },
+  choices: FIRE.choices,
+  why: (w, c) => (c === 'hire' && w.gold < HIRE ? FIRE.gold : null),
+  hint: (w, c) => (c === 'water' ? FIRE.water : c === 'save' ? FIRE.save(J(nameOf(SHOP[builtAt(w).k].who), '과', '와')) : FIRE.hire),
+  pose: (c) => (c === 'water' ? 'carry' : c === 'save' ? 'run' : 'talk'),
+  act: (w, c) => {
+    const on = w.ev.on!;
+    const e = SAY.fire.end;
+    const lot = on.lot ?? 0;
+    if (c === 'hire') { w.gold -= HIRE; scorch(w, lot, 2); say(w, e.hire, 1); return; }
+    if (c === 'save') {
+      const id = SHOP[builtAt(w).k].who;
+      bond(w, 'me', id, SAVE);
+      scorch(w, lot, 3);
+      log(w, pick(w, e.save).replace('{A}', nameOf(id)), ['me', id], 1);
+      return;
+    }
+    const pals = w.people.filter((p) => p.id !== 'me' && !p.hidden && p.place === on.place && Math.hypot(p.x - on.x, p.z - on.z) <= FRIENDS && rel(w, 'me', p.id) >= FRIEND).length;
+    const ok = rnd(w) < odds(stat(w, 'vit')) + pals * 0.1;
+    scorch(w, lot, ok ? 2 : 3);
+    say(w, ok ? e.water : e.soaked, ok ? 1 : 0);
+  },
+  auto: (w) => { scorch(w, w.ev.on?.lot ?? 0, 4); say(w, SAY.fire.end.auto, -1); },
+};
+// 다 고친 날 아침: 일지에 적고, 저녁에 이웃들이 주점에 모인다
+FADE.burnt = (w, m) => {
+  const b = w.town.built[m.lot ?? 0];
+  if (!b) return;
+  log(w, pick(w, SAY.fire.end.mend).replace('{B}', J(SHOP[b.k].name, '을', '를')), ['me'], 1);
+  tavern(w, 'mend');
+};
+// 술이 떨어진 날이나 그을린 건물을 다 고친 날 저녁(18~22시) 주점에 있는 마을 사람의 몸짓. 다 고친 날에는 주점으로 모인다
 export function evening(w: World, p: Person): Want[] {
-  if (p.id === 'me' || p.place !== 'tavern' || hour(w) < 18) return [];
+  if (p.id === 'me' || hour(w) < 18) return [];
   const m = w.ev.marks.find((q) => q.k === 'tavern' && q.until > w.t);
-  if (!m) return [];
+  if (!m || (p.place !== 'tavern' && m.v !== 'mend')) return [];
+  if (p.place !== 'tavern') return [[80, 'feast', () => travel(w, p, 'tavern')]];
   if (m.v === 'tea') return [[85, 'cheer', () => { const s = seat(w, p, false); return !!s && go(w, p, ...s, { anim: 'sit', dur: 9 }); }]];
-  const anim: Anim = m.v === 'tasty' ? 'talk' : m.v === 'odd' ? pick(w, ['kata', 'lay'] as const) : 'fold';
+  const anim: Anim = m.v === 'tasty' || m.v === 'mend' ? 'talk' : m.v === 'odd' ? pick(w, ['kata', 'lay'] as const) : 'fold';
   return [[85, 'cheer', () => { p.steps.push({ k: 'stay', anim, dur: 6 }); return true; }]];
 }
