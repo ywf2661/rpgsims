@@ -47,6 +47,7 @@ test('은화가 없으면 주점에서 굶지 않고 집에 가서 먹는다', (
 });
 test('놔둬도 하루에 8닢 넘게 쓰지 않는다', () => {
   const w = createWorld(2, { ...hero, traits: ['kind', 'talky'], needs: { food: 1, sleep: 0, social: 0 }, silver: 200 });
+  w.ev.next = 1e8; // 사고를 수습하며 쓴 은화는 스스로 쓴 것이 아니다
   let [gold, day, spent, most] = [w.gold, w.day, 0, 0];
   let hurt = w.hurt;
   watch(w, 8, 'me', () => {

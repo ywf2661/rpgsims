@@ -1,0 +1,131 @@
+// 사고 넷: 주점에 술이 떨어졌다, 슬라임이 밭을 먹는다, 불이 났다, 곳간이 털렸다
+import { expect, test } from 'vitest';
+import type { Npc } from '../data/folk';
+import { DRAFT, type Trait } from '../data/hero';
+import type { PlaceId } from '../data/places';
+import { SAY } from '../data/events';
+import { stop } from './act';
+import { blocked, choose, hint, options, title } from './den';
+import { KINDS, marked, type EvK } from './event';
+import { evening } from './mishap';
+import { run } from './testkit';
+import { createWorld, hour, me, type Person, type World } from './world';
+
+const put = (w: World, p: Person, place: PlaceId, x: number, z: number) => { stop(w, p); Object.assign(p, { place, x: x + 0.5, z: z + 0.5, hidden: '' }); };
+const who = (w: World, id: Npc) => w.people.find((p) => p.id === id)!;
+// 둘째 날 10시. k가 벌어졌고 나는 그 곁에서 묻는 창을 보고 있다
+function asked(k: EvK, traits: Trait[] = ['timid', 'easy'], seed = 1, setup?: (w: World) => void): World {
+  const w = createWorld(seed, { ...DRAFT, name: '나린', traits });
+  Object.assign(w, { t: 1440 + 600, day: 2, gold: 100 });
+  for (const p of w.people) Object.assign(p, { food: 100, sleep: 100, social: 100 });
+  setup?.(w);
+  w.ev.next = w.t + 9999;
+  const spot = KINDS[k]!.spot(w)!;
+  w.ev.on = { k, step: 'on', t: w.t, ...spot };
+  put(w, me(w)!, spot.place, Math.floor(spot.x), Math.floor(spot.z));
+  run(w, 0.1);
+  expect(w.ask).toBe('event');
+  return w;
+}
+// 고르고 수습이 끝날 때까지
+function settle(w: World, c: string): void {
+  expect(blocked(w, c as never)).toBeNull();
+  expect(choose(w, c as never)).toBe(true);
+  for (let n = 0; n < 400 && w.ev.on; n++) run(w, 0.1);
+  expect(w.ev.on).toBeNull();
+}
+// 저녁 7시 주점에 있는 사람이 하는 몸짓
+function tonight(w: World, id: Npc = 'rowen'): string {
+  w.t = (w.day - 1) * 1440 + 19 * 60;
+  const p = who(w, id);
+  put(w, p, 'tavern', 8, 6);
+  const [want] = evening(w, p);
+  if (!want) return '';
+  want[2]();
+  for (let n = 0; n < 200 && p.anim !== 'idle' && p.steps.length && p.steps[0].k === 'walk'; n++) run(w, 0.1);
+  run(w, 0.2);
+  return p.anim;
+}
+
+test('말풍선과 글은 두 벌 이상이고, 말풍선은 14자를 넘지 않는다', () => {
+  for (const [k, s] of Object.entries(SAY)) {
+    expect(s.cue.length, k).toBeGreaterThanOrEqual(2);
+    expect(s.start.length, k).toBeGreaterThanOrEqual(2);
+    for (const c of s.cue) expect(c.length, c).toBeLessThanOrEqual(14);
+    for (const r of Object.values(s.end)) expect(r.length, k).toBeGreaterThanOrEqual(2);
+  }
+});
+
+// ── 주점에 술이 떨어졌다 ──
+test('술: 주점의 술통 앞에서 벌어지고, 세 답을 묻는다. 밀이 없으면 담그기가 막힌다', () => {
+  const w = asked('dry');
+  expect(w.ev.on!.place).toBe('tavern');
+  expect(title(w)).toEqual(['주점에 술이 떨어졌어요.', '오늘 저녁에 마실 술이 없대요.']);
+  expect(options(w)).toEqual({ fetch: '이웃 마을에서 사 온다', brew: '밀로 직접 담근다', tea: '차를 마시자고 한다' });
+  expect(blocked(w, 'brew' as never)).toBe('거둔 밀이 없어요.');
+  expect(hint(w, 'tea' as never)).toBe('매력이 있으면 쉬워요.');
+  w.gold = 5;
+  expect(blocked(w, 'fetch' as never)).toBe('은화가 모자라요.');
+  w.farm.bag.wheat = 2;
+  expect(blocked(w, 'brew' as never)).toBeNull();
+});
+test('술: 사 오면 은화 20닢이 들고 네 시간이 지나며, 저녁에 다들 앉아 웃는다', () => {
+  const w = asked('dry');
+  const [gold, t] = [w.gold, w.t];
+  settle(w, 'fetch');
+  expect(w.gold).toBe(gold - 20);
+  expect(w.t - t).toBeGreaterThanOrEqual(240);
+  expect(SAY.dry.end.fetch).toContain(w.log[0].text);
+  expect(marked(w, 'tavern', (m) => m.v === 'tasty')).toBe(true);
+  expect(tonight(w)).toBe('talk');
+});
+test('술: 밀로 담그면 밀이 하나 줄고, 그날 운에 따라 맛있거나 이상하다', () => {
+  const got = new Set<string>();
+  for (let s = 1; s <= 12; s++) {
+    const w = asked('dry', undefined, s, (v) => { v.farm.bag.wheat = 2; });
+    settle(w, 'brew');
+    expect(w.farm.bag.wheat).toBe(1);
+    const v = w.ev.marks.find((m) => m.k === 'tavern')!.v!;
+    got.add(v);
+    expect(SAY.dry.end[v === 'tasty' ? 'tasty' : 'odd']).toContain(w.log[0].text);
+    expect(v === 'tasty' ? ['talk'] : ['kata', 'lay']).toContain(tonight(w));
+  }
+  expect(got).toEqual(new Set(['tasty', 'odd']));
+});
+test('술: 차를 마시자고 하면 매력에 따라 조용히 마시거나 투덜거린다. 이웃이 수습해도 투덜거린다', () => {
+  const got = new Set<string>();
+  for (let s = 1; s <= 12; s++) {
+    const w = asked('dry', undefined, s);
+    settle(w, 'tea');
+    const v = w.ev.marks.find((m) => m.k === 'tavern')!.v!;
+    got.add(v);
+    expect(SAY.dry.end[v === 'tea' ? 'tea' : 'sulk']).toContain(w.log[0].text);
+    expect(tonight(w)).toBe(v === 'tea' ? 'sit' : 'fold');
+  }
+  expect(got).toEqual(new Set(['tea', 'sour']));
+  const w = asked('dry');
+  w.ask = null;
+  w.t += 181;
+  run(w, 0.1);
+  expect(SAY.dry.end.auto).toContain(w.log[0].text);
+  expect(marked(w, 'tavern', (m) => m.v === 'sour')).toBe(true);
+  expect(tonight(w)).toBe('fold');
+  w.t = (w.day - 1) * 1440 + 23 * 60; // 밤이 깊으면 흔적이 사라진다
+  run(w, 0.1);
+  expect(evening(w, who(w, 'rowen'))).toEqual([]);
+  expect(hour(w)).toBeGreaterThanOrEqual(22);
+});
+test('낌새: 곁에 있는 마을 사람이 한마디 하고, 벌어지면 일지에 적힌다', () => {
+  const w = createWorld(3, { ...DRAFT, name: '나린', traits: ['timid', 'easy'] });
+  Object.assign(w, { t: 1440 + 600, day: 2 });
+  w.ev.next = w.t;
+  const m = me(w)!;
+  put(w, m, 'village', 10, 12);
+  put(w, who(w, 'fin'), 'village', 11, 12);
+  run(w, 0.1);
+  expect(w.ev.on!.step).toBe('hint');
+  const k = w.ev.on!.k as keyof typeof SAY;
+  expect(SAY[k].cue).toContain(who(w, 'fin').say);
+  for (let n = 0; n < 200 && w.ev.on!.step === 'hint'; n++) run(w, 0.1);
+  expect(SAY[k].start).toContain(w.log[0].text);
+});

@@ -12,6 +12,7 @@ const at = (w: World, place: PlaceId, x: number, z: number) => put(w, me(w)!, pl
 // 둘째 날 h시. 나와 모험을 안 떠난 사람 q를 마을 가운데에 세운다
 function noon(h = 12): { w: World; m: Person; q: Person } {
   const w = createWorld(1, { ...DRAFT, name: '나린', traits: ['easy', 'kind'], silver: 40 });
+  w.ev.next = 1e8; // 뜻밖의 일이 끼어들지 않게
   until(w, 2, h);
   const m = me(w)!;
   const q = w.people.find((p) => p !== m && !p.hidden) ?? w.people[0];

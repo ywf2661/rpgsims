@@ -51,6 +51,7 @@ test('다치면 체력이 다 찰 때까지 집에서 쉬고, 다 차면 나간�
 // 둘째 날 낮, 나는 마을에 있고 도르가는 다쳐서 집에서 쉰다
 function hurtMate(): World {
   const w = createWorld(1, { ...DRAFT, name: '나린', traits: ['brave', 'kind'], silver: 100 });
+  w.ev.next = 1e8; // 뜻밖의 일이 끼어들지 않게
   until(w, 2, 11);
   const m = me(w)!;
   stop(w, m);

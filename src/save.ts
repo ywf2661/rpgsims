@@ -37,18 +37,18 @@ const text = (v: unknown, max: number): v is string => typeof v === 'string' && 
 const all = (o: unknown, ok: (k: string, v: unknown) => boolean): boolean => obj(o) && Object.entries(o).every(([k, v]) => ok(k, v));
 const isId = (v: unknown): v is Id => IDS.includes(v as Id);
 const ERRANDS = ['due', 'off', 'kept'];
-const ONK = ['k', 'step', 't', 'place', 'x', 'z', 'bed', 'lot', 'who', 'pick'];
+const ONK = ['k', 'step', 't', 'place', 'x', 'z', 'bed', 'lot', 'who', 'pick', 'far'];
 const MARKK = ['k', 'until', 'bed', 'lot', 'v'];
 const opt = (v: unknown, ok: (v: unknown) => boolean) => v === undefined || ok(v);
 function isEvents(e: unknown, t: number, day: number): e is Events {
-  if (!obj(e) || Object.keys(e).length !== 6 || !num(e.next, 0, t + 1e4) || typeof e.bad !== 'boolean' || !int(e.feast, 0, day)) return false;
+  if (!obj(e) || Object.keys(e).length !== 6 || !num(e.next, 0, 1e9) || typeof e.bad !== 'boolean' || !int(e.feast, 0, day)) return false;
   if (!all(e.last, (k, v) => EVK.includes(k as EvK) && num(v, 0, t))) return false;
   if (!Array.isArray(e.marks) || e.marks.length > 20 || !e.marks.every((m) => obj(m) && Object.keys(m).every((k) => MARKK.includes(k)) && ['dug', 'burnt', 'tavern'].includes(m.k as string) && num(m.until, 0, t + 1e4) && opt(m.bed, (v) => int(v, 0, 2)) && opt(m.lot, (v) => int(v, 0, 1)) && opt(m.v, (v) => text(v, 20)))) return false;
   const o = e.on;
   if (o === null) return true;
   if (!obj(o) || !Object.keys(o).every((k) => ONK.includes(k)) || !EVK.includes(o.k as EvK) || !['hint', 'on', 'act'].includes(o.step as string) || !num(o.t, 0, t) || !Object.hasOwn(PLACES, String(o.place))) return false;
   const P = PLACES[o.place as PlaceId];
-  return num(o.x, 0, P.w) && num(o.z, 0, P.h) && opt(o.bed, (v) => int(v, 0, 2)) && opt(o.lot, (v) => int(v, 0, 1)) && opt(o.who, (v) => v === 'drifter' || FOLK.includes(v as Npc)) && opt(o.pick, (v) => text(v, 20));
+  return num(o.x, 0, P.w) && num(o.z, 0, P.h) && opt(o.bed, (v) => int(v, 0, 2)) && opt(o.lot, (v) => int(v, 0, 1)) && opt(o.who, (v) => v === 'drifter' || FOLK.includes(v as Npc)) && opt(o.pick, (v) => text(v, 20)) && opt(o.far, (v) => v === true);
 }
 const isWorn = (v: unknown): boolean => obj(v) && Object.keys(v).length === 2 && int(v.weapon, 0, WEAR) && int(v.armor, 0, WEAR);
 
@@ -129,7 +129,7 @@ export function decode(raw: string): World | null {
   const { ev = newEvents(day) } = d;
   if (!isEvents(ev, t, day)) return null;
   const on = ev.on && { ...ev.on, step: ev.on.step === 'act' ? 'on' as const : ev.on.step, t };
-  if (on) delete on.pick;
+  if (on) { delete on.pick; delete on.far; }
 
   const w = createWorld(1, d.hero);
   // 옷장이 생기기 전의 저장에는 없다. 모르는 옷은 버리고, 내 직업 옷과 입은 옷은 늘 있다

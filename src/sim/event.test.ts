@@ -1,5 +1,5 @@
 // 뜻밖의 일의 뼈대: 언제 오는지, 다섯 걸음, 묻기, 이웃이 수습하기, 모여드는 사람
-import { afterEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test } from 'vitest';
 import type { Npc } from '../data/folk';
 import { DRAFT, type Trait } from '../data/hero';
 import type { PlaceId } from '../data/places';
@@ -13,11 +13,13 @@ import { createWorld, grid, hour, log, me, pk, rel, type Person, type World } fr
 const SPOT = { place: 'village' as PlaceId, x: 10.5, z: 8.5 }; // 게시판 앞
 // 가짜 사건. 고르면 일지에 「고른 것: a」, 이웃이 수습하면 「이웃이 수습했다.」
 const fake = (mood: Mood = 'bad', spot = SPOT): Kind => ({
-  mood, weight: () => 1, spot: () => ({ ...spot }), title: () => ['일이 났어요.', ''],
+  mood, weight: () => 1, spot: () => ({ ...spot }), title: () => ['일이 났어요.', ''], say: { cue: ['어?'], start: ['일이 났다.'], end: {} },
   choices: { a: '하나', b: '둘', c: '셋' }, why: () => null, hint: () => '', pose: () => 'use',
   act: (w, c) => log(w, `고른 것: ${c}`, ['me'], 1), auto: (w) => log(w, '이웃이 수습했다.', ['me'], 0),
 });
-afterEach(() => { for (const k of Object.keys(KINDS)) delete KINDS[k as EvK]; });
+const clear = () => { for (const k of Object.keys(KINDS)) delete KINDS[k as EvK]; };
+beforeEach(clear); // 진짜 사고들은 빼고 가짜 사건으로만 본다
+afterEach(clear);
 
 const put = (w: World, p: Person, place: PlaceId, x: number, z: number) => { stop(w, p); Object.assign(p, { place, x: x + 0.5, z: z + 0.5, hidden: '' }); };
 function town(traits: Trait[] = ['timid', 'easy'], seed = 1): World {

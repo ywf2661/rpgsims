@@ -15,6 +15,7 @@ import { stock } from './kit';
 import { broach, excuse, offToday } from './errand';
 import { daily, growTown, toil } from './town';
 import { flock, stir } from './event';
+import { evening } from './mishap';
 import { brawl, crew, mend } from './fight';
 import { next } from './orders';
 import { asleep, at, beside, find, go, near, seat, step, stop, travel, walkTo } from './act';
@@ -100,7 +101,7 @@ function wants(w: World, p: Person): Want[] {
   if (p.place === 'farm') want.push([50, '', () => travel(w, p, 'village')]); // 할 일이 없으면 밭에 머물지 않는다
   if (p.id !== 'me') want.push(...drive(w, p), ...pull(w, p));
   else want.push(...tend(w, p), ...stock(w, p));
-  want.push(...toil(w, p), ...flock(w, p));
+  want.push(...toil(w, p), ...flock(w, p), ...evening(w, p));
   return want;
 }
 // ── 동료 ──

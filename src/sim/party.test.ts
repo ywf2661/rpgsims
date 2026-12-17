@@ -14,6 +14,7 @@ const put = (w: World, p: Person, place: PlaceId, x: number, z: number) => { sto
 // 둘째 날 정오, 나와 q가 한곳에 있다. q는 가만히 서 있고, 아직 누구와도 사이가 없다
 function meet(id: Npc = 'sera', place: PlaceId = 'village', o: Partial<Hero> = {}, seed = 1): { w: World; m: Person; q: Person } {
   const w = createWorld(seed, { ...DRAFT, name: '나린', traits: ['brave', 'kind'], silver: 100, ...o });
+  w.ev.next = 1e8; // 뜻밖의 일이 끼어들지 않게
   until(w, 2, 12);
   const m = me(w)!;
   const q = w.people.find((p) => p.id === id)!;
