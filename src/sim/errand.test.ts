@@ -123,12 +123,12 @@ test('붙잡기는 매력이 높으면 잘 되고 낮으면 잘 안 된다', () 
     const { w, q } = due(1, 'buy', 'village', cha);
     wait(w);
     for (let s = 1; s <= 100; s++) {
-      Object.assign(w, { errand: 'sera', rel: {} });
+      Object.assign(w, { errand: 'sera', rel: { [pk('me', 'sera')]: 12 }, party: ['sera'] }); // 동료가 된 만큼은 사이가 있다
       mate(w, 'sera').errand = { day: 2, k: 'due' };
       answer(w, 'plead');
       const e = mate(w, 'sera').errand!;
-      if (e.k === 'kept') { n++; expect([rel(w, 'me', 'sera'), w.log[0].text, q.say]).toEqual([-3, '세라를 붙잡았다. 오늘은 함께 간다.', ERRAND.yes]); }
-      else expect([e.k, rel(w, 'me', 'sera'), w.log[0].text, q.say]).toEqual(['off', -6, '세라를 붙잡지 못했다.', ERRAND.no]);
+      if (e.k === 'kept') { n++; expect([rel(w, 'me', 'sera'), w.log[0].text, q.say]).toEqual([9, '세라를 붙잡았다. 오늘은 함께 간다.', ERRAND.yes]); }
+      else expect([e.k, rel(w, 'me', 'sera'), w.log[0].text, q.say]).toEqual(['off', 6, '세라를 붙잡지 못했다.', ERRAND.no]);
     }
     return n / 100;
   };
@@ -193,4 +193,12 @@ test('빠진 날이 지나면 다음 날 다시 따라온다', () => {
   put(w, me(w)!, 'meadow', 5, 5);
   put(w, q, 'meadow', 6, 5);
   expect(crew(w).map((p) => p.id)).toEqual(['me', 'sera']);
+});
+test('사이가 얕은 동료를 붙잡아 정이 떨어지면 「함께 간다」 없이 떠난 것만 남는다', () => {
+  const { w } = due(1, 'buy', 'village', 10);
+  wait(w);
+  w.rel[pk('me', 'sera')] = 1;
+  answer(w, 'plead');
+  expect(w.party).toEqual([]);
+  expect(w.log.slice(0, 2).map((l) => l.text).some((t) => t.includes('함께 간다'))).toBe(false);
 });

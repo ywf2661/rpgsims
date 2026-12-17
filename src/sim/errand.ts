@@ -57,6 +57,7 @@ export function answer(w: World, c: 'wave' | 'plead'): void {
   const kept = rnd(w) < 0.3 + stat(w, 'cha') * 0.06 + rel(w, 'me', id) / 200;
   e.k = kept ? 'kept' : 'off';
   bond(w, 'me', id, kept ? -3 : -6);
+  if (!w.party.includes(id)) return; // 정이 떨어져 떠났다(일지는 떠날 때 남는다)
   say(p, kept ? ERRAND.yes : ERRAND.no, 3.2, 'me', -1);
   log(w, kept ? `${J(nameOf(id), '을', '를')} 붙잡았다. 오늘은 함께 간다.` : `${J(nameOf(id), '을', '를')} 붙잡지 못했다.`, ['me', id], -1);
 }
