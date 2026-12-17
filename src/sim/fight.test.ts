@@ -146,10 +146,10 @@ test('싸울 때 하는 말도 열네 자를 넘지 않는다', () => {
 test('시장에서 물약과 장비를 사면 세지고, 저장해도 남는다', () => {
   const w = createWorld(1, hero(['brave', 'kind']));
   w.t = 600;
-  w.gold = 225;
+  w.gold = 230;
   const f = w.furn.find((q) => q.kind === 'stall')!;
   const texts = () => choices(w, { f }).map((c) => c.text).filter((t) => !t.includes(' 옷 사기')); // 옷은 gear.test.ts에서 본다
-  expect(texts()).toEqual(['구경하기', '물약 사기 · 10닢', '새 무기 사기 · 60닢', '새 갑옷 사기 · 60닢']);
+  expect(texts()).toEqual(['구경하기', '물약 사기 · 15닢', '새 무기 사기 · 60닢', '새 갑옷 사기 · 60닢']);
   const hp = maxHp(w);
   for (const item of ['potion', 'weapon', 'armor'] as const) expect(order(w, { k: 'buy', f: f.id, item })).toBeNull();
   for (let i = 0; i < 60 && w.orders.length; i++) run(w, 1);
@@ -167,6 +167,24 @@ test('물약은 체력을 절반 채운다', () => {
   expect(drink(w)).toBe(true);
   expect([w.potion, w.hp]).toEqual([0, 5 + maxHp(w) / 2]);
   expect(drink(w)).toBe(false);
+});
+test('내가 위험하면 남은 물약을 알아서 마신다', () => {
+  const w = field(2, ['brave', 'kind'], [0]);
+  w.potion = 1;
+  w.hp = Math.floor(maxHp(w) / 4) + 2;
+  const f = w.foes[0];
+  Object.assign(me(w)!, { x: f.x + 0.8, z: f.z });
+  for (let i = 0; i < 200 && w.potion; i++) run(w, 0.1);
+  expect(w.potion).toBe(0);
+  expect(w.hp).toBeGreaterThan(maxHp(w) / 2);
+});
+test('물약이 없으면 마시지 않고 그대로 싸운다', () => {
+  const w = field(2, ['brave', 'kind'], [0]);
+  w.hp = Math.floor(maxHp(w) / 4) + 2;
+  const f = w.foes[0];
+  Object.assign(me(w)!, { x: f.x + 0.8, z: f.z });
+  expect(() => run(w, 6)).not.toThrow();
+  expect(w.potion).toBe(0);
 });
 test('직업마다 재주를 한 번은 쓰고, 혼자서도 이긴다', () => {
   const NAME: Record<Job, string> = { warrior: '막아서기', monk: '밀쳐내기', ranger: '꿰뚫기', rogue: '뒤치기', wizard: '불덩이', cleric: '치유' };

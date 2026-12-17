@@ -16,6 +16,7 @@ import { CROPS } from '../data/crops';
 import { bedOf, chore, choreWhy, cost, crops, sell, worth, type Chore } from './farm';
 import { builtOf, give, giveWhy, help, label, shop, type Gift } from './town';
 import { walkable } from './path';
+import { POTION, POTIONS } from './kit';
 import { DT, J, bond, gearOf, grid, hpOf, log, mate, maxHpOf, me, nameOf, rel, say, setHp, slot, type Foe, type Id, type Furn, type Person, type World } from './world';
 
 export type UseAct = 'sit' | 'eat' | 'sleep' | 'train' | 'work' | 'browse' | 'help';
@@ -37,8 +38,6 @@ export type Deal = 'meal' | 'gift' | 'ask' | 'argue' | 'part' | 'soothe'; // 사
 export type Target = { p: Person } | { f: Furn } | { exit: PlaceId } | { foe: Foe };
 
 const MAX = 4;
-const POTION = 10;
-const POTIONS = 3;
 const PRICE = [60, 150]; // 장비 단계마다
 const GOODS = { weapon: '무기', armor: '갑옷' };
 const price = (w: World, item: Item, id: Id = 'me') => (item === 'potion' ? POTION : PRICE[gearOf(w, id, item)] * (shop(w, 'smithy') ? 0.8 : 1));

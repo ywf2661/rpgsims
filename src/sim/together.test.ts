@@ -125,6 +125,22 @@ function danger(seed = 7): World {
   for (let i = 0; i < 200 && !w.plea; i++) run(w, 0.1);
   return w;
 }
+test('동료가 처음 위험하면 물약이 있어도 묻는 것이 먼저고, 그다음부터는 알아서 마신다', () => {
+  const w = field(7, ['dorga'], [5], ['kind', 'quiet']);
+  w.potion = 2;
+  order(w, { k: 'fight', foe: 5 });
+  go(w);
+  const d = who(w, 'dorga');
+  Object.assign(d, { x: w.foes[0].x - 1, z: w.foes[0].z });
+  w.mates.dorga = { lv: 1, xp: 0, hp: maxHpOf(w, 'dorga') * 0.27, hurt: 0 };
+  for (let i = 0; i < 200 && !w.plea; i++) run(w, 0.1);
+  expect([w.plea, w.potion]).toEqual(['dorga', 2]);
+  expect(answer(w, 'hold')).toBe(true);
+  w.mates.dorga!.hp = maxHpOf(w, 'dorga') * 0.27;
+  for (let i = 0; i < 200 && w.potion === 2; i++) run(w, 0.1);
+  expect([w.plea, w.potion]).toEqual([null, 1]);
+  expect(hpOf(w, 'dorga')).toBeGreaterThan(maxHpOf(w, 'dorga') / 2);
+});
 test('동료 체력이 4분의 1 아래로 떨어지면 시간이 멈추고 묻는다. 한 번 나갈 때 한 번만', () => {
   const w = danger();
   expect(w.plea).toBe('dorga');

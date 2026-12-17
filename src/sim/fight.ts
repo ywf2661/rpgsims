@@ -10,7 +10,7 @@ import { listed, wrap } from './tale';
 import { note } from './news';
 import { slewWith } from './wish';
 import { wear } from './kit';
-import { DT, J, bond, edgeOf, grid, has, hpOf, log, lvOf, mate, maxHp, maxHpOf, nameOf, pick, rnd, say, setHp, sheet, statOf, type Fight, type Foe, type Person, type Side, type World } from './world';
+import { DT, J, bond, edgeOf, grid, has, hpOf, log, lvOf, mate, maxHp, maxHpOf, nameOf, pick, rnd, say, setHp, sheet, statOf, type Fight, type Id, type Foe, type Person, type Side, type World } from './world';
 export { hpOf, lvOf, maxHp, maxHpOf, spawn } from './world';
 
 const SEE = 4.5; // 이 안에 들어오면 덤빈다(칸)
@@ -34,12 +34,15 @@ export function guard(w: World): boolean {
   return true;
 }
 // 물약 한 병이 체력을 절반 채운다
-export function drink(w: World): boolean {
-  if (!w.potion || w.hp >= maxHp(w)) return false;
+export function sip(w: World, id: Id): boolean {
+  if (!w.potion || hpOf(w, id) >= maxHpOf(w, id)) return false;
   w.potion--;
-  w.hp = Math.min(maxHp(w), w.hp + maxHp(w) / 2);
+  setHp(w, id, hpOf(w, id) + maxHpOf(w, id) / 2);
+  const p = w.people.find((q) => q.id === id);
+  if (p) pop(w, p.x, p.z, '물약', true);
   return true;
 }
+export const drink = (w: World) => sip(w, 'me'); // 화면의 물약 단추
 const mad = (w: World) => w.foes.filter((f) => f.mad);
 const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 const pop = (w: World, x: number, z: number, text: string, mine: boolean) => { w.pops.push({ x, z, text, mine }); if (w.pops.length > 12) w.pops.shift(); };
@@ -197,7 +200,9 @@ export function brawl(w: World, m: Person): boolean {
     pop(w, t.x, t.z, `-${n}`, true);
     if (!has(w, t, 'easy') && !F.guard) { s.hurtT = 0.25; s.cd += 0.15; } // 느긋하면 맞아도 안 끊긴다
     if (hpOf(w, t.id) > 0) {
-      if (t.id !== 'me' && !w.pled && hpOf(w, t.id) < maxHpOf(w, t.id) / 4) { w.plea = t.id as Npc; w.pled = true; return true; } // 멈추고 묻는다
+      if (hpOf(w, t.id) >= maxHpOf(w, t.id) / 4) continue;
+      if (t.id !== 'me' && !w.pled) { w.plea = t.id as Npc; w.pled = true; return true; } // 동료가 처음 위험하면 멈추고 묻는다
+      sip(w, t.id); // 그 밖에는 남은 물약을 알아서 마신다
       continue;
     }
     s.down = true;
