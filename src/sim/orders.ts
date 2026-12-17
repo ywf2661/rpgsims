@@ -8,7 +8,7 @@ import { BRING, DEAL } from '../data/lines';
 import { DOORS, PLACES, wild, type PlaceId } from '../data/places';
 import { go, stop, travel, walkTo } from './act';
 import { MEAL, WAGE, approach, browse, busy, canWork, metLately, serve, sleep, train, work } from './live';
-import { cheer, greet } from './react';
+import { cheer, feel, greet } from './react';
 import { GIFT, TREAT, dealt, dealWhy } from './deal';
 import { CROPS } from '../data/crops';
 import { bedOf, chore, choreWhy, cost, crops, sell, worth, type Chore } from './farm';
@@ -109,9 +109,11 @@ export function nameOfOrder(w: World, o: Order): string {
   }
   return o.k === 'walk' ? '걸어가기' : o.k === 'go' ? GO[o.to] : o.k === 'talk' ? `${nameOf(o.to)}에게 말 걸기` : NAME[o.act];
 }
+// 사람에게 하는 일의 낌새. 나머지는 ''
+const sense = (w: World, o: Order) => (o.k === 'talk' ? feel(w, o.to, 'talk') : o.k === 'deal' && o.d !== 'part' && o.d !== 'soothe' ? feel(w, o.to, o.d) : '');
 // 누른 것에 할 수 있는 일
-export function choices(w: World, t: Target): { text: string; order: Order; why: string | null }[] {
-  const add = (o: Order, text = nameOfOrder(w, o)) => [{ text, order: o, why: why(w, o) }];
+export function choices(w: World, t: Target): { text: string; order: Order; why: string | null; feel: string }[] {
+  const add = (o: Order, text = nameOfOrder(w, o)) => { const no = why(w, o); return [{ text, order: o, why: no, feel: no ? '' : sense(w, o) }]; };
   if ('exit' in t) return add({ k: 'go', to: t.exit });
   if ('foe' in t) return add({ k: 'fight', foe: t.foe.id }, w.fight ? '이 녀석부터 치기' : '싸우기');
   if ('p' in t) {

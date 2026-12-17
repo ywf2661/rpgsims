@@ -179,3 +179,17 @@ test('남이 쓰는 물건은 남이 쓰고 있다고 알린다', () => {
   f.by[0] = 'fin';
   expect(choices(w, { f })[0].why).toBe('다른 사람이 쓰고 있어요.');
 });
+test('배고픈 사람을 누르면 같이 밥 먹기에 낌새가 붙고, 못 하는 일에는 이유만 붙는다', () => {
+  const { w, m } = noon();
+  const q = w.people.find((p) => p.id === 'sera')!;
+  put(w, m, 'tavern', 3, 6);
+  put(w, q, 'tavern', 6, 6);
+  Object.assign(q, { food: 50, hidden: '' });
+  Object.assign(w, { arcs: [], gold: 40 });
+  w.rel[pk('me', 'sera')] = 0;
+  const of = (text: string) => choices(w, { p: q }).find((c) => c.text.startsWith(text))!;
+  expect(of('같이 밥 먹기').feel).toBe('느낌이 좋아요.');
+  expect(of('말 걸기').feel).toBe('');
+  w.gold = 0;
+  expect(of('같이 밥 먹기')).toMatchObject({ why: '은화가 모자라요.', feel: '' });
+});
