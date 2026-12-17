@@ -62,11 +62,11 @@ test('함께 겪은 일은 그 사람에게 꺼낸다. 고마운 일은 고맙�
   const w = quiet();
   told(w, ['me', 'dorga', 'sera'], [w, 'soup', 'me', { b: 'dorga' }], [w, 'hold', 'me', { b: 'sera' }]);
   chat(w, at(w, 'dorga'), at(w, 'me'), 1);
-  expect([at(w, 'dorga').say, at(w, 'me').later?.text]).toEqual(['그때 국 고마웠어', '뭘, 별거 아냐']);
+  expect([at(w, 'dorga').say, at(w, 'me').later?.text]).toEqual(['그때 스프 고마웠어', '뭘, 별거 아냐']);
   chat(w, at(w, 'sera'), at(w, 'me'), 1);
   expect([at(w, 'sera').say, at(w, 'me').later?.text]).toEqual(['버티라던 거 서운했어요', '미안해']);
   chat(w, at(w, 'dorga'), at(w, 'me'), 1);
-  expect(at(w, 'dorga').say).not.toBe('그때 국 고마웠어');
+  expect(at(w, 'dorga').say).not.toBe('그때 스프 고마웠어');
 });
 test('사이가 나쁘면 서운한 일만 꺼낸다', () => {
   const w = quiet();

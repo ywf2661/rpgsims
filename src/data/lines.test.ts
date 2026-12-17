@@ -40,3 +40,8 @@ test('먼저 하는 말은 묻거나 시키지 않고, 대답은 무엇에든 �
   for (const s of [...FOLK.flatMap((id) => TALK[id].good), ...Object.values(MINE).flatMap((t) => t.good)]) expect(s).not.toMatch(ask);
   for (const c of Object.values(CUE)) for (const s of c.yes) expect(s).not.toMatch(/그러게|그럼|역시|그건 그래|그렇지|그렇고말고|정말 그래/); // 남의 일에 맞다고 하면 이상하다
 });
+test('화면 글에 「국」이 없다', () => {
+  const all = [...Object.values(SOUP), BRING, ...Object.values(MINE).flatMap((t) => [...t.good, ...t.bad])];
+  for (const s of all) expect(s, s).not.toMatch(/(^|[^가-힣])국/);
+  expect(MINE.hot.good).not.toContain('오늘은 참았다, 진짜');
+});

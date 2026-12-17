@@ -23,9 +23,9 @@ function sick(friend: number | null): { w: World; id: Npc } {
   w.hp = 10;
   return { w, id };
 }
-const came = (w: World, id: Npc) => w.log.filter((l) => l.text === `${J(nameOf(id), '이', '가')} 국을 들고 찾아왔다.`).length;
+const came = (w: World, id: Npc) => w.log.filter((l) => l.text === `${J(nameOf(id), '이', '가')} 스프를 들고 찾아왔다.`).length;
 
-test('다치면 가장 친한 사람이 국을 들고 집에 온다. 사이가 10 오르고, 한 번 다친 동안 한 번만 온다', () => {
+test('다치면 가장 친한 사람이 스프를 들고 집에 온다. 사이가 10 오르고, 한 번 다친 동안 한 번만 온다', () => {
   const { w, id } = sick(40);
   while (hour(w) < 19 && !came(w, id)) run(w, 1);
   expect(came(w, id)).toBe(1);
@@ -62,11 +62,11 @@ function hurtMate(): World {
   Object.assign(d, { place: 'village', hidden: 'home' });
   return w;
 }
-test('다친 동료에게 국을 가져다주면 사이가 10 오르고 조금 낫는다. 한 번 다친 동안 한 번', () => {
+test('다친 동료에게 스프를 가져다주면 사이가 10 오르고 조금 낫는다. 한 번 다친 동안 한 번', () => {
   const w = hurtMate();
   expect(order(w, { k: 'soup', to: 'dorga' })).toBeNull();
-  for (let i = 0; i < 40 && !w.log.some((l) => l.text === '도르가에게 국을 가져다주었다.'); i++) run(w, 1);
-  expect(w.log[0].text).toBe('도르가에게 국을 가져다주었다.');
+  for (let i = 0; i < 40 && !w.log.some((l) => l.text === '도르가에게 스프를 가져다주었다.'); i++) run(w, 1);
+  expect(w.log[0].text).toBe('도르가에게 스프를 가져다주었다.');
   expect(rel(w, 'me', 'dorga')).toBeGreaterThanOrEqual(39);
   expect(w.mates.dorga!.hp).toBeGreaterThan(8);
   run(w, 10);

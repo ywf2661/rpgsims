@@ -39,7 +39,7 @@ export const MINE: Record<Trait, { good: string[]; bad: string[] }> = {
   kind: { good: ['밥은 같이 먹어야 맛있지', '나눠 먹으니까 더 맛있다', '서로 돕고 살아야지', '오늘은 좋은 하루였어'], bad: ['내가 더 잘할게', '화 풀었으면 좋겠어'] },
   talky: { good: ['할 말이 자꾸 생각나', '어제 재밌는 일 있었어', '할 얘기가 진짜 많아', '내가 또 말이 길었네'], bad: ['내 말 좀 들어 주지', '대답이라도 해 주지'] },
   quiet: { good: ['…날이 좋네', '…그냥 와 봤어', '여긴 조용해서 좋다', '별일은 없어'], bad: ['…할 말 없어', '…됐어'] },
-  hot: { good: ['답답한 건 못 참아', '오늘은 참았다, 진짜', '한판 붙고 싶네', '아, 속이 다 시원하다'], bad: ['지금 건드리지 마', '나 진짜 화났거든'] },
+  hot: { good: ['답답한 건 못 참아', '할 말은 해야 속이 풀려', '한판 붙고 싶네', '아, 속이 다 시원하다'], bad: ['지금 건드리지 마', '나 진짜 화났거든'] },
   easy: { good: ['천천히 하면 되지', '낮잠 자기 좋은 날이야', '뭐, 어떻게든 되겠지', '서두를 거 없잖아'], bad: ['뭐, 그럴 수도 있지', '나중에 얘기하자'] },
 };
 // 일이 있을 때 하는 말. yes·no: 사이가 좋을 때와 나쁠 때의 대답
@@ -86,11 +86,11 @@ export const FLEE = '안 되겠다, 도망가자!';
 export const BACK = '여기까지만 하자.';
 export const LOOT = '은화부터 챙기자!';
 // 병문안. SOUP: 다친 나에게 국을 들고 온 사람의 말, THANK: 내 대답, BRING: 다친 동료의 집 앞에서 내가 하는 말
-export const SOUP: Record<Npc, string> = { dorga: '국 가져왔다, 먹어라', miren: '국 좀 끓여 왔어요', sera: '따뜻할 때 드세요', fin: '공짜야, 먹어 둬', azel: '이 국 먹고 기운 내게', rowen: '국 드시고 얼른 나으세요' };
+export const SOUP: Record<Npc, string> = { dorga: '스프 가져왔다, 먹어라', miren: '스프 좀 끓여 왔어요', sera: '따뜻할 때 드세요', fin: '공짜야, 먹어 둬', azel: '이 스프 먹고 기운 내게', rowen: '스프 드시고 얼른 나으세요' };
 export const THANK = '고마워, 잘 먹을게';
 // 사이가 나빠진 동료가 투덜거리는 말과 떠나는 말
 export const SULK: Record<Npc, string> = { dorga: '요즘 좀 섭섭하다', miren: '요즘 좀 서운해요', sera: '저 좀 서운해요', fin: '요즘 좀 짜게 구네', azel: '요즘 좀 섭섭하구먼', rowen: '요즘 좀 서운하네요' };
 export const QUIT: Record<Npc, string> = { dorga: '더는 못 해 먹겠다', miren: '저는 여기까지예요', sera: '이제 그만할래요', fin: '난 빠질게, 잘 있어', azel: '이만 가 보겠네', rowen: '이만 헤어져요' };
 // 은화를 나눌 때 서운한 동료의 말
 export const GRUMBLE: Record<Npc, string> = { dorga: '이게 다냐?', miren: '조금 서운하네요', sera: '저도 애썼는데요', fin: '내 몫은 어디 갔어?', azel: '인심 한번 박하구먼', rowen: '좀 아쉽네요' };
-export const BRING = '국 가져왔어';
+export const BRING = '스프 가져왔어';

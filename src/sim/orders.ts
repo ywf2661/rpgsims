@@ -27,7 +27,7 @@ export type Order =
   | { k: 'farm'; f: number; d: Chore } // 밭일
   | { k: 'sell'; f: number } // 거둔 것 모두 팔기
   | { k: 'give'; f: number; what: Gift } // 곳간에 보태기
-  | { k: 'soup'; to: Npc }; // 다친 동료에게 국 가져다주기
+  | { k: 'soup'; to: Npc }; // 다친 동료에게 스프 가져다주기
 export type Item = 'potion' | 'weapon' | 'armor';
 export type Deal = 'meal' | 'gift' | 'ask' | 'argue' | 'part' | 'soothe'; // 사람에게 하는 일
 export type Target = { p: Person } | { f: Furn } | { exit: PlaceId } | { foe: Foe };
@@ -93,7 +93,7 @@ function why(w: World, o: Order): string | null {
 }
 export function nameOfOrder(w: World, o: Order): string {
   if (o.k === 'fight') return `${J(FOES[w.foes.find((f) => f.id === o.foe)?.kind ?? 'slime'].name, '과', '와')} 싸우기`;
-  if (o.k === 'soup') return `${nameOf(o.to)}에게 국 가져다주기`;
+  if (o.k === 'soup') return `${nameOf(o.to)}에게 스프 가져다주기`;
   if (o.k === 'give') return o.what === 'coin' ? '곳간에 은화 보태기' : '곳간에 거둔 것 보태기';
   if (o.k === 'sell') return '거둔 것 모두 팔기';
   if (o.k === 'farm') { const c = furn(w, o.f) && bedOf(w, furn(w, o.f)!)?.crop; return o.d === 'dig' ? '밭 일구기' : o.d === 'again' ? '거두고 다시 심기' : o.d === 'reap' ? `${c ? `${CROPS[c].name} ` : ''}거두기` : `${CROPS[o.d].name} 심기`; }
@@ -146,7 +146,7 @@ export function choices(w: World, t: Target): { text: string; order: Order; why:
   if (!act) return [];
   const o: Order = { k: 'use', f: t.f.id, act };
   if (t.f.kind === 'stall') return [...add(o), ...sells, ...buys(['potion', 'weapon', 'armor'])];
-  return add(o, t.f.kind === 'counter' ? `밥 사 먹기 · ${MEAL}닢` : t.f.kind === 'board' ? `두 시간 일하고 ${WAGE}닢 받기` : t.f.kind === 'pot' ? '국 떠먹기' : undefined);
+  return add(o, t.f.kind === 'counter' ? `밥 사 먹기 · ${MEAL}닢` : t.f.kind === 'board' ? `두 시간 일하고 ${WAGE}닢 받기` : t.f.kind === 'pot' ? '스프 떠먹기' : undefined);
 }
 
 // 지도에서 고를 수 있는 곳. 가 본 곳만 가고, 던전 2층은 걸어서만 간다
@@ -221,7 +221,7 @@ function bring(w: World, id: Npc): void {
   o.soup = o.hurt;
   bond(w, 'me', id, 10);
   setHp(w, id, hpOf(w, id) + maxHpOf(w, id) / 4);
-  log(w, `${nameOf(id)}에게 국을 가져다주었다.`, ['me', id], 1);
+  log(w, `${nameOf(id)}에게 스프를 가져다주었다.`, ['me', id], 1);
   note(w, 'soup', 'me', { b: id });
 }
 function begin(w: World, p: Person, o: Order): boolean {

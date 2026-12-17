@@ -127,17 +127,17 @@ test('아주 친한 둘은 붙어 다니고 일지에 남는다', () => {
   expect(pal).toBeGreaterThan(0.5);
   expect(pal - just).toBeGreaterThan(0.12);
 }, 60_000);
-test('붙어 다니는 둘 가운데 한 사람이 다치면 다른 사람이 국을 들고 간다. 한 번뿐이다', () => {
+test('붙어 다니는 둘 가운데 한 사람이 다치면 다른 사람이 스프를 들고 간다. 한 번뿐이다', () => {
   const w = two('sera', 'rowen', 55, 'village', 10);
   run(w, 0.5);
   mate(w, 'rowen').hurt = w.t + 600;
   Object.assign(at(w, 'rowen'), { hidden: 'home' });
   run(w, 60);
-  expect(texts(w)).toContain('세라가 다친 로웬에게 국을 가져다줬다.');
+  expect(texts(w)).toContain('세라가 다친 로웬에게 스프를 가져다줬다.');
   expect(w.news.some((n) => n.k === 'soup' && n.a === 'sera' && n.b === 'rowen')).toBe(true);
   w.mates.rowen!.hurt = w.t + 600;
   run(w, 60);
-  expect(texts(w).filter((s) => s.includes('국을 가져다줬다')).length).toBe(1);
+  expect(texts(w).filter((s) => s.includes('스프를 가져다줬다')).length).toBe(1);
 });
 test('말은 모두 14자에 든다', () => {
   for (const set of Object.values(LINES)) for (const s of Object.values(set)) expect(s.length, s).toBeLessThanOrEqual(14);

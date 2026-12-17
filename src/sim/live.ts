@@ -364,7 +364,7 @@ function bring(w: World, q: Person, m: Person): void {
   w.ties.push({ a: q.id, b: 'me', d: 10 });
   heal(w, maxHp(w) / 4);
   m.food = Math.min(100, m.food + 40);
-  log(w, `${J(nameOf(q.id), '이', '가')} 국을 들고 찾아왔다.`, [q.id, 'me'], 1);
+  log(w, `${J(nameOf(q.id), '이', '가')} 스프를 들고 찾아왔다.`, [q.id, 'me'], 1);
   note(w, 'soup', q.id, { b: 'me' });
 }
 

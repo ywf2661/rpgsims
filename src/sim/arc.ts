@@ -37,7 +37,7 @@ const END: Record<Voice, string> = { ban: '됐어, 말을 말자', yo: '이제 �
 const SORRY: Record<Voice, string> = { ban: '내가 심했어, 미안', yo: '제가 심했어요', old: '내가 심했네, 미안하네' };
 const FORGIVE: Record<Voice, string> = { ban: '나도 미안해', yo: '저도 미안해요', old: '나도 미안하네' };
 const HEED: Record<Voice, string> = { ban: '알았어, 풀게', yo: '네, 풀어 볼게요', old: '허허, 그러지' };
-const SOUP: Record<Voice, string> = { ban: '국 끓여 왔어', yo: '국 끓여 왔어요', old: '국을 좀 끓여 왔네' };
+const SOUP: Record<Voice, string> = { ban: '스프 끓여 왔어', yo: '스프 끓여 왔어요', old: '스프를 좀 끓여 왔네' };
 export const LINES = { OPEN, BACK, END, SORRY, FORGIVE, HEED, SOUP };
 
 export const arcOf = (w: World, k: ArcK, a: Id, b: Id) => w.arcs.find((x) => x.k === k && ((x.a === a && x.b === b) || (x.a === b && x.b === a)));
@@ -123,7 +123,7 @@ function soup(w: World, x: Arc, p: Person, id: Npc): boolean {
     if (x.step !== 'on') return;
     x.step = 'fed';
     say(p, SOUP[v(p.id as Npc)], 3.2, null, 1);
-    log(w, `${I(nameOf(p.id))} 다친 ${nameOf(id)}에게 국을 가져다줬다.`, [p.id, id], 1);
+    log(w, `${I(nameOf(p.id))} 다친 ${nameOf(id)}에게 스프를 가져다줬다.`, [p.id, id], 1);
     note(w, 'soup', p.id, { b: id });
     bond(w, p.id, id, 5);
     mate(w, id).hp += 10;

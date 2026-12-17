@@ -37,7 +37,7 @@ const GOSSIP: Record<NewsK, (n: Who) => string[]> = {
   fell: ({ A }) => [`${I(A)} 싸우다 쓰러졌대`, `${I(A)} 쓰러졌대`],
   hold: ({ A, B }) => [`${A} 탓에 ${I(B)} 다쳤대`, `${I(B)} 버티다 쓰러졌대`, `${I(B)} 크게 다쳤대`],
   cover: ({ A, B }) => [`${I(A)} ${J(B, '을', '를')} 감싸 줬대`, `${I(A)} 대신 막아 줬대`],
-  soup: ({ A, B }) => [`${I(A)} ${B} 병문안 갔대`, `${I(A)} 국을 갖다줬대`],
+  soup: ({ A, B }) => [`${I(A)} ${B} 병문안 갔대`, `${I(A)} 스프를 갖다줬대`],
   gift: ({ A, B }) => [`${I(A)} ${B}한테 선물했대`, `${I(A)} 선물을 줬대`],
   keep: ({ A }) => [`${I(A)} 은화를 다 가졌대`, `${I(A)} 돈을 다 가졌대`],
   even: ({ A }) => [`${I(A)} 번 돈을 나눠 줬대`, `${I(A)} 돈을 나눴대`],
@@ -62,7 +62,7 @@ const RUMOR: Partial<Record<NewsK, (n: Who) => string>> = {
   hold: ({ B }) => `내가 버티라고 해서 ${I(B)} 쓰러졌다는`,
   keep: () => '내가 번 은화를 다 가졌다는',
   cover: ({ B }) => `내가 ${J(B, '을', '를')} 감싸 줬다는`,
-  soup: ({ B }) => `내가 ${B}에게 국을 가져다줬다는`,
+  soup: ({ B }) => `내가 ${B}에게 스프를 가져다줬다는`,
   even: () => '내가 번 은화를 똑같이 나눴다는',
   gift: ({ B }) => `내가 ${B}에게 선물했다는`,
   boss: ({ F }) => `내가 ${J(F, '을', '를')} 잡았다는`,
@@ -70,7 +70,7 @@ const RUMOR: Partial<Record<NewsK, (n: Who) => string>> = {
   calm: ({ B, C }) => (C ? `내가 ${J(B, '과', '와')} ${J(C, '을', '를')} 화해시켰다는` : '내가 둘을 화해시켰다는'),
 };
 // 다시 꺼내는 말과 그 대답
-const THANKS: Partial<Record<NewsK, string>> = { calm: '달래 줘서 고마웠어', help: '도와줘서 고마웠어', soup: '그때 국 고마웠어', gift: '선물 잘 쓰고 있어', cover: '막아 줘서 고마웠어', even: '나눠 줘서 고마웠어', treat: '밥 사 줘서 고마웠어' };
+const THANKS: Partial<Record<NewsK, string>> = { calm: '달래 줘서 고마웠어', help: '도와줘서 고마웠어', soup: '그때 스프 고마웠어', gift: '선물 잘 쓰고 있어', cover: '막아 줘서 고마웠어', even: '나눠 줘서 고마웠어', treat: '밥 사 줘서 고마웠어' };
 const GRUDGE: Partial<Record<NewsK, string>> = { hold: '버티라던 거 서운했어', keep: '은화 일은 좀 서운해', side: '편 안 들어 줘서 서운해', snap: '그때 그 말 서운했어' };
 // "…어"를 말투에 맞춘다(서운해 → 서운해요, 서운하네)
 const speakAs = (s: string, v: Voice) => (v === 'ban' ? s : v === 'yo' ? `${s}요` : s.endsWith('해') ? `${s.slice(0, -1)}하네` : `${s.slice(0, -1)}네`);
