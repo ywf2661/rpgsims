@@ -2,6 +2,8 @@
 import { CROPS, type Crop } from '../data/crops';
 import { find, go, travel } from './act';
 import { add, cropGood, give, shop } from './town';
+import { marked } from './event';
+import { SLIME } from '../data/events';
 import { J, has, hour, log, pick, rnd, type Act, type Furn, type Person, type World } from './world';
 
 export type Bed = { crop: Crop | null; ripe: number; seed: Crop | null }; // ripe: 다 자라는 때(t), seed: 씨를 남긴 작물(다시 심을 때 공짜)
@@ -31,6 +33,7 @@ export function choreWhy(w: World, f: Furn, d: Chore): string | null {
   if (d === 'dig' ? b : !b) return d === 'dig' ? '벌써 일군 밭이에요.' : '아직 안 일군 땅이에요.';
   if (b && (d === 'reap' || d === 'again')) return !b.crop ? '거둘 것이 없어요.' : ready(w, b) ? null : left(w, b);
   if (b?.crop) return '벌써 무언가 자라고 있어요.';
+  if (marked(w, 'dug', (m) => m.bed === index(w, f))) return SLIME.dug;
   return w.gold < cost(w, f, d) ? '은화가 모자라요.' : null;
 }
 // 걸어가서 한다. 은화는 일을 마칠 때 내고, 하다가 그만두면 아무것도 바뀌지 않는다
@@ -84,7 +87,7 @@ export function tend(w: World, p: Person): [score: number, name: string, act: ()
   const h = hour(w);
   if (p.place === 'village' && worth(w)) return [[50, '', () => (has(w, p, 'kind') ? give(w, p, 'crop') : sell(w, p))]];
   if (h < 8 || h >= 17) return [];
-  const todo = w.furn.filter((f) => { const b = f.kind === 'plot' && bedOf(w, f); return b && (b.crop ? ready(w, b) : b.seed); });
+  const todo = w.furn.filter((f) => { const b = f.kind === 'plot' && bedOf(w, f); return b && (b.crop ? ready(w, b) : b.seed && !choreWhy(w, f, b.seed)); });
   if (!todo.length) return [];
   if (p.place !== 'farm') return [[45 + rnd(w) * 15, '', () => travel(w, p, 'farm')]];
   return [[70, '', () => chore(w, p, todo[0], bedOf(w, todo[0])!.crop ? 'again' : bedOf(w, todo[0])!.seed!)]];

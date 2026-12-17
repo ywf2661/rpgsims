@@ -2,6 +2,7 @@
 import * as T from 'three';
 import { CROPS } from '../data/crops';
 import { PLACES } from '../data/places';
+import { marked } from '../sim/event';
 import { center, type Furn, type World } from '../sim/world';
 import type { Models } from './models';
 import { pad } from './meadow';
@@ -79,17 +80,27 @@ export function buildField(m: Models, w: World): Stage {
       plots.forEach((p, i) => {
         const b = w.farm.beds[i];
         const grown = b?.crop ? Math.max(0, Math.min(STEPS, Math.floor(STEPS * (1 - (b.ripe - w.t) / (CROPS[b.crop].days * 1440))))) : 0;
-        const look = b ? `${b.crop}${grown}` : 'wild';
+        const dug = marked(w, 'dug', (m) => m.bed === i);
+        const look = !b ? 'wild' : dug ? 'dug' : `${b.crop}${grown}`;
         if (look === p.look) return;
         p.look = look;
         p.g.clear();
         if (!b) return wild(p.g, p.f);
         box(2.8, 0.1, 3.8, 0, 0.05, 0, soil, p.g);
+        if (dug) return torn(p.g, p.f); // 슬라임이 파헤친 흙
         for (const x of [-0.9, 0, 0.9]) box(0.5, 0.12, 3.6, x, 0.12, 0, ridge, p.g);
         if (b.crop) GROW[b.crop](p.g, grown / STEPS);
       });
     },
   };
+  // 파헤친 뙈기: 고랑이 무너지고 흙덩이가 흩어져 있다
+  function torn(g: T.Group, f: Furn): void {
+    for (let i = 0; i < 14; i++) {
+      const o = put(g, ball, i % 3 ? ridge : soil, Math.sin(i * 2.7 + f.id) * 1.1, 0.12, Math.cos(i * 3.9 + f.id) * 1.6, 0.18 + (i % 4) * 0.05, 0.1, 0.16 + (i % 3) * 0.05);
+      o.rotation.y = i;
+    }
+    for (let i = 0; i < 4; i++) put(g, ball, leaf, Math.sin(i * 5.1) * 1, 0.13, Math.cos(i * 2.3) * 1.5, 0.12, 0.04, 0.2); // 뜯긴 잎
+  }
   // 아직 안 일군 땅: 거친 풀과 말뚝에 건 팻말
   function wild(g: T.Group, f: Furn): void {
     box(2.8, 0.04, 3.8, 0, 0.02, 0, rough, g);

@@ -1,9 +1,12 @@
 // 사고 넷: 일마다 언제 벌어지는지, 어디서, 무엇을 고르고, 어떻게 끝나는지. 흐름은 event.ts가 맡는다
-import { DRY, EASY, SAY } from '../data/events';
+import { CROPS, type Crop } from '../data/crops';
+import { DRY, EASY, SAY, SLIME } from '../data/events';
 import { GATE } from '../data/places';
 import { go, seat, travel, walkTo } from './act';
 import { KINDS, finish, odds } from './event';
-import { center, hour, log, pick, rnd, stat, type Anim, type Person, type World } from './world';
+import { crops } from './farm';
+import { FOLK, type Npc } from '../data/folk';
+import { J, bond, center, hour, log, nameOf, pick, rel, rnd, stat, type Anim, type Person, type World } from './world';
 
 type Want = [score: number, name: string, act: () => boolean];
 const say = (w: World, lines: string[], tone: -1 | 0 | 1) => log(w, pick(w, lines), ['me'], tone);
@@ -53,6 +56,52 @@ KINDS.dry = {
     tavern(w, ok ? 'tea' : 'sour');
   },
   auto: (w) => { say(w, SAY.dry.end.auto, 0); tavern(w, 'sour'); },
+};
+// ── 슬라임이 밭을 먹는다 ──
+const DUG = 2 * 1440; // 파헤친 뙈기를 못 쓰는 동안
+const SUPPER = 8; // 친구에게 사는 저녁값
+const FRIEND = 25; // 친구 이상
+const growing = (w: World) => w.farm.beds.findIndex((b) => !!b?.crop && w.t < b.ripe);
+const bait = (w: World): Crop | undefined => crops.find((c) => w.farm.bag[c] > 0);
+const friend = (w: World): Npc | undefined => FOLK.filter((id) => rel(w, 'me', id) >= FRIEND).sort((a, b) => rel(w, 'me', b) - rel(w, 'me', a))[0];
+const quick = (w: World) => (stat(w, 'dex') > stat(w, 'str') ? 'dex' : 'str');
+// 그 뙈기의 작물을 잃고 이틀 동안 파헤쳐져 있다
+function dig(w: World, bed: number): void {
+  const b = w.farm.beds[bed];
+  if (b) b.crop = null;
+  w.ev.marks.push({ k: 'dug', until: w.t + DUG, bed });
+}
+KINDS.slime = {
+  mood: 'bad', say: SAY.slime,
+  weight: (w) => (w.farm.beds.filter(Boolean).length >= 2 && growing(w) >= 0 ? 1 : 0),
+  spot: (w) => {
+    const bed = growing(w);
+    const f = w.furn.filter((q) => q.kind === 'plot')[bed];
+    if (!f) return null;
+    const [x, z] = center(f);
+    return { place: f.place, x, z, bed };
+  },
+  title: (w) => { const c = w.farm.beds[w.ev.on?.bed ?? 0]?.crop; return [SLIME.title, SLIME.more(c ? CROPS[c].name : '')]; },
+  choices: SLIME.choices,
+  why: (w, c) => (c === 'lure' && !bait(w) ? SLIME.crop : c === 'call' ? (!friend(w) ? SLIME.friend : w.gold < SUPPER ? SLIME.gold : null) : null),
+  hint: (w, c) => (c === 'chase' ? EASY[quick(w)] : c === 'lure' ? SLIME.lure : SLIME.call(J(nameOf(friend(w) ?? 'fin'), '이', '가'))),
+  pose: (c) => (c === 'chase' ? 'run' : c === 'lure' ? 'kneel' : 'talk'),
+  act: (w, c) => {
+    const e = SAY.slime.end;
+    const bed = w.ev.on?.bed ?? 0;
+    if (c === 'chase') {
+      const ok = rnd(w) < odds(stat(w, quick(w)));
+      if (!ok) dig(w, bed);
+      say(w, ok ? e.chase : e.lost, ok ? 1 : -1);
+      return;
+    }
+    if (c === 'lure') { w.farm.bag[bait(w)!]--; say(w, e.lure, 1); return; }
+    const id = friend(w)!;
+    w.gold -= SUPPER;
+    bond(w, 'me', id, 6);
+    log(w, pick(w, e.call).replace('{A}', nameOf(id)), ['me', id], 1);
+  },
+  auto: (w) => { dig(w, w.ev.on?.bed ?? 0); say(w, SAY.slime.end.auto, -1); },
 };
 // 술이 떨어진 날 저녁(18~22시) 주점에 있는 마을 사람의 몸짓
 export function evening(w: World, p: Person): Want[] {

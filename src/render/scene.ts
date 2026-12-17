@@ -230,6 +230,23 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
   function scrap(id: number, o: Mob): void { sc.remove(o.root); o.dispose(); o.tag.remove(); mobs.delete(id); }
   const DIE = 1.6; // 쓰러지는 동작을 보여 주고 땅으로 꺼지는 시간
   let time = 0;
+  // 밭에 몰려든 슬라임(뜻밖의 일). 낌새에는 하나, 벌어지면 셋이 뙈기 위를 맴돈다
+  const pests: Beast[] = [];
+  let crawl = 0;
+  function drawPests(w: World, dt: number, run: boolean): void {
+    const on = w.ev.on;
+    const n = place === 'farm' && on?.k === 'slime' && on.place === 'farm' ? (on.step === 'hint' ? 1 : 3) : 0;
+    while (pests.length > n) { const b = pests.pop()!; sc.remove(b.root); b.dispose(); }
+    while (pests.length < n) { const b = beast('slime', kits); b.walk(true); b.update(pests.length * 0.37); sc.add(b.root); pests.push(b); }
+    if (!on || !n) return;
+    if (run) crawl += dt;
+    pests.forEach((b, i) => {
+      const a = crawl * 0.5 + (i * Math.PI * 2) / 3;
+      b.root.position.set(on.x + Math.cos(a) * 0.9, 0, on.z + Math.sin(a) * 1.4);
+      b.root.rotation.y = -a;
+      if (run) b.update(dt);
+    });
+  }
   function drawFoes(w: World, dt: number, run: boolean): void {
     if (run) time += dt;
     const here = wild(place);
@@ -404,6 +421,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
       drawCamera(to, look.target(w), dt);
       drawPeople(w, dt, run);
       drawFoes(w, dt, run);
+      drawPests(w, dt, run);
       drawTies(w);
       drawLight(w);
       stages[to]!.update(w, my, dt);

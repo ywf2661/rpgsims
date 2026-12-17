@@ -9,7 +9,8 @@ import { blocked, choose, hint, options, title } from './den';
 import { KINDS, marked, type EvK } from './event';
 import { evening } from './mishap';
 import { run } from './testkit';
-import { createWorld, hour, me, type Person, type World } from './world';
+import { choreWhy, tend } from './farm';
+import { createWorld, hour, me, pk, rel, type Person, type World } from './world';
 
 const put = (w: World, p: Person, place: PlaceId, x: number, z: number) => { stop(w, p); Object.assign(p, { place, x: x + 0.5, z: z + 0.5, hidden: '' }); };
 const who = (w: World, id: Npc) => w.people.find((p) => p.id === id)!;
@@ -128,4 +129,69 @@ test('낌새: 곁에 있는 마을 사람이 한마디 하고, 벌어지면 일�
   expect(SAY[k].cue).toContain(who(w, 'fin').say);
   for (let n = 0; n < 200 && w.ev.on!.step === 'hint'; n++) run(w, 0.1);
   expect(SAY[k].start).toContain(w.log[0].text);
+});
+
+// ── 슬라임이 밭을 먹는다 ──
+// 당근이 자라는 뙈기 하나와 빈 뙈기 하나
+const fields = (w: World) => { w.farm.beds = [{ crop: 'carrot', ripe: w.t + 2000, seed: 'carrot' }, { crop: null, ripe: 0, seed: null }, null]; };
+const plot = (w: World) => w.furn.filter((f) => f.kind === 'plot')[0];
+test('슬라임: 일군 뙈기 둘에 자라는 것이 있어야 벌어지고, 자라는 뙈기 앞에서 묻는다', () => {
+  const w = createWorld(1, { ...DRAFT, name: '나린' });
+  expect(KINDS.slime!.weight(w)).toBe(0);
+  w.farm.beds = [{ crop: null, ripe: 0, seed: null }, { crop: null, ripe: 0, seed: null }, null];
+  expect(KINDS.slime!.weight(w)).toBe(0);
+  fields(w);
+  expect(KINDS.slime!.weight(w)).toBe(1);
+  const v = asked('slime', undefined, 1, fields);
+  expect(v.ev.on).toMatchObject({ place: 'farm', bed: 0 });
+  expect(title(v)).toEqual(['슬라임이 밭을 먹고 있어요.', '당근 밭이 위험해요.']);
+  expect(options(v)).toEqual({ chase: '직접 쫓아낸다', lure: '거둔 것으로 꾀어낸다', call: '친구를 불러 함께 쫓는다' });
+  expect(blocked(v, 'lure' as never)).toBe('거둔 것이 없어요.');
+  expect(blocked(v, 'call' as never)).toBe('친구가 없어요.');
+  v.rel[pk('me', 'fin')] = 30;
+  v.gold = 5;
+  expect(blocked(v, 'call' as never)).toBe('은화가 모자라요.');
+  v.hero!.stats.dex = 6;
+  expect(hint(v, 'chase' as never)).toBe('민첩하면 쉬워요.');
+  expect(hint(v, 'call' as never)).toBe('핀이 도와줘요. 저녁값 8닢이 들어요.');
+});
+test('슬라임: 쫓다가 놓치면 그 뙈기의 작물을 잃고 이틀 동안 못 심는다', () => {
+  const got = new Set<boolean>();
+  for (let s = 1; s <= 12; s++) {
+    const w = asked('slime', undefined, s, fields);
+    settle(w, 'chase');
+    const kept = !!w.farm.beds[0]!.crop;
+    got.add(kept);
+    expect(SAY.slime.end[kept ? 'chase' : 'lost']).toContain(w.log[0].text);
+    if (kept) continue;
+    expect(marked(w, 'dug', (m) => m.bed === 0)).toBe(true);
+    expect(choreWhy(w, plot(w), 'wheat')).toBe('슬라임이 파헤쳐서 이틀 동안 못 심어요.');
+    w.t += 2 * 1440;
+    expect(choreWhy(w, plot(w), 'wheat')).toBeNull();
+  }
+  expect(got).toEqual(new Set([true, false]));
+});
+test('슬라임: 거둔 것으로 꾀어내면 하나가 줄고, 친구를 부르면 8닢으로 저녁을 사고 사이가 오른다', () => {
+  const w = asked('slime', undefined, 1, (v) => { fields(v); v.farm.bag.pumpkin = 2; });
+  settle(w, 'lure');
+  expect(w.farm.bag.pumpkin).toBe(1);
+  expect(w.farm.beds[0]!.crop).toBe('carrot');
+  expect(SAY.slime.end.lure).toContain(w.log[0].text);
+  const v = asked('slime', undefined, 1, (x) => { fields(x); x.rel[pk('me', 'fin')] = 30; });
+  const gold = v.gold;
+  settle(v, 'call');
+  expect(v.gold).toBe(gold - 8);
+  expect(rel(v, 'me', 'fin')).toBeGreaterThanOrEqual(35.9);
+  expect(v.farm.beds[0]!.crop).toBe('carrot');
+  expect(SAY.slime.end.call.map((s) => s.replace('{A}', '핀'))).toContain(v.log.find((l) => l.text.includes('핀'))!.text);
+});
+test('슬라임: 이웃이 수습하면 그 뙈기의 작물을 잃는다. 놔두는 밭일도 파헤친 뙈기는 건너뛴다', () => {
+  const w = asked('slime', undefined, 1, fields);
+  w.ask = null;
+  w.t += 181;
+  run(w, 0.1);
+  expect(SAY.slime.end.auto).toContain(w.log[0].text);
+  expect(w.farm.beds[0]!.crop).toBeNull();
+  expect(marked(w, 'dug', (m) => m.bed === 0)).toBe(true);
+  expect(tend(w, me(w)!).length).toBe(0);
 });

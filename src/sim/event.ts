@@ -103,7 +103,7 @@ export function stir(w: World): void {
     if (w.t >= on.t + (on.far ? FAR : ACT)) settle(w, K, on.pick!);
     return;
   }
-  if (w.t >= on.t + WAIT) { e.on = null; K.auto(w); bonds(w, helpers(w, on)); return; }
+  if (w.t >= on.t + WAIT) { K.auto(w); e.on = null; bonds(w, helpers(w, on)); return; } // act와 auto는 w.ev.on을 읽을 수 있다
   if (!w.ask && !w.plea && !w.fight && !asleep(m) && m.place === on.place && dist(m, on) <= NEAR) w.ask = 'event';
 }
 // 고른 대로 수습을 시작한다. 지금 고를 수 없는 것이면 false
@@ -127,8 +127,8 @@ export function finish(w: World): void {
 }
 function settle(w: World, K: Kind, c: string): void {
   const on = w.ev.on!;
-  w.ev.on = null;
   K.act(w, c);
+  w.ev.on = null;
   add(w, GOOD);
   bonds(w, ['me', ...helpers(w, on)]);
 }
