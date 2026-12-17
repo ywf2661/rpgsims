@@ -6,6 +6,8 @@ import { KINDS } from '../data/furniture';
 import { GOALS, JOBS, NEEDS, STATS, TRAITS, keys, type Goal, type Need } from '../data/hero';
 import { wearOf } from '../data/looks';
 import { lookPanel } from './looks';
+import { prepPanel } from './prep';
+import { WEAR, type Pack } from '../sim/kit';
 import { PLACES, wild } from '../data/places';
 import type { View } from '../render/scene';
 import type { Saves } from '../save';
@@ -18,13 +20,15 @@ import { label, status } from '../sim/town';
 import { mind } from '../sim/wish';
 import { mood } from '../sim/react';
 import { atlas, cancel, choices, nameOfOrder, order, walkHere, type Target } from '../sim/orders';
-import { J, clock, level, me, nameOf, rel, sheet, stat, type World } from '../sim/world';
+import { J, clock, level, me, nameOf, rel, sheet, stat, wornOf, type World } from '../sim/world';
 import { el, refill, tabs } from './el';
 
 const LOW = 25;
 const COMPLAINT: Record<Need, string> = { food: '배가 고파요', sleep: '졸려요', social: '외로워요' };
 const SPEEDS = [['멈춤', 0], ['보통', 1.5], ['빨리', 3]] as const; // 보통은 실제 1초에 4분 반이 흐른다
 const GEAR = ['기본', '새것', '최고급'];
+// 남은 칸에 따라 닳은 정도
+const tired = (left: number) => (left >= WEAR ? '' : left >= 3 ? '(조금 닳음)' : left >= 1 ? '(많이 닳음)' : '(다 닳음)');
 type Tab = 'map' | 'log' | 'info';
 const morning = (w: World) => Math.floor((w.t - 8 * 60) / 1440);
 
@@ -119,6 +123,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
   }
   function open(x: number, y: number, title: string, note: string, t: Target, more = '', feeling = ''): void {
     const list = el('div', { className: 'menu', role: 'menu' }, el('p', {}, el('b', {}, title), note ? el('small', {}, note) : null), feeling ? el('p', { className: 'mind' }, el('small', {}, feeling)) : null, more ? el('p', { className: 'mind' }, el('small', {}, more)) : null,
+      'f' in t && t.f.kind === 'stall' ? el('button', { type: 'button', role: 'menuitem', onclick: () => { close(); prep('stall'); } }, '던전 준비하기') : null,
       ...choices(w, t).map((c) => el('button', { type: 'button', role: 'menuitem', disabled: !!c.why, onclick: () => { close(); give(order(w, c.order)); } }, c.text, c.why || c.feel ? el('small', {}, c.why || c.feel) : null)),
       'p' in t ? el('button', { type: 'button', role: 'menuitem', onclick: () => { close(); view.follow(t.p.id); } }, '따라가며 보기') : null);
     menu = el('div', { className: 'veil' }, list);
@@ -127,6 +132,19 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     list.style.left = `${Math.max(8, Math.min(innerWidth - list.offsetWidth - 8, x + 10))}px`;
     list.style.top = `${Math.max(8, Math.min(innerHeight - list.offsetHeight - 8, y - list.offsetHeight / 2))}px`;
     list.querySelector('button')?.focus({ preventScroll: true });
+  }
+  // 던전 준비. 시장에서 사고, 지도에서 열었으면 그다음 던전으로 간다
+  function prep(from: 'stall' | 'map'): void {
+    const stall = w.furn.find((f) => f.kind === 'stall')!;
+    const list = prepPanel(w, from, (p: Pack | null, go: boolean) => {
+      close();
+      const no = p ? order(w, { k: 'prep', f: stall.id, pack: p }) : null;
+      give(no ?? (go ? order(w, { k: 'go', to: 'cave1' }) : null));
+    });
+    menu = el('div', { className: 'veil' }, list);
+    menu.onpointerdown = (e) => { if (e.target === menu) { e.preventDefault(); close(); } };
+    root.append(menu);
+    list.querySelector<HTMLButtonElement>('[data-k="buy"]:not(:disabled), [data-k="go"], [data-k="no"]')?.focus({ preventScroll: true });
   }
   // 마을 살림: 지금 얼마나 컸고 무엇을 하면 되는지
   function ledger(): void {
@@ -245,7 +263,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     if (last && changed('log', `${w.log.length}${last.day}${last.at}${last.text}`)) journal.replaceChildren(...w.log.map((l) => el('li', { className: l.tone > 0 ? 'good' : l.tone < 0 ? 'bad' : '' }, el('small', {}, `${l.day}일째 ${l.at}`), l.text)));
     if (tab === 'map') {
       const a = atlas(w);
-      if (changed('map', a.map((x) => x.to + x.why).join())) map.replaceChildren(...a.map(({ to, why }) => el('li', {}, el('button', { type: 'button', disabled: !!why, onclick: () => give(order(w, { k: 'go', to })) }, PLACES[to].name, why ? el('small', {}, why) : null))));
+      if (changed('map', a.map((x) => x.to + x.why).join())) map.replaceChildren(...a.map(({ to, why }) => el('li', {}, el('button', { type: 'button', disabled: !!why, onclick: () => (to === 'cave1' && !wild(my.place) ? prep('map') : give(order(w, { k: 'go', to }))) }, PLACES[to].name, why ? el('small', {}, why) : null))));
     }
     if (tab !== 'info') return;
     if (w.fight) dressing = false;
@@ -258,7 +276,8 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
       refill(looks, ...(dressing ? lookPanel(hero, view, (c) => { Object.assign(hero, c); save(); draw(); }, w.closet) : []));
     }
     const bag = crops.filter((c) => w.farm.bag[c]).map((c) => `${CROPS[c].name} ${w.farm.bag[c]}`).join(', ');
-    if (changed('kit', JSON.stringify([w.gear, w.potion, bag]))) kit.textContent = `무기 ${GEAR[w.gear.weapon]} · 갑옷 ${GEAR[w.gear.armor]} · 물약 ${w.potion}병${bag && ` · 거둔 것: ${bag}`}`;
+    const arm = (k: 'weapon' | 'armor') => `${GEAR[w.gear[k]]}${w.gear[k] ? tired(WEAR - wornOf(w, 'me', k)) : ''}`;
+    if (changed('kit', JSON.stringify([w.gear, w.worn, w.potion, w.lunch, bag]))) kit.textContent = `무기 ${arm('weapon')} · 갑옷 ${arm('armor')} · 물약 ${w.potion}병 · 도시락 ${w.lunch}개${bag && ` · 거둔 것: ${bag}`}`;
     const more = spare(w);
     if (changed('stats', [w.lv, w.xp, more].join())) {
       growth.textContent = `${w.lv}레벨 · 경험치 ${w.xp}/${need(w.lv)}${more ? ` · 올릴 수 있는 스탯 ${more}` : ''}`;

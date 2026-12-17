@@ -170,6 +170,10 @@
       .ledger p + p { font-size: 15px; }
       .menu button:disabled { opacity: 1; color: #8fb0ae; }
       .menu.ask { left: 0; right: 0; margin-inline: auto; top: 28%; min-width: 240px; } /* 멈추고 묻는 창은 가운데 */
+      .menu.prep { top: 12%; }
+      .prep .step { display: grid; grid-template-columns: 1fr 40px 2ch 40px; align-items: center; gap: 6px; padding-left: 4px; }
+      .prep .step span { display: grid; } .prep .step b { text-align: center; } .prep .step button { text-align: center; padding: 6px 0; }
+      .prep button[aria-pressed="true"] { background: var(--cream); color: var(--ink); }
       @keyframes pop { from { opacity: 0; transform: scale(0.94); } }
       dialog { border: 0; border-radius: 16px; background: var(--teal); color: inherit; width: min(440px, 94vw); padding: 18px; }
       dialog::backdrop { background: #000a; }
