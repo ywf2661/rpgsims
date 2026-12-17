@@ -39,13 +39,47 @@ const who = (w: World, id: Npc | 'me') => w.people.find((p) => p.id === id)!;
 const line = (w: World, a: Npc, b: Npc | 'me', bad = false) => opener(w, who(w, a), who(w, b), bad);
 const of = (s: keyof typeof SCENE, id: Npc) => [...SCENE[s][VOICE[id]], ...Object.values(TRAIT_SCENE[s] ?? {}).map((t) => t[VOICE[id]])];
 
-test('아침에 말을 걸면 아침 말을 하고, 같은 날 두 번째는 자기 말을 한다', () => {
-  const w = at(8);
-  expect(of('morning', 'dorga')).toContain(line(w, 'dorga', 'fin').text);
-  expect(TALK.dorga.good).toContain(line(w, 'dorga', 'fin').text);
-  expect(of('morning', 'miren')).toContain(line(w, 'miren', 'fin').text); // 사람마다 따로 센다
-  Object.assign(w, { day: 4, t: 3 * 1440 + 8 * 60 });
-  expect(of('morning', 'dorga')).toContain(line(w, 'dorga', 'fin').text); // 다음 날 다시
+// 시드 1~n에서 a가 b에게 하는 첫마디가 그 상황의 말인 비율. 아니면 자기 말이어야 한다
+function share(k: keyof typeof SCENE, a: Npc, n: number, set: (w: World) => void): number {
+  let hit = 0;
+  for (let s = 1; s <= n; s++) {
+    const w = at(13, s);
+    set(w);
+    const t = line(w, a, 'me').text;
+    if (of(k, a).includes(t)) hit++;
+    else expect(TALK[a].good, t).toContain(t);
+  }
+  return hit / n;
+}
+test('흔한 상황(곳, 때, 몸)은 셋에 하나꼴로만 끼어든다. 자기 말이 먼저다', () => {
+  for (const [k, a, set] of [
+    ['morning', 'dorga', (w: World) => { w.t = 2 * 1440 + 8 * 60; }],
+    ['field', 'azel', (w: World) => { who(w, 'azel').place = 'farm'; }],
+    ['hungry', 'fin', (w: World) => { who(w, 'fin').food = 20; }],
+  ] as const) {
+    const r = share(k, a, 80, set);
+    expect(r, k).toBeGreaterThan(0.2);
+    expect(r, k).toBeLessThan(0.5);
+  }
+});
+test('흔한 상황은 하루 한 번만 굴린다. 여러 번 말을 섞어도 셋에 하나꼴이다', () => {
+  let n = 0;
+  for (let s = 1; s <= 60; s++) {
+    const w = at(13, s);
+    who(w, 'azel').place = 'farm';
+    if (Array.from({ length: 8 }, () => line(w, 'azel', 'me').text).some((t) => of('field', 'azel').includes(t))) n++;
+  }
+  expect(n / 60).toBeLessThan(0.5);
+});
+test('같은 사람이 같은 상황의 말은 하루에 한 번이다', () => {
+  const w = at(13);
+  w.ev.last.dry = w.t - 60;
+  expect(of('dry', 'dorga')).toContain(line(w, 'dorga', 'fin').text);
+  expect(of('dry', 'dorga')).not.toContain(line(w, 'dorga', 'fin').text);
+  expect(of('dry', 'miren')).toContain(line(w, 'miren', 'fin').text); // 사람마다 따로 센다
+  Object.assign(w, { day: 4, t: w.t + 1440 });
+  w.ev.last.dry = w.t - 60;
+  expect(of('dry', 'dorga')).toContain(line(w, 'dorga', 'fin').text); // 다음 날 다시
 });
 test('한낮의 마을에서 배부르고 개운하면 상황 말이 없다', () => {
   const w = at(13);
@@ -57,7 +91,7 @@ test('사고가 난 날은 사고 말이 아침 말보다 먼저이고, 대답�
   const o = line(w, 'sera', 'fin');
   expect(of('fire', 'sera')).toContain(o.text);
   expect(o.reply).toBe(LINES.SAD.ban);
-  expect(of('morning', 'sera')).toContain(line(w, 'sera', 'fin').text);
+  expect(of('fire', 'sera')).not.toContain(line(w, 'sera', 'fin').text);
   w.ev.last.fire = 1 * 1440 + 10 * 60; // 어제 일은 아니다
   expect(of('fire', 'azel')).not.toContain(line(w, 'azel', 'fin').text);
 });
@@ -79,13 +113,6 @@ test('내가 다쳐 누워 있으면 이웃끼리 걱정하고, 나에게는 그
   const o = line(w, 'rowen', 'sera');
   expect(of('hurt', 'rowen')).toContain(o.text);
   expect(o.reply).toBe(LINES.SAD.yo);
-});
-test('곳과 몸에 맞는 말', () => {
-  const w = at(13);
-  Object.assign(who(w, 'azel'), { place: 'farm' });
-  expect(of('field', 'azel')).toContain(line(w, 'azel', 'me').text);
-  Object.assign(who(w, 'fin'), { food: 20 });
-  expect(of('hungry', 'fin')).toContain(line(w, 'fin', 'me').text);
 });
 
 // ── 그날 생긴 일 ──

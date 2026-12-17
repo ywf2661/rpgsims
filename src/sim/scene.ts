@@ -6,8 +6,11 @@ import { FRIEND_REPLY, SAD_SCENES, SCENE, SCENES, TRAIT_SCENE, type Scene } from
 import { EVK } from './event';
 import { HUNGRY, TIRED } from './live';
 import { LINES, voiceOf } from './news';
-import { fact, has, hour, pick, type Person, type World } from './world';
+import { fact, has, hour, pick, rnd, type Person, type World } from './world';
 
+// 흔한 상황(곳, 때, 몸)은 사람마다 하루 한 번, 이만큼의 확률로 끼어든다. 늘 끼어들면 자기 말보다 많아진다
+export const COMMON = 1 / 3;
+const RARE = SCENES.indexOf('field'); // 이 앞은 드문 상황(사람, 마을)이라 늘 먼저 한다
 const today = (w: World, k: string) => w.days[k] === w.day;
 const evToday = (w: World, k: (typeof EVK)[number]) => { const t = w.ev.last[k]; return t !== undefined && Math.floor(t / 1440) + 1 === w.day; };
 
@@ -29,7 +32,8 @@ export function scenes(w: World, p: Person, q: Person): Scene[] {
 // 오늘 아직 안 한 첫 상황의 말과 듣는 사람의 대답. 없으면 null
 export function scene(w: World, p: Person, q: Person): { text: string; tone: 0 | 1; reply: string } | null {
   if (p.id === 'me') return null;
-  const s = scenes(w, p, q).find((s) => !today(w, `said:${p.id}:${s}`));
+  // 흔한 상황은 하루 한 번만 굴린다. 안 나와도 그날은 한 것으로 친다
+  const s = scenes(w, p, q).find((s) => { const k = `said:${p.id}:${s}`; if (today(w, k)) return false; if (SCENES.indexOf(s) < RARE) return true; fact(w, k); return rnd(w) < COMMON; });
   if (!s) return null;
   fact(w, `said:${p.id}:${s}`);
   const v = VOICE[p.id as Npc];

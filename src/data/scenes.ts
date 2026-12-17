@@ -2,7 +2,7 @@
 import type { Voice } from './folk';
 import type { Trait } from './hero';
 
-// 드문 것부터: 사람 > 마을 > 곳 > 때 > 몸. 이 차례로 먼저 고른다
+// 드문 것부터: 사람 > 마을 > 곳 > 때 > 몸. 이 차례로 먼저 고른다. 곳부터는 가끔만 한다(scene.ts의 COMMON)
 export const SCENES = ['friend', 'delve', 'hurt', 'dry', 'slime', 'fire', 'theft', 'fixed', 'built', 'grew', 'field', 'meal', 'out', 'morning', 'dusk', 'late', 'hungry', 'sleepy'] as const;
 export type Scene = (typeof SCENES)[number];
 // 궂은 일: 듣는 사람이 안타까워한다
