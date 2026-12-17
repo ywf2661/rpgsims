@@ -8,13 +8,14 @@ import { meet, venture } from './band';
 import { note, topic } from './news';
 import { check, dare, drive, earn, hope } from './wish';
 import { arcs, pull } from './arc';
+import { cheer, greet } from './react';
 import { chestLeft, feud, peek } from './den';
 import { tend } from './farm';
 import { daily, growTown, toil } from './town';
 import { brawl, crew, mend } from './fight';
 import { next } from './orders';
 import { asleep, at, beside, find, go, near, seat, step, stop, travel, walkTo } from './act';
-import { DT, J, bond, dawn, has, hour, log, maxHp, me, nameOf, of, pick, pk, rel, rnd, say, setHp, hpOf, maxHpOf, sheet, slot, spawn, stat, type Foe, type Furn, type Person, type World } from './world';
+import { DT, J, bond, dawn, has, hour, log, maxHp, me, nameOf, of, pick, pk, rel, rnd, say, setHp, hpOf, maxHpOf, sheet, slot, spawn, stat, type Foe, type Furn, type Person, type Tone, type World } from './world';
 
 const HUNGRY = 62; // 이 아래로 내려가면 먹을 생각을 한다
 const TIRED = 25; // 이 아래로 내려가면 낮에도 집에 가서 눈을 붙인다
@@ -274,7 +275,7 @@ function visit(w: World, p: Person): boolean {
   const qs = near(w, p, 12).filter((q) => !busy(q) && !metLately(w, p, q) && rel(w, p.id, q.id) > -30);
   if (!qs.length) return false;
   const q = pick(w, qs);
-  return approach(w, p, q, () => chat(w, p, q, warmth(w, p)));
+  return approach(w, p, q, () => (p.id === 'me' ? greet(w, p, q) : chat(w, p, q, warmth(w, p))));
 }
 // 옆으로 걸어가 마주 선 뒤 meet을 한다. 그사이 상대가 움직였으면 세 번까지 따라간다
 export function approach(w: World, p: Person, q: Person, meet: () => void, fail?: () => void, tries = 3): boolean {
@@ -303,30 +304,29 @@ export function chat(w: World, p: Person, q: Person, warm: number): void {
   const d = (bad ? Math.max(-1, warm - 4) : warm) + taste(w, p, q) + taste(w, q, p) + (slip ? -5 : 0);
   bond(w, p.id, q.id, d);
   if (slip && rel(w, p.id, q.id) < 5) note(w, 'snap', p.id, { b: q.id }); // 친하지 않은 사이의 말실수는 남는다
-  if (d) { w.ties.push({ a: p.id, b: q.id, d }); if (w.ties.length > 12) w.ties.shift(); }
+  if (d && q.later) q.later.tie = d; // 대답이 나올 때 화면에 남긴다
   for (const x of [p, q]) { x.talkT = 5; x.social = Math.min(100, x.social + 15); }
 }
 // p의 취향으로 본 q: 좋아하는 성격이면 +2, 싫어하는 성격이면 −2
 const taste = (w: World, p: Person, q: Person) => (p.id === 'me' ? 0 : (has(w, q, CAST[p.id].likes) ? 2 : 0) - (has(w, q, CAST[p.id].hates) ? 2 : 0));
-function speak(w: World, p: Person, q: Person, bad: boolean): void {
+// p가 q에게 할 말과 q의 맞장구를 고른다. 아무것도 바꾸지 않는다(최근에 한 말만 적는다)
+export function opener(w: World, p: Person, q: Person, bad: boolean): { text: string; tone: Tone; reply: string; heard?: () => void } {
   const t = topic(w, p, q, bad); // 있었던 일이 먼저다
-  if (t) {
-    say(p, t.text, 3.2, q.id, t.tone);
-    q.say = '';
-    q.later = { t: 1.6, text: t.reply || pick(w, CUE[q.id].yes), to: p.id, tone: t.tone };
-    t.heard?.();
-    return;
-  }
+  if (t) return { text: t.text, tone: t.tone, reply: t.reply || pick(w, CUE[q.id].yes), heard: t.heard };
   const key = bad ? 'bad' : 'good';
   const lines = p.id === 'me' ? w.hero!.traits.flatMap((t) => MINE[t][key]) : TALK[p.id][key];
   const left = lines.filter((s) => !w.recent.includes(s));
   const text = left.length ? pick(w, left) : [...lines].sort((a, b) => w.recent.lastIndexOf(a) - w.recent.lastIndexOf(b))[0]; // 다 했으면 가장 오래된 말
-  const tone = bad ? -1 : 1;
-  say(p, text, 3.2, q.id, tone);
-  q.say = '';
-  q.later = { t: 1.6, text: pick(w, CUE[q.id][bad ? 'no' : 'yes']), to: p.id, tone };
   w.recent.push(text);
   if (w.recent.length > 16) w.recent.shift();
+  return { text, tone: bad ? -1 : 1, reply: pick(w, CUE[q.id][bad ? 'no' : 'yes']) };
+}
+function speak(w: World, p: Person, q: Person, bad: boolean): void {
+  const o = opener(w, p, q, bad);
+  say(p, o.text, 3.2, q.id, o.tone);
+  q.say = '';
+  q.later = { t: 1.6, text: o.reply, to: p.id, tone: o.tone };
+  o.heard?.();
 }
 // 가까이 앉은 둘이 말을 섞는다. 자리가 사이를 만든다
 function talk(w: World): void {
@@ -360,8 +360,9 @@ function bring(w: World, q: Person, m: Person): void {
   q.bowl = false;
   say(q, SOUP[q.id as Npc], 3.2, 'me', 1);
   m.later = { t: 1.6, text: THANK, to: q.id, tone: 1 };
+  const from = rel(w, 'me', q.id);
   bond(w, 'me', q.id, 10);
-  w.ties.push({ a: q.id, b: 'me', d: 10 });
+  cheer(w, q, from);
   heal(w, maxHp(w) / 4);
   m.food = Math.min(100, m.food + 40);
   log(w, `${J(nameOf(q.id), '이', '가')} 스프를 들고 찾아왔다.`, [q.id, 'me'], 1);
@@ -380,7 +381,12 @@ export function tick(w: World): void {
   mend(w);
   for (const p of w.people) {
     if (p.sayT > 0 && (p.sayT -= DT) <= 0) p.say = '';
-    if (p.later && (p.later.t -= DT) <= 0) say(p, p.later.text, 2, p.later.to, p.later.tone);
+    if (p.face && (p.face.t -= DT) <= 0) p.face = null;
+    if (p.later && (p.later.t -= DT) <= 0) {
+      const { text, to, tone, tie } = p.later;
+      if (tie && to) { w.ties.push({ a: to, b: p.id, d: tie }); if (w.ties.length > 12) w.ties.shift(); }
+      say(p, text, 2, to, tone);
+    }
     p.talkT -= DT;
     if (p.hidden) { comeOut(w, p); continue; }
     const bed = asleep(p);

@@ -15,7 +15,7 @@ import type { Cell, Grid } from './path';
 
 export const DT = 0.1; // 한 틱(실제 초)
 export type Id = Npc | 'me';
-export type Anim = 'idle' | 'fold' | 'walk' | 'carry' | 'sit' | 'use' | 'lay' | 'kata' | 'sword' | 'talk' | 'run' | 'punch' | 'spell' | 'hit' | 'kneel';
+export type Anim = 'idle' | 'fold' | 'walk' | 'carry' | 'sit' | 'use' | 'lay' | 'kata' | 'sword' | 'talk' | 'run' | 'punch' | 'spell' | 'hit' | 'kneel' | 'yes';
 export type Hold = 'weapon' | 'bowl';
 export type Furn = { id: number; place: PlaceId; kind: Kind; x: number; z: number; r: number; by: (Id | null)[] };
 // 자리에서 하는 일. dur은 실제 초, mins면 게임 시간(분)
@@ -31,7 +31,9 @@ export type Step =
   | ({ k: 'stay'; face?: { x: number; z: number } } & Act)
   | { k: 'do'; run(): void }; // 한 번에 끝나는 일
 export type Tone = -1 | 0 | 1;
-export type Later = { t: number; text: string; to?: Id; tone?: Tone }; // 조금 뒤에 할 말(대답)
+export type Later = { t: number; text: string; to?: Id; tone?: Tone; tie?: number }; // 조금 뒤에 할 말(대답). tie: 말할 때 화면에 남길 사이 변화
+// 반응이 터진 뒤 머리 위에 뜨는 것. t: 남은 틱 초, plus: −3~3, bar: 사이의 전과 후(없으면 막대를 안 그린다)
+export type Face = { e: string; t: number; hop: boolean; plus: number; bar: [from: number, to: number] | null };
 export type Person = {
   id: Id; place: PlaceId; x: number; z: number; dir: number;
   food: number; sleep: number; social: number;
@@ -40,6 +42,7 @@ export type Person = {
   say: string; sayT: number; later: Later | null; talkT: number;
   to: Id | null; tone: Tone; // 지금 말풍선이 누구에게 하는 말인지, 대화가 좋았는지(1) 틀어졌는지(-1)
   hidden: '' | 'home' | 'away'; // home: 자기 집 안, away: 모험을 떠났다
+  face: Face | null; // 저장하지 않는다
   last: string; // 바로 전에 고른 일
   jobs: number; treat: number; // 오늘 한 일거리 수, 남의 밥값을 마지막으로 낸 날
 };
@@ -93,7 +96,7 @@ export function bare(seed = 7): World {
 }
 export const person = (id: Id, place: PlaceId, [x, z]: Cell): Person => ({
   id, place, x: x + 0.5, z: z + 0.5, dir: 0, food: 60, sleep: 80, social: 50, steps: [], on: null, seat: null, anim: 'idle', hold: null, bowl: false,
-  say: '', sayT: 0, later: null, talkT: 0, to: null, tone: 0, hidden: '', last: '', jobs: 0, treat: 0,
+  say: '', sayT: 0, later: null, talkT: 0, to: null, tone: 0, hidden: '', face: null, last: '', jobs: 0, treat: 0,
 });
 // 첫날 저녁 무렵에 시작한다
 export function createWorld(seed = 7, hero: Hero | null = null): World {
@@ -179,6 +182,11 @@ export function say(p: Person, text: string, t = 3.2, to: Id | null = null, tone
 // ── 사이 ──
 const LEVELS: [number, string][] = [[60, '단짝'], [25, '친구'], [-12, '아는 사이'], [-45, '서먹한 사이'], [-Infinity, '앙숙']];
 export const level = (v: number) => LEVELS.find(([n]) => v >= n)![1];
+// v가 든 사이 이름 하나의 범위
+export function band(v: number): [lo: number, hi: number] {
+  const i = LEVELS.findIndex(([n]) => v >= n);
+  return [Math.max(-100, LEVELS[i][0]), i ? LEVELS[i - 1][0] : 100];
+}
 export const pk = (a: Id, b: Id) => [a, b].sort().join('-');
 export const rel = (w: World, a: Id, b: Id) => w.rel[pk(a, b)] ?? 0;
 // 느긋한 사람이 끼면 덜 틀어진다

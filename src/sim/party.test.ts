@@ -41,25 +41,26 @@ test('사람을 누르면 말 걸기, 같이 밥 먹기, 선물하기, 파티 �
   expect(choices(w, { p: q }).map((c) => c.text)).toContain('따지기');
   expect(why(w, q, 'ask')).toBe('아는 사이가 되면 할 수 있어요.');
 });
-test('선물하면 사이가 6 오르고 은화 10닢이 든다. 한 사람에게 하루 한 번', () => {
+test('선물하면 결과에 따라 사이가 12, 6, 2 오르거나 2 내려간다. 안 받으면 은화가 안 든다. 한 사람에게 하루 한 번', () => {
   const { w, q } = meet();
   const gold = w.gold;
   expect(deal(w, q.id as Npc, 'gift')).toBeNull();
-  expect([gold - w.gold, Math.round(rel(w, 'me', q.id))]).toEqual([10, 6]);
-  expect(w.log[0].text).toBe('세라에게 선물을 줬다.');
+  const r = Math.round(rel(w, 'me', q.id));
+  expect([12, 6, 2, -2]).toContain(r);
+  expect(gold - w.gold).toBe(r === -2 ? 0 : 10);
   expect(why(w, q, 'gift')).toBe('오늘은 이미 선물했어요.');
 });
-test('주점에서 같이 밥을 먹으면 내가 8닢을 내고, 둘 다 배가 부르고, 사이가 6 오른다', () => {
+test('주점에서 같이 밥을 먹으면 내가 8닢을 내고, 둘 다 배가 부르고, 사이가 오른다', () => {
   const { w, m, q } = meet('sera', 'tavern');
   [m.food, q.food] = [40, 40];
   const gold = w.gold;
   expect(deal(w, 'sera', 'meal')).toBeNull();
   run(w, 20);
   expect(gold - w.gold).toBe(8);
-  expect(rel(w, 'me', 'sera')).toBeGreaterThanOrEqual(6);
+  expect(rel(w, 'me', 'sera')).toBeGreaterThanOrEqual(2);
   expect(m.food).toBeGreaterThan(80);
   expect(q.food).toBeGreaterThan(80);
-  expect(w.log.some((l) => l.text === '세라와 같이 밥을 먹었다.')).toBe(true);
+  expect(w.log.some((l) => /^세라와 (즐겁게|같이|어색하게) 밥을 먹었다\.$/.test(l.text))).toBe(true);
 });
 test('사이가 좋으면 파티에 들어오고, 나쁘면 거절하고 그날은 다시 못 묻는다', () => {
   const yes = meet('dorga');
@@ -83,7 +84,7 @@ test('동료는 둘까지이고, 헤어지면 사이가 5 내려간다', () => {
   expect(deal(w, 'dorga', 'part')).toBeNull();
   expect([w.party, Math.round(rel(w, 'me', 'dorga'))]).toEqual([[], 35]);
 });
-test('따지면 반쯤은 화해하고 반쯤은 더 틀어진다', () => {
+test('따지면 반에 조금 못 미치게 화해하고, 나머지는 흐지부지되거나 더 틀어진다', () => {
   let made = 0;
   for (let s = 0; s < 40; s++) {
     const { w } = meet('fin');
@@ -91,11 +92,11 @@ test('따지면 반쯤은 화해하고 반쯤은 더 틀어진다', () => {
     w.rel[pk('me', 'fin')] = -30;
     deal(w, 'fin', 'argue');
     const r = Math.round(rel(w, 'me', 'fin'));
-    expect([-15, -38]).toContain(r);
-    if (r === -15) made++;
+    expect([-5, -15, -30, -38]).toContain(r);
+    if (r > -30) made++;
   }
-  expect(made).toBeGreaterThanOrEqual(12);
-  expect(made).toBeLessThanOrEqual(28);
+  expect(made).toBeGreaterThanOrEqual(10);
+  expect(made).toBeLessThanOrEqual(30);
 });
 test('파티에 든 사람은 모험을 떠나지 않는다', () => {
   const w = createWorld(1, { ...DRAFT, name: '나린', traits: ['brave', 'kind'] });

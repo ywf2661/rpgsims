@@ -29,10 +29,12 @@ test('혼잣말에는 상대가 없다', () => {
   say(a, '좋은 아침!');
   expect([a.to, a.tone]).toEqual([null, 0]);
 });
-test('말을 섞어 사이가 바뀌면 화면에 쪽지를 남긴다', () => {
+test('말을 섞어 사이가 바뀌면 대답이 나올 때 화면에 쪽지를 남긴다', () => {
   const { w, a, b } = two(3);
   w.ties = [];
   chat(w, a, b, 4);
+  expect(w.ties).toHaveLength(0);
+  for (let i = 0; i < 30 && !b.say; i++) run(w, 0.1);
   expect(w.ties).toHaveLength(1);
   expect(w.ties[0]).toMatchObject({ a: a.id, b: b.id });
 });

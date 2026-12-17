@@ -7,7 +7,8 @@ import type { Kind } from '../data/furniture';
 import { BRING, DEAL } from '../data/lines';
 import { DOORS, PLACES, wild, type PlaceId } from '../data/places';
 import { go, stop, travel, walkTo } from './act';
-import { MEAL, WAGE, approach, browse, busy, canWork, chat, metLately, serve, sleep, train, warmth, work } from './live';
+import { MEAL, WAGE, approach, browse, busy, canWork, metLately, serve, sleep, train, work } from './live';
+import { cheer, greet } from './react';
 import { GIFT, TREAT, dealt, dealWhy } from './deal';
 import { CROPS } from '../data/crops';
 import { bedOf, chore, choreWhy, cost, crops, sell, worth, type Chore } from './farm';
@@ -208,8 +209,10 @@ function gift(w: World, id: Npc, item: 'weapon' | 'armor'): void {
   const o = mate(w, id);
   o[item] = gearOf(w, id, item) + 1;
   if (item === 'armor') o.hp += 8;
-  bond(w, 'me', id, 6);
   const q = other(w, id);
+  const from = rel(w, 'me', id);
+  bond(w, 'me', id, 6);
+  cheer(w, q, from);
   if (!q.hidden && q.place === me(w)!.place) q.later = { t: 1.2, text: DEAL[id].gift, to: 'me', tone: 1 };
   log(w, `${nameOf(id)}에게 ${J(what, '을', '를')} 사 주었다.`, ['me', id], 1);
   note(w, 'gift', 'me', { b: id });
@@ -219,7 +222,9 @@ function bring(w: World, id: Npc): void {
   const o = w.mates[id];
   if (!o?.hurt || o.soup === o.hurt) return;
   o.soup = o.hurt;
+  const from = rel(w, 'me', id);
   bond(w, 'me', id, 10);
+  cheer(w, other(w, id), from);
   setHp(w, id, hpOf(w, id) + maxHpOf(w, id) / 4);
   log(w, `${nameOf(id)}에게 스프를 가져다주었다.`, ['me', id], 1);
   note(w, 'soup', 'me', { b: id });
@@ -238,7 +243,7 @@ function begin(w: World, p: Person, o: Order): boolean {
   if (o.k === 'talk' || o.k === 'deal') {
     const q = other(w, o.to);
     const lost = () => { w.note = why(w, o) ?? FAR; };
-    if (o.k === 'talk') return approach(w, p, q, () => chat(w, p, q, warmth(w, p)), lost);
+    if (o.k === 'talk') return approach(w, p, q, () => greet(w, p, q), lost);
     if (o.d === 'part') { p.steps.push({ k: 'do', run: () => dealt(w, p, q, 'part') }); return true; }
     return approach(w, p, q, () => { const no = dealWhy(w, p, q, o.d, true); if (no) w.note = no; else dealt(w, p, q, o.d); }, lost);
   }
