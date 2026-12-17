@@ -9,6 +9,7 @@ import { hpOf, maxHpOf, me, pk, sheet, type Id, type Person, type World } from '
 import type { Body, Models } from './models';
 import { buildCave } from './cave';
 import { buildField } from './field';
+import { indoor, lens, widths } from './lens';
 import { buildMeadow } from './meadow';
 import { beast, type Beast, type Monsters } from './monsters';
 import { daylight, dusk, type Stage } from './props';
@@ -283,6 +284,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
   let vw = 0;
   let vh = 0;
   const at = new T.Vector3();
+  const look = lens();
   function resize(): boolean {
     const [cw, ch] = [canvas.clientWidth || 1, canvas.clientHeight || 1];
     if (cw === vw && ch === vh) return false;
@@ -290,17 +292,18 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
     R.setSize(cw, ch, false);
     return true;
   }
-  function drawCamera(to: PlaceId, focus: Person | null, dt: number): void {
-    const jump = resize();
+  function drawCamera(to: PlaceId, focus: { x: number; z: number } | null, dt: number): void {
+    const jump = resize() || look.still(); // 손가락으로 밀 때는 바로 붙는다
     const { w: W, h: H } = PLACES[to];
-    const room = !outside(to) && !cave(to);
     const tall = vw / vh;
     // 실내는 되도록 한눈에 들어오고(넓은 방을 좁은 화면으로 보면 내 쪽으로 조금 따라온다), 마을은 나를 따라다니며 일부만 보인다
-    const fit = Math.max((W + H) * 0.76, ((W + H) * 0.44 + 4.4) * tall);
-    const wide = room ? (vw < 600 ? Math.min(fit, 12.5) : fit) : Math.max(13, 11.5 * tall);
-    const keep = (x: number, n: number) => Math.max(4, Math.min(n - 4, x));
-    const lean = room && focus ? Math.min(0.6, (fit / wide - 1) * 2) : 0;
-    if (room) v.set(W / 2 + ((focus?.x ?? 0) - W / 2) * lean, 0.8, H / 2 + ((focus?.z ?? 0) - H / 2) * lean);
+    const wide = look.wide(to, vw, vh);
+    const edge = Math.min(4, wide * 0.31);
+    const keep = (x: number, n: number) => Math.max(edge, Math.min(n - edge, x));
+    const more = widths(to, vw, vh).far / wide - 1; // 방이 화면보다 얼마나 넓은가
+    const lean = Math.min(1, more < 0.3 ? more * 2 : 0.6 + (more - 0.3) * 0.8);
+    if (focus && look.still()) v.set(focus.x, 0.8, focus.z);
+    else if (indoor(to)) v.set(W / 2 + ((focus?.x ?? 0) - W / 2) * lean, 0.8, H / 2 + ((focus?.z ?? 0) - H / 2) * lean);
     else v.set(keep(focus?.x ?? W / 2, W), 0.8, keep(focus?.z ?? H / 2, H));
     at.lerp(v, jump ? 1 : 1 - Math.exp(-dt * 4));
     const hw = wide / 2;
@@ -351,7 +354,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
       const to = my?.place ?? 'village';
       if (to !== place) enter(to, w);
       for (const [id, o] of looks) if (!w.people.some((q) => q.id === id)) drop(id, o); // 다른 칸을 열었다
-      drawCamera(to, my, dt);
+      drawCamera(to, look.target(w), dt);
       drawPeople(w, dt, run);
       drawFoes(w, dt, run);
       drawTies(w);
@@ -396,6 +399,16 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
       return { p: best, f: o?.userData.f ?? null, exit: o?.userData.exit || null, foe };
     },
     floor(x: number, y: number): { x: number; z: number } | null { aim(x, y); return ray.ray.intersectPlane(ground, new T.Vector3()); },
+    // 카메라: 확대·축소, 밀기, 따라가기
+    follow: look.follow,
+    home: look.home,
+    away: look.away,
+    zoom(by: number): void { if (place && vw) look.zoom(by, place, vw, vh); },
+    pan(x0: number, y0: number, x1: number, y1: number): void {
+      const a = this.floor(x0, y0);
+      const b = this.floor(x1, y1);
+      if (a && b && place) look.pan(at, a.x - b.x, a.z - b.z, place);
+    },
     mark(x: number, z: number): void { tap.position.x = x; tap.position.z = z; tap.material.opacity = 1; },
     // 캐릭터 만들기: 한 사람만 크게
     pose(h: Wear, turn: number, dt: number): void {

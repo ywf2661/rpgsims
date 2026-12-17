@@ -69,7 +69,13 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     el('h2', {}, '마을 사람들과의 사이'), ties, newsHead, news);
   const panel = el('div', { className: 'body' }, map, journal, info);
   const sheetBox = el('section', { className: 'sheet' }, el('div', { className: 'bar' }, bar.bar, el('div', { className: 'gears', role: 'group', 'aria-label': '시간' }, ...gears)), panel);
-  const box = el('div', { className: 'play' }, top, lows, el('div', { className: 'low' }, toast, duel, queue), sheetBox);
+  // ── 카메라 ──
+  const back = el('button', { type: 'button', hidden: true, onclick: () => view.home() }, '나에게');
+  const eye = el('div', { className: 'eye', role: 'group', 'aria-label': '화면' },
+    el('button', { type: 'button', 'aria-label': '가까이 보기', onclick: () => view.zoom(1.3) }, '+'),
+    el('button', { type: 'button', 'aria-label': '멀리 보기', onclick: () => view.zoom(1 / 1.3) }, '−'), back);
+  view.home();
+  const box = el('div', { className: 'play' }, top, lows, eye, el('div', { className: 'low' }, toast, duel, queue), sheetBox);
 
   function show(): void {
     bar.show(tab as Tab);
@@ -101,7 +107,8 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
   }
   function open(x: number, y: number, title: string, note: string, t: Target, more = ''): void {
     const list = el('div', { className: 'menu', role: 'menu' }, el('p', {}, el('b', {}, title), note ? el('small', {}, note) : null), more ? el('p', { className: 'mind' }, el('small', {}, more)) : null,
-      ...choices(w, t).map((c) => el('button', { type: 'button', role: 'menuitem', disabled: !!c.why, onclick: () => { close(); give(order(w, c.order)); } }, c.text, c.why ? el('small', {}, c.why) : null)));
+      ...choices(w, t).map((c) => el('button', { type: 'button', role: 'menuitem', disabled: !!c.why, onclick: () => { close(); give(order(w, c.order)); } }, c.text, c.why ? el('small', {}, c.why) : null)),
+      'p' in t ? el('button', { type: 'button', role: 'menuitem', onclick: () => { close(); view.follow(t.p.id); } }, '따라가며 보기') : null);
     menu = el('div', { className: 'veil' }, list);
     menu.onpointerdown = (e) => { if (e.target === menu) { e.preventDefault(); close(); } };
     root.append(menu);
@@ -144,12 +151,43 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     give(walkHere(w, Math.floor(g.x), Math.floor(g.z)));
   }
   let from: [number, number] | null = null;
-  const down = (e: PointerEvent) => { from = e.isPrimary && e.button === 0 ? [e.clientX, e.clientY] : null; };
+  // 한 손가락으로 끌면 화면이 움직이고, 두 손가락이면 확대·축소한다
+  const fingers = new Map<number, [number, number]>();
+  let drag = false;
+  let pinched = false; // 두 손가락을 쓴 뒤에는 다 뗄 때까지 밀지 않는다
+  const gap = () => { const [a, b] = [...fingers.values()]; return Math.max(1, Math.hypot(a[0] - b[0], a[1] - b[1])); };
+  const down = (e: PointerEvent) => {
+    if (e.button !== 0) return;
+    if (e.isPrimary) { fingers.clear(); drag = pinched = false; } // 놓친 손가락이 남아 있지 않게
+    fingers.set(e.pointerId, [e.clientX, e.clientY]);
+    canvas.setPointerCapture(e.pointerId); // 화면 밖에서 떼도 안다
+    if (fingers.size > 1) pinched = true;
+    from = pinched ? null : [e.clientX, e.clientY];
+  };
+  const move = (e: PointerEvent) => {
+    const old = fingers.get(e.pointerId);
+    if (!old) return;
+    if (!pinched && !drag) {
+      if (!from || Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 12) return;
+      drag = true;
+      from = null;
+    }
+    const was = fingers.size === 2 ? gap() : 0;
+    fingers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (was) view.zoom(gap() / was);
+    else if (!pinched) view.pan(...old, e.clientX, e.clientY);
+  };
+  const lift = (e: PointerEvent) => { fingers.delete(e.pointerId); };
+  const wheel = (e: WheelEvent) => { e.preventDefault(); view.zoom(Math.exp(-e.deltaY * (e.deltaMode ? 33 : 1) * 0.0015)); };
   // pointerup이 아니라 click에서 연다. 손을 뗄 때 열면 그 손짓이 방금 뜬 메뉴까지 누른다
   const up = (e: MouseEvent) => { if (from && Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 12) press(e.clientX, e.clientY); from = null; };
   const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close(); };
   const hide = () => { if (document.hidden) save(); };
   canvas.addEventListener('pointerdown', down);
+  canvas.addEventListener('pointermove', move);
+  canvas.addEventListener('pointerup', lift);
+  canvas.addEventListener('pointercancel', lift);
+  canvas.addEventListener('wheel', wheel, { passive: false });
   canvas.addEventListener('click', up);
   addEventListener('keydown', key);
   document.addEventListener('visibilitychange', hide);
@@ -224,6 +262,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
       if (my.place !== place) { place = my.place; if (place === 'meadow' && w.lv === 1 && !w.xp) tell('놔두면 알아서 괴물을 찾아 싸워요. 괴물을 누르면 그 녀석부터 쳐요.'); else if (place === 'cave1' && !w.party.length) tell('던전의 괴물은 강해요. 동료와 함께 오면 든든해요.'); canvas.animate([{ opacity: 0 }, { opacity: 1 }], 350); save(); }
       if (morning(w) !== day) { day = morning(w); save(); }
       view.draw(w, dt, run);
+      back.hidden = !view.away();
       draw();
     },
     hold(v: boolean): void { held = v; close(); },
@@ -233,6 +272,10 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
       clearTimeout(hush);
       document.body.classList.remove('playing', 'folded');
       canvas.removeEventListener('pointerdown', down);
+      canvas.removeEventListener('pointermove', move);
+      canvas.removeEventListener('pointerup', lift);
+      canvas.removeEventListener('pointercancel', lift);
+      canvas.removeEventListener('wheel', wheel);
       canvas.removeEventListener('click', up);
       removeEventListener('keydown', key);
       document.removeEventListener('visibilitychange', hide);
