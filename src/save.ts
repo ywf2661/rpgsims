@@ -6,6 +6,7 @@ import { JOBS, STATS, isHero, type Job } from './data/hero';
 import { fixLook } from './data/looks';
 import { PLACES, type PlaceId } from './data/places';
 import { at } from './sim/act';
+import { LUNCHES, POTIONS, WEAR } from './sim/kit';
 import { newFarm, type Farm } from './sim/farm';
 import { NEED, SHOP, newTown, raise, type Town } from './sim/town';
 import { KINDS, NEWS_MAX, type News, type NewsK } from './sim/news';
@@ -22,7 +23,7 @@ const IDS: Id[] = [...FOLK, 'me'];
 export function encode(w: World): string {
   return JSON.stringify({
     v: VERSION, seed: w.seed, t: w.t, day: w.day, hero: w.hero, closet: w.closet, gold: w.gold, spent: w.spent, rel: w.rel, log: w.log, told: w.told, met: w.met,
-    hp: w.hp, lv: w.lv, xp: w.xp, up: w.up, hurt: w.hurt, slain: w.slain, dawn: w.dawn, trip: w.trip, gear: w.gear, potion: w.potion, party: w.party, gift: w.gift, asked: w.asked, mates: w.mates, loot: w.loot, soup: w.soup, been: w.been, farm: w.farm, town: w.town, news: w.news, wish: w.wish, wished: w.wished, arcs: w.arcs,
+    hp: w.hp, lv: w.lv, xp: w.xp, up: w.up, hurt: w.hurt, slain: w.slain, dawn: w.dawn, trip: w.trip, gear: w.gear, potion: w.potion, worn: w.worn, delve: w.delve, lunch: w.lunch, pack: w.pack, party: w.party, gift: w.gift, asked: w.asked, mates: w.mates, loot: w.loot, soup: w.soup, been: w.been, farm: w.farm, town: w.town, news: w.news, wish: w.wish, wished: w.wished, arcs: w.arcs,
     people: w.people.map(({ id, place, x, z, hidden, food, sleep, social, jobs, treat }) => ({ id, place, x, z, hidden, food, sleep, social, jobs, treat })),
   });
 }
@@ -34,6 +35,7 @@ const int = (v: unknown, lo: number, hi: number): v is number => num(v, lo, hi) 
 const text = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max;
 const all = (o: unknown, ok: (k: string, v: unknown) => boolean): boolean => obj(o) && Object.entries(o).every(([k, v]) => ok(k, v));
 const isId = (v: unknown): v is Id => IDS.includes(v as Id);
+const isWorn = (v: unknown): boolean => obj(v) && Object.keys(v).length === 2 && int(v.weapon, 0, WEAR) && int(v.armor, 0, WEAR);
 
 // 틀린 것이 하나라도 있으면 null
 export function decode(raw: string): World | null {
@@ -59,9 +61,14 @@ export function decode(raw: string): World | null {
 
   // 파티가 생기기 전의 저장에는 없는 값들
   const { party = [], gift = {}, asked = {}, mates = {} } = d;
-  if (!all(mates, (k, v) => FOLK.includes(k as Npc) && obj(v) && Object.keys(v).every((k) => ['lv', 'xp', 'hp', 'hurt', 'soup', 'weapon', 'armor'].includes(k)) && int(v.lv, 1, 5) && int(v.xp, 0, 1e6) && num(v.hp, 0, 200) && num(v.hurt, 0, t + 2880) && (v.soup === undefined || num(v.soup, 0, t + 2880)) && [v.weapon, v.armor].every((g) => g === undefined || int(g, 0, 2)))) return null;
+  if (!all(mates, (k, v) => FOLK.includes(k as Npc) && obj(v) && Object.keys(v).every((k) => ['lv', 'xp', 'hp', 'hurt', 'soup', 'weapon', 'armor', 'worn'].includes(k)) && (v.worn === undefined || isWorn(v.worn)) && int(v.lv, 1, 5) && int(v.xp, 0, 1e6) && num(v.hp, 0, 200) && num(v.hurt, 0, t + 2880) && (v.soup === undefined || num(v.soup, 0, t + 2880)) && [v.weapon, v.armor].every((g) => g === undefined || int(g, 0, 2)))) return null;
   if (!Array.isArray(party) || party.length > 2 || new Set(party).size !== party.length || !party.every((v) => FOLK.includes(v as Npc))) return null;
   if (![gift, asked].every((o) => all(o, (k, v) => FOLK.includes(k as Npc) && int(v, 1, day)))) return null;
+
+  // 던전 준비가 생기기 전의 저장에는 없는 값
+  const { worn = { weapon: 0, armor: 0 }, delve = false, lunch = 0, pack = null } = d;
+  if (!isWorn(worn) || typeof delve !== 'boolean' || !int(lunch, 0, LUNCHES)) return null;
+  if (pack !== null && !(obj(pack) && Object.keys(pack).length === 3 && int(pack.lunch, 0, LUNCHES) && int(pack.potion, 0, POTIONS) && typeof pack.fix === 'boolean')) return null;
 
   // 던전이 생기기 전의 저장에는 없는 값
   const { loot = -9 } = d;
@@ -106,7 +113,7 @@ export function decode(raw: string): World | null {
   const w = createWorld(1, d.hero);
   // 옷장이 생기기 전의 저장에는 없다. 모르는 옷은 버리고, 내 직업 옷과 입은 옷은 늘 있다
   w.closet = [...new Set([d.hero.job, ...(Array.isArray(d.closet) ? d.closet : []).filter((j): j is Job => Object.hasOwn(JOBS, String(j))), d.hero.outfit])];
-  Object.assign(w, { seed: d.seed, t, day, gold: d.gold, spent: d.spent, rel: d.rel, log: d.log as Log[], told: d.told, met: d.met, lv, xp, up, hurt, slain, trip, gear, potion, party, gift, asked, mates, loot, soup, been: [...new Set([...been, 'farm'])], farm: farm as Farm, town: town as Town, news: news as News[], wish: wish as Partial<Record<Npc, Wish>>, wished: wished as Partial<Record<Npc, number>>, arcs: arcs as Arc[] });
+  Object.assign(w, { seed: d.seed, t, day, gold: d.gold, spent: d.spent, rel: d.rel, log: d.log as Log[], told: d.told, met: d.met, lv, xp, up, hurt, slain, trip, gear, potion, worn, delve, lunch, pack, party, gift, asked, mates, loot, soup, been: [...new Set([...been, 'farm'])], farm: farm as Farm, town: town as Town, news: news as News[], wish: wish as Partial<Record<Npc, Wish>>, wished: wished as Partial<Record<Npc, number>>, arcs: arcs as Arc[] });
   w.dawn = sun ?? dawn(w);
   if (hp !== undefined && !num(hp, 0, maxHp(w))) return null;
   w.hp = hp ?? maxHp(w);

@@ -9,7 +9,8 @@ import { walkable, type Grid } from './path';
 import { listed, wrap } from './tale';
 import { note } from './news';
 import { slewWith } from './wish';
-import { DT, J, bond, gearOf, grid, has, hpOf, log, lvOf, mate, maxHp, maxHpOf, nameOf, pick, rnd, say, setHp, sheet, statOf, type Fight, type Foe, type Person, type Side, type World } from './world';
+import { wear } from './kit';
+import { DT, J, bond, edgeOf, grid, has, hpOf, log, lvOf, mate, maxHp, maxHpOf, nameOf, pick, rnd, say, setHp, sheet, statOf, type Fight, type Foe, type Person, type Side, type World } from './world';
 export { hpOf, lvOf, maxHp, maxHpOf, spawn } from './world';
 
 const SEE = 4.5; // 이 안에 들어오면 덤빈다(칸)
@@ -130,6 +131,8 @@ function fall(w: World, team: Person[], f: Foe): void {
   w.gold -= Math.min(w.gold, lost);
   w.trip = 0;
   w.hurt = w.day * 1440 + 18 * 60;
+  if (w.delve) wear(w, 2); // 던전에 다녀온 한 칸과 쓰러진 한 칸
+  w.delve = false;
   w.hp = Math.ceil(maxHp(w) / 4);
   Object.assign(team[0], { place: 'home', x: 2.5, z: 2.5, say: '' });
   for (const p of down) {
@@ -282,7 +285,7 @@ function skill(w: World, m: Person, f: Foe): Foe[] | null {
 function strike(w: World, m: Person, f: Foe, k: number): void {
   const job = sheet(w, m.id).job;
   const twice = rnd(w) < statOf(w, m.id, 'dex') * 0.02;
-  const n = Math.round((2 + statOf(w, m.id, JOBS[job].stat) + lvOf(w, m.id) + gearOf(w, m.id, 'weapon') * 2) * (0.8 + rnd(w) * 0.4) * (twice ? 2 : 1) * k);
+  const n = Math.round((2 + statOf(w, m.id, JOBS[job].stat) + lvOf(w, m.id) + edgeOf(w, m.id, 'weapon') * 2) * (0.8 + rnd(w) * 0.4) * (twice ? 2 : 1) * k);
   f.hp -= n;
   f.hitT = 0.3;
   pop(w, f.x, f.z, twice ? `${n}!` : String(n), false);

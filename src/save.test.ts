@@ -94,6 +94,21 @@ test('겉모습이 없는 예전 저장도 열린다', () => {
   expect(b).not.toBeNull();
   expect([b.hero!.hair, b.hero!.outfit, b.hero!.skin, b.hero!.hairColor, b.closet]).toEqual([b.hero!.job, b.hero!.job, -1, -1, [b.hero!.job]]);
 });
+test('던전 준비가 없는 예전 저장도 열린다', () => {
+  const b = decode(bent((d) => { for (const k of ['worn', 'delve', 'lunch', 'pack']) delete d[k]; for (const m of Object.values(d.mates)) delete (m as Record<string, unknown>).worn; }))!;
+  expect(b).not.toBeNull();
+  expect([b.worn, b.delve, b.lunch, b.pack]).toEqual([{ weapon: 0, armor: 0 }, false, 0, null]);
+});
+test('던전 준비 값이 틀리면 못 연다', () => {
+  for (const f of [(d: any) => { d.worn.weapon = 7; }, (d: any) => { d.lunch = 99; }, (d: any) => { d.delve = 'yes'; }, (d: any) => { d.worn = { weapon: 1 }; }]) expect(decode(bent(f))).toBeNull(); // eslint-disable-line @typescript-eslint/no-explicit-any
+});
+test('닳은 장비와 도시락은 저장된다', () => {
+  const w = some();
+  Object.assign(w, { worn: { weapon: 3, armor: 1 }, delve: true, lunch: 4 });
+  w.mates.dorga = { lv: 1, xp: 0, hp: 30, hurt: 0, weapon: 1, worn: { weapon: 2, armor: 0 } };
+  const b = decode(encode(w))!;
+  expect([b.worn, b.delve, b.lunch, b.mates.dorga!.worn]).toEqual([w.worn, true, 4, { weapon: 2, armor: 0 }]);
+});
 test('모르는 옷은 버리고 읽는다', () => {
   expect(decode(bent((d) => { d.closet = ['dragon']; }))!.closet).toEqual([hero.job]);
   expect(decode(bent((d) => { d.hero.outfit = 'rogue'; d.closet = ['warrior', 'warrior']; }))!.closet).toEqual(['warrior', 'rogue']);
