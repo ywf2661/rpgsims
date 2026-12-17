@@ -12,6 +12,7 @@ import { NEED, SHOP, newTown, raise, type Town } from './sim/town';
 import { KINDS, NEWS_MAX, type News, type NewsK } from './sim/news';
 import { WISHES, type Wish, type WishK } from './sim/wish';
 import { ARCS, STEPS, type Arc, type ArcK, type Step } from './sim/arc';
+import { EVK, newEvents, type Events, type EvK } from './sim/event';
 import { LOG_MAX, createWorld, dawn, grid, log, maxHp, person, pk, spawn, type Id, type Log, type Person, type World } from './sim/world';
 
 const VERSION = 1;
@@ -23,7 +24,7 @@ const IDS: Id[] = [...FOLK, 'me'];
 export function encode(w: World): string {
   return JSON.stringify({
     v: VERSION, seed: w.seed, t: w.t, day: w.day, hero: w.hero, closet: w.closet, gold: w.gold, spent: w.spent, rel: w.rel, log: w.log, told: w.told, met: w.met,
-    hp: w.hp, lv: w.lv, xp: w.xp, up: w.up, hurt: w.hurt, slain: w.slain, dawn: w.dawn, trip: w.trip, gear: w.gear, potion: w.potion, worn: w.worn, delve: w.delve, lunch: w.lunch, pack: w.pack, party: w.party, gift: w.gift, asked: w.asked, mates: w.mates, loot: w.loot, soup: w.soup, been: w.been, farm: w.farm, town: w.town, news: w.news, wish: w.wish, wished: w.wished, arcs: w.arcs,
+    hp: w.hp, lv: w.lv, xp: w.xp, up: w.up, hurt: w.hurt, slain: w.slain, dawn: w.dawn, trip: w.trip, gear: w.gear, potion: w.potion, worn: w.worn, delve: w.delve, lunch: w.lunch, pack: w.pack, party: w.party, gift: w.gift, asked: w.asked, mates: w.mates, loot: w.loot, soup: w.soup, been: w.been, farm: w.farm, town: w.town, ev: w.ev, news: w.news, wish: w.wish, wished: w.wished, arcs: w.arcs,
     people: w.people.map(({ id, place, x, z, hidden, food, sleep, social, jobs, treat }) => ({ id, place, x, z, hidden, food, sleep, social, jobs, treat })),
   });
 }
@@ -36,6 +37,19 @@ const text = (v: unknown, max: number): v is string => typeof v === 'string' && 
 const all = (o: unknown, ok: (k: string, v: unknown) => boolean): boolean => obj(o) && Object.entries(o).every(([k, v]) => ok(k, v));
 const isId = (v: unknown): v is Id => IDS.includes(v as Id);
 const ERRANDS = ['due', 'off', 'kept'];
+const ONK = ['k', 'step', 't', 'place', 'x', 'z', 'bed', 'lot', 'who', 'pick'];
+const MARKK = ['k', 'until', 'bed', 'lot', 'v'];
+const opt = (v: unknown, ok: (v: unknown) => boolean) => v === undefined || ok(v);
+function isEvents(e: unknown, t: number, day: number): e is Events {
+  if (!obj(e) || Object.keys(e).length !== 6 || !num(e.next, 0, t + 1e4) || typeof e.bad !== 'boolean' || !int(e.feast, 0, day)) return false;
+  if (!all(e.last, (k, v) => EVK.includes(k as EvK) && num(v, 0, t))) return false;
+  if (!Array.isArray(e.marks) || e.marks.length > 20 || !e.marks.every((m) => obj(m) && Object.keys(m).every((k) => MARKK.includes(k)) && ['dug', 'burnt', 'tavern'].includes(m.k as string) && num(m.until, 0, t + 1e4) && opt(m.bed, (v) => int(v, 0, 2)) && opt(m.lot, (v) => int(v, 0, 1)) && opt(m.v, (v) => text(v, 20)))) return false;
+  const o = e.on;
+  if (o === null) return true;
+  if (!obj(o) || !Object.keys(o).every((k) => ONK.includes(k)) || !EVK.includes(o.k as EvK) || !['hint', 'on', 'act'].includes(o.step as string) || !num(o.t, 0, t) || !Object.hasOwn(PLACES, String(o.place))) return false;
+  const P = PLACES[o.place as PlaceId];
+  return num(o.x, 0, P.w) && num(o.z, 0, P.h) && opt(o.bed, (v) => int(v, 0, 2)) && opt(o.lot, (v) => int(v, 0, 1)) && opt(o.who, (v) => v === 'drifter' || FOLK.includes(v as Npc)) && opt(o.pick, (v) => text(v, 20));
+}
 const isWorn = (v: unknown): boolean => obj(v) && Object.keys(v).length === 2 && int(v.weapon, 0, WEAR) && int(v.armor, 0, WEAR);
 
 // 틀린 것이 하나라도 있으면 null
@@ -111,10 +125,16 @@ export function decode(raw: string): World | null {
   if (!Array.isArray(town.coin) || town.coin.length !== 2 || !int(town.coin[0], 1, day) || !int(town.coin[1], 0, 30)) return null;
   if (!Array.isArray(town.built) || town.built.length > town.stage || !town.built.every((b) => obj(b) && Object.keys(b).length === 3 && Object.hasOwn(SHOP, String(b.k)) && num(b.at, -1e5, t) && typeof b.open === 'boolean') || new Set(town.built.map((b) => b.k)).size !== town.built.length) return null;
 
+  // 뜻밖의 일이 생기기 전의 저장에는 없는 값. 벌어지는 중이었으면 그 걸음의 처음부터, 수습하던 중이었으면 다시 묻는다
+  const { ev = newEvents(day) } = d;
+  if (!isEvents(ev, t, day)) return null;
+  const on = ev.on && { ...ev.on, step: ev.on.step === 'act' ? 'on' as const : ev.on.step, t };
+  if (on) delete on.pick;
+
   const w = createWorld(1, d.hero);
   // 옷장이 생기기 전의 저장에는 없다. 모르는 옷은 버리고, 내 직업 옷과 입은 옷은 늘 있다
   w.closet = [...new Set([d.hero.job, ...(Array.isArray(d.closet) ? d.closet : []).filter((j): j is Job => Object.hasOwn(JOBS, String(j))), d.hero.outfit])];
-  Object.assign(w, { seed: d.seed, t, day, gold: d.gold, spent: d.spent, rel: d.rel, log: d.log as Log[], told: d.told, met: d.met, lv, xp, up, hurt, slain, trip, gear, potion, worn, delve, lunch, pack, party, gift, asked, mates, loot, soup, been: [...new Set([...been, 'farm'])], farm: farm as Farm, town: town as Town, news: news as News[], wish: wish as Partial<Record<Npc, Wish>>, wished: wished as Partial<Record<Npc, number>>, arcs: arcs as Arc[] });
+  Object.assign(w, { seed: d.seed, t, day, gold: d.gold, spent: d.spent, rel: d.rel, log: d.log as Log[], told: d.told, met: d.met, lv, xp, up, hurt, slain, trip, gear, potion, worn, delve, lunch, pack, party, gift, asked, mates, loot, soup, been: [...new Set([...been, 'farm'])], farm: farm as Farm, town: town as Town, ev: { ...ev, on }, news: news as News[], wish: wish as Partial<Record<Npc, Wish>>, wished: wished as Partial<Record<Npc, number>>, arcs: arcs as Arc[] });
   w.dawn = sun ?? dawn(w);
   if (hp !== undefined && !num(hp, 0, maxHp(w))) return null;
   w.hp = hp ?? maxHp(w);

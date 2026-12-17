@@ -11,6 +11,7 @@ import type { Wish } from './wish';
 import type { Arc } from './arc';
 import { newFarm, type Farm } from './farm';
 import { newTown, type Town } from './town';
+import { newEvents, type Events } from './event';
 import type { Cell, Grid } from './path';
 
 export const DT = 0.1; // 한 틱(실제 초)
@@ -53,7 +54,7 @@ export type Side = { foe: number | null; pick: boolean; cd: number; lag: number;
 // own: 시키지 않았는데 스스로 나선 싸움인가, wall: 막아서는 동안, won: 잡은 괴물, got: 주운 은화
 // cover: 내가 대신 막아 주는 동료, hold: 버티라고 한 동료
 export type Fight = { side: Partial<Record<Id, Side>>; own: boolean; guard: number; cool: number; wall: number; won: FoeKind[]; got: number; cover: Npc | null; hold: Npc | null };
-export type Ask = 'chest' | 'lair' | 'share' | 'quarrel' | 'meet' | 'build' | 'errand'; // 보물 상자 앞, 던전 주인의 방 앞, 돌아와서 은화 나누기, 동료끼리 다툼, 바깥에서 다른 일행을 만남, 마을에 무엇을 지을지, 동료가 빠지고 싶어 함
+export type Ask = 'chest' | 'lair' | 'share' | 'quarrel' | 'meet' | 'build' | 'errand' | 'event'; // 보물 상자 앞, 던전 주인의 방 앞, 돌아와서 은화 나누기, 동료끼리 다툼, 바깥에서 다른 일행을 만남, 마을에 무엇을 지을지, 동료가 빠지고 싶어 함, 뜻밖의 일
 // 동료가 된 적 있는 마을 사람의 싸움 기록. hurt: 다 나을 때(t), 0이면 멀쩡하다. soup: 내가 국을 가져다준 다침(hurt)
 export type Mate = { lv: number; xp: number; hp: number; hurt: number; soup?: number; weapon?: number; armor?: number; worn?: Worn; errand?: Errand }; // weapon, armor: 내가 사 준 장비 단계(0~2), worn: 닳은 칸, errand: 가장 최근의 사정
 // 동료의 사정: day에 생겼고, due 아직 말 안 함, off 그날 빠짐, kept 붙잡혀 함께 감
@@ -84,7 +85,7 @@ export type World = {
   went: Npc[]; cut: { n: number; ids: Npc[] } | null; // 이번 나들이에 함께 싸운 동료, 나눌 은화와 받을 동료
   soup: number; call: Npc | null; // 병문안을 받은 다침(hurt), 국을 들고 오는 중인 사람
   news: News[]; // 기억하는 일(소문)
-  farm: Farm; town: Town;
+  farm: Farm; town: Town; ev: Events; // ev: 뜻밖의 일
   guests: Npc[]; band: Npc[] | null; greet: number; bag: { day: number; n: number[] };
   wish: Partial<Record<Npc, Wish>>; wished: Partial<Record<Npc, number>>; arcs: Arc[]; // arcs: 마을 사람끼리의 갈래(크게 싸움, 붙어 다님)
   // 저마다 바라는 일, 마지막으로 바람을 이룬 날 // 이번에 함께 싸우는 다른 일행, 마주친 일행, 마지막으로 마주친 날, 일행마다 오늘 잡은 괴물
@@ -99,7 +100,7 @@ export const LOG_MAX = 60;
 export function bare(seed = 7): World {
   let id = 1;
   const furn = (Object.keys(PLACES) as PlaceId[]).flatMap((place) => PLACES[place].furn.map(([kind, x, z, r]): Furn => ({ id: id++, place, kind, x, z, r, by: KINDS[kind].slots.map(() => null) })));
-  return { seed, t: 17.4 * 60, day: 1, people: [], furn, rel: {}, log: [], told: {}, met: {}, recent: [], beat: 0, hero: null, gold: 0, spent: 0, closet: [], farm: newFarm(), town: newTown(), orders: [], busy: false, idle: 0, note: '',
+  return { seed, t: 17.4 * 60, day: 1, people: [], furn, rel: {}, log: [], told: {}, met: {}, recent: [], beat: 0, hero: null, gold: 0, spent: 0, closet: [], farm: newFarm(), town: newTown(), ev: newEvents(1), orders: [], busy: false, idle: 0, note: '',
     hp: 0, lv: 1, xp: 0, up: {}, hurt: 0, foes: [], slain: [], dawn: 0, fight: null, calm: 0, trip: 0, drops: [], pops: [], shots: [], gear: { weapon: 0, armor: 0 }, potion: 0, worn: { weapon: 0, armor: 0 }, delve: false, lunch: 0, pack: null, party: [], gift: {}, asked: {}, mates: {}, cheer: [0, 0], plea: null, pled: false, ties: [], ask: null, errand: null, seen: [], loot: -9, soup: 0, call: null, been: ['home', 'tavern', 'village', 'farm'], went: [], cut: null, feud: null, feudDay: 0, news: [], guests: [], band: null, greet: 0, bag: { day: 0, n: [] }, wish: {}, wished: {}, arcs: [] };
 }
 export const person = (id: Id, place: PlaceId, [x, z]: Cell): Person => ({

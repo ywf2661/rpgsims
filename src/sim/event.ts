@@ -1,0 +1,156 @@
+// 뜻밖의 일: 다섯 걸음(낌새, 벌어짐, 고르기, 수습, 흔적)으로 흘러가는 뼈대. 일마다의 조건과 결과는 KINDS가 갖는다
+import type { Npc } from '../data/folk';
+import { wild, type PlaceId } from '../data/places';
+import { asleep, stop, travel, walkTo } from './act';
+import { add } from './town';
+import { J, bond, has, hour, level, log, me, nameOf, rel, rnd, type Anim, type Id, type Person, type World } from './world';
+
+export type EvK = 'slime' | 'fire' | 'theft' | 'dry';
+export const EVK: EvK[] = ['slime', 'fire', 'theft', 'dry'];
+export type Mood = 'bad' | 'good' | 'odd'; // 사고, 반가운 일, 엉뚱한 일
+// 지금 벌어진 일. t: 그 걸음이 시작된 때. bed: 밭 뙈기, lot: 빈터, who: 범인, pick: 내가 고른 것
+export type On = { k: EvK; step: 'hint' | 'on' | 'act'; t: number; place: PlaceId; x: number; z: number; bed?: number; lot?: number; who?: Npc | 'drifter'; pick?: string };
+// 며칠 남는 흔적. until: 사라지는 때(t)
+export type Mark = { k: 'dug' | 'burnt' | 'tavern'; until: number; bed?: number; lot?: number; v?: string };
+// next: 다음 일을 찾아볼 때, last: 일마다 마지막으로 벌어진 때, bad: 바로 전 일이 사고였나(처음에는 사고가 아닌 것부터), feast: 한턱낸 날
+export type Events = { next: number; last: Partial<Record<EvK, number>>; bad: boolean; on: On | null; marks: Mark[]; feast: number };
+export const newEvents = (day: number): Events => ({ next: day * 1440 + 600, last: {}, bad: true, on: null, marks: [], feast: 0 });
+
+// choices: 고르는 것과 그 글, why: 못 고르는 이유, hint: 쉬운 정도, pose: 수습하는 몸짓, act: 내가 수습한 결과, auto: 이웃이 수습한 결과, begin: 벌어질 때
+export type Kind = {
+  mood: Mood;
+  weight: (w: World) => number;
+  spot: (w: World) => Omit<On, 'k' | 'step' | 't'> | null;
+  choices: Record<string, string>;
+  why: (w: World, c: string) => string | null;
+  hint: (w: World, c: string) => string;
+  pose: (c: string) => Anim;
+  act: (w: World, c: string) => void;
+  auto: (w: World) => void;
+  begin?: (w: World) => void;
+};
+export const KINDS: Partial<Record<EvK, Kind>> = {};
+
+const HINT = 20; // 낌새에서 벌어지기까지(분)
+const WAIT = 180; // 이만큼 안 가면 이웃들이 수습한다(분)
+const ACT = 30; // 내가 수습하는 시간(분)
+const NEAR = 4; // 이만큼 가까이 가면 멈추고 묻는다(칸)
+const AGAIN = 7 * 1440; // 같은 일은 이레 안에 다시 안 온다
+const [FROM, TO] = [9, 18]; // 시작하는 시간
+const GOOD = 5; // 내가 수습하면 오르는 살림
+const HELP = 3; // 함께 수습한 사람끼리 오르는 사이
+const AROUND = 3.5; // 이만큼 곁에 있으면 함께 수습한 사람이다
+
+// 스탯이 3이면 셋에 하나, 8이면 다섯에 넷
+export const odds = (s: number) => Math.max(0.1, Math.min(0.95, 1 / 3 + (s - 3) * 0.0933));
+export const marked = (w: World, k: Mark['k'], f: (m: Mark) => boolean = () => true) => w.ev.marks.some((m) => m.k === k && m.until > w.t && f(m));
+const gap = (w: World) => (w.town.stage >= 1 ? 1440 : 2160);
+const dist = (p: Person, on: On) => Math.hypot(p.x - on.x, p.z - on.z);
+// 내가 싸우거나, 자거나, 다쳤거나, 바깥에 있거나, 다른 것을 묻는 중이면 기다린다
+function busy(w: World, m: Person): boolean {
+  return !!(w.fight || w.ask || w.plea || w.hurt || asleep(m) || wild(m.place));
+}
+// 사고 다음과 첫 일은 반가운 일이나 엉뚱한 일. 그런 일이 표에 하나도 없으면 건너뛴다
+function begin(w: World): void {
+  const e = w.ev;
+  const kinds = EVK.filter((k) => KINDS[k]);
+  const soft = e.bad && kinds.some((k) => KINDS[k]!.mood !== 'bad');
+  const can = kinds.flatMap((k): [EvK, number][] => {
+    const K = KINDS[k]!;
+    if (w.t - (e.last[k] ?? -AGAIN) < AGAIN || (soft && K.mood === 'bad')) return [];
+    const n = K.weight(w);
+    return n > 0 && K.spot(w) ? [[k, n]] : [];
+  });
+  if (!can.length) { e.next = w.t + gap(w); return; } // 조용한 날
+  let r = rnd(w) * can.reduce((a, [, n]) => a + n, 0);
+  const k = can.find(([, n]) => (r -= n) < 0)?.[0] ?? can.at(-1)![0];
+  e.on = { k, step: 'hint', t: w.t, ...KINDS[k]!.spot(w)! };
+  e.last[k] = w.t;
+  e.bad = KINDS[k]!.mood === 'bad';
+  e.next = w.t + gap(w) * (0.8 + rnd(w) * 0.4);
+}
+// 틱마다: 흔적을 지우고, 때가 되면 일을 벌이고, 걸음을 넘기고, 가까이 오면 묻는다
+export function stir(w: World): void {
+  const e = w.ev;
+  if (e.marks.some((m) => m.until <= w.t)) e.marks = e.marks.filter((m) => m.until > w.t);
+  const m = me(w);
+  if (!m) return;
+  const on = e.on;
+  if (!on) {
+    const h = hour(w);
+    if (w.t >= e.next && h >= FROM && h < TO && !busy(w, m)) begin(w);
+    return;
+  }
+  const K = KINDS[on.k];
+  if (!K) { e.on = null; return; }
+  if (on.step === 'hint') {
+    if (w.t >= on.t + HINT) { Object.assign(on, { step: 'on', t: w.t }); K.begin?.(w); }
+    return;
+  }
+  if (on.step === 'act') {
+    if (w.t >= on.t + ACT) settle(w, K, on.pick!);
+    return;
+  }
+  if (w.t >= on.t + WAIT) { e.on = null; K.auto(w); bonds(w, helpers(w, on)); return; }
+  if (!w.ask && !w.plea && !w.fight && !asleep(m) && m.place === on.place && dist(m, on) <= NEAR) w.ask = 'event';
+}
+// 고른 대로 수습을 시작한다. 지금 고를 수 없는 것이면 false
+export function choose(w: World, c: string): boolean {
+  const on = w.ev.on;
+  const K = on && KINDS[on.k];
+  if (!on || !K || w.ask !== 'event' || !(c in K.choices) || K.why(w, c)) return false;
+  w.ask = null;
+  Object.assign(on, { step: 'act', t: w.t, pick: c });
+  const m = me(w)!;
+  stop(w, m);
+  m.steps.push({ k: 'stay', anim: K.pose(c), dur: ACT, mins: true, face: { x: on.x, z: on.z } });
+  return true;
+}
+function settle(w: World, K: Kind, c: string): void {
+  const on = w.ev.on!;
+  w.ev.on = null;
+  K.act(w, c);
+  add(w, GOOD);
+  bonds(w, ['me', ...helpers(w, on)]);
+}
+// 그곳 곁에서 거든 마을 사람(용감하거나 착한 사람)
+const helps = (w: World, p: Person) => has(w, p, 'brave') || has(w, p, 'kind');
+function helpers(w: World, on: On): Npc[] {
+  return w.people.filter((p) => p.id !== 'me' && !w.party.includes(p.id) && !p.hidden && p.place === on.place && dist(p, on) <= AROUND && helps(w, p)).map((p) => p.id as Npc);
+}
+// 함께 수습한 사람끼리 사이가 오른다. 앙숙끼리 함께 거들었으면 일지에 적는다
+function bonds(w: World, ids: Id[]): void {
+  ids.forEach((a, i) => ids.slice(i + 1).forEach((b) => {
+    if (a !== 'me' && level(rel(w, a, b)) === '앙숙') log(w, `사이가 나쁜 ${J(nameOf(a), '과', '와')} ${nameOf(b)}도 함께 거들었다.`, [a, b], 1);
+    bond(w, a, b, HELP);
+  }));
+}
+
+// ── 스스로 하는 일 ──
+type Want = [score: number, name: string, act: () => boolean];
+// 그곳 둘레의 빈 칸으로 간다. 이미 곁이면 서서 몸짓을 한다
+function gather(w: World, p: Person, on: On, anim: Anim): boolean {
+  if (dist(p, on) > 3) {
+    for (let i = 0; i < 8; i++) {
+      const a = rnd(w) * Math.PI * 2;
+      const r = 1.5 + rnd(w) * 1.2;
+      if (walkTo(w, p, [Math.floor(on.x + Math.cos(a) * r), Math.floor(on.z + Math.sin(a) * r)])) return true;
+    }
+    return false;
+  }
+  p.steps.push({ k: 'stay', anim, dur: 3, face: { x: on.x, z: on.z } });
+  return true;
+}
+// 벌어진 곳과 같은 장소에 있는 마을 사람은 모여든다. 놔두면 용감하거나 말이 많은 나는 가 보고, 겁이 많거나 느긋한 나는 안 간다
+export function flock(w: World, p: Person): Want[] {
+  const on = w.ev.on;
+  if (!on || on.step === 'hint') return [];
+  if (p.id === 'me') {
+    if (on.step !== 'on' || has(w, p, 'timid') || has(w, p, 'easy')) return [];
+    const n = has(w, p, 'brave') || has(w, p, 'talky') ? 90 : 30;
+    return [[n, 'look', () => (p.place === on.place ? gather(w, p, on, 'idle') : travel(w, p, on.place))]];
+  }
+  if (p.place !== on.place || w.party.includes(p.id)) return [];
+  const anim: Anim = helps(w, p) ? 'use' : has(w, p, 'timid') ? 'fold' : has(w, p, 'greedy') ? 'kneel' : 'idle';
+  return [[85, 'flock', () => gather(w, p, on, anim)]];
+}

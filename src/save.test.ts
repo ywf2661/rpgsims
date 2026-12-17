@@ -4,6 +4,7 @@ import { decode, encode, openSaves } from './save';
 import { walkable } from './sim/path';
 import { order } from './sim/orders';
 import { run, until } from './sim/testkit';
+import { newEvents } from './sim/event';
 import { createWorld, grid, me, type World } from './sim/world';
 
 const hero: Hero = { ...DRAFT, name: '<b>나', traits: ['kind', 'talky'], silver: 40 };
@@ -120,6 +121,32 @@ test('사정이 없는 예전 동료 기록도 열리고, 사정은 저장된다
     d.mates.dorga.errand = e;
     expect(decode(JSON.stringify(d)), JSON.stringify(e)).toBeNull();
   }
+});
+test('뜻밖의 일이 없는 예전 저장은 연 날의 다음 날 10시가 첫 일이다', () => {
+  const b = decode(bent((d) => { delete d.ev; }))!;
+  expect(b.ev).toEqual(newEvents(b.day));
+  expect(b.ev.next).toBe(b.day * 1440 + 600);
+});
+test('벌어지는 중에 저장하면 같은 걸음의 처음부터 이어지고, 수습하던 중이면 다시 묻는다', () => {
+  const w = some();
+  w.ev = { next: w.t + 900, last: { dry: w.t - 50 }, bad: true, on: { k: 'dry', step: 'act', t: w.t - 10, place: 'village', x: 10.5, z: 8.5, pick: 'brew' }, marks: [{ k: 'dug', until: w.t + 2000, bed: 1 }], feast: 2 };
+  const b = decode(encode(w))!;
+  expect(b.ev).toEqual({ ...w.ev, on: { k: 'dry', step: 'on', t: w.t, place: 'village', x: 10.5, z: 8.5 } });
+  w.ev.on = { k: 'theft', step: 'hint', t: w.t - 5, place: 'village', x: 9.5, z: 7.5, who: 'drifter' };
+  expect(decode(encode(w))!.ev.on).toEqual({ ...w.ev.on, t: w.t });
+});
+test('뜻밖의 일 값이 틀리면 못 연다', () => {
+  const on = { k: 'dry', step: 'on', t: 10, place: 'village', x: 10.5, z: 8.5 };
+  for (const f of [
+    (d: any) => { d.ev.next = 'soon'; }, // eslint-disable-line @typescript-eslint/no-explicit-any
+    (d: any) => { d.ev.on = { ...on, k: 'boom' }; }, // eslint-disable-line @typescript-eslint/no-explicit-any
+    (d: any) => { d.ev.on = { ...on, step: 'done' }; }, // eslint-disable-line @typescript-eslint/no-explicit-any
+    (d: any) => { d.ev.on = { ...on, x: 99 }; }, // eslint-disable-line @typescript-eslint/no-explicit-any
+    (d: any) => { d.ev.on = { ...on, who: 'nobody' }; }, // eslint-disable-line @typescript-eslint/no-explicit-any
+    (d: any) => { d.ev.marks = [{ k: 'flood', until: 10 }]; }, // eslint-disable-line @typescript-eslint/no-explicit-any
+    (d: any) => { d.ev.last = { boom: 3 }; }, // eslint-disable-line @typescript-eslint/no-explicit-any
+    (d: any) => { delete d.ev.bad; }, // eslint-disable-line @typescript-eslint/no-explicit-any
+  ]) expect(decode(bent(f)), f.toString()).toBeNull();
 });
 test('모르는 옷은 버리고 읽는다', () => {
   expect(decode(bent((d) => { d.closet = ['dragon']; }))!.closet).toEqual([hero.job]);

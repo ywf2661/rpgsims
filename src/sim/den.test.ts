@@ -5,7 +5,7 @@ import { DRAFT, type Hero, type Trait } from '../data/hero';
 import { PLACES } from '../data/places';
 import { step, travel } from './act';
 import { decode, encode } from '../save';
-import { choose } from './den';
+import { choose, options, type Choice } from './den';
 import { maxHp, maxHpOf, retreat, spawn } from './fight';
 import { order } from './orders';
 import { alone, run } from './testkit';
@@ -219,7 +219,7 @@ test('놔두면 동료와 함께일 때 던전에도 가고, 혼자서는 안 �
       while (w.day <= 4) {
         run(w, 0.1);
         if (w.plea) w.plea = null;
-        if (w.ask) choose(w, ({ chest: 'careful', lair: 'go', share: 'even', quarrel: 'calm', meet: 'greet', build: 'inn', errand: 'wave' } as const)[w.ask]);
+        if (w.ask) choose(w, w.ask === 'event' ? (Object.keys(options(w))[0] as Choice) : ({ chest: 'careful', lair: 'go', share: 'even', quarrel: 'calm', meet: 'greet', build: 'inn', errand: 'wave' } as const)[w.ask]);
         if (m.place === 'cave1' && was !== 'cave1') n++;
         was = m.place;
       }

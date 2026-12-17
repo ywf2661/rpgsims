@@ -4,6 +4,7 @@ import { CHEST } from '../data/places';
 import { stop, travel } from './act';
 import { bandName, greet } from './band';
 import { answer, errandWhy, offToday } from './errand';
+import { KINDS, choose as settle } from './event';
 import { SHOP, found, left, type Build } from './town';
 import type { Npc } from '../data/folk';
 import { CUE, DEAL, GRUMBLE, TALK } from '../data/lines';
@@ -19,10 +20,12 @@ export const CHOICES: Record<Ask, Partial<Record<Choice, string>>> = {
   meet: { join: '함께 싸운다', greet: '인사만 한다', race: '먼저 잡으러 간다' },
   build: { bakery: SHOP.bakery.name, smithy: SHOP.smithy.name, inn: SHOP.inn.name },
   errand: { wave: '다녀와', plead: '오늘은 같이 가자' },
+  event: {}, // options가 벌어진 일에서 채운다
 };
 // 지금 고를 수 있는 것과 그 글
 export function options(w: World): Partial<Record<Choice, string>> {
   if (w.ask === 'build') return Object.fromEntries(left(w).map((k) => [k, SHOP[k].name]));
+  if (w.ask === 'event') return (KINDS[w.ev.on!.k]?.choices ?? {}) as Partial<Record<Choice, string>>;
   if (w.ask !== 'quarrel') return CHOICES[w.ask!];
   const [a, b] = w.feud!.map(nameOf);
   return { first: `${a} 편을 든다`, second: `${b} 편을 든다`, calm: '둘을 달랜다' };
@@ -54,6 +57,7 @@ export function peek(w: World, m: Person): void {
 export function choose(w: World, c: Choice): boolean {
   const a = w.ask;
   if (!a || !(c in options(w))) return false;
+  if (a === 'event') return settle(w, c);
   const m = me(w)!;
   w.ask = null;
   if (a === 'chest') { if (c !== 'leave') open(w, m, c === 'careful'); return true; }

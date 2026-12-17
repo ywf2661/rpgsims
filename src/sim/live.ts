@@ -14,6 +14,7 @@ import { tend } from './farm';
 import { stock } from './kit';
 import { broach, excuse, offToday } from './errand';
 import { daily, growTown, toil } from './town';
+import { flock, stir } from './event';
 import { brawl, crew, mend } from './fight';
 import { next } from './orders';
 import { asleep, at, beside, find, go, near, seat, step, stop, travel, walkTo } from './act';
@@ -99,7 +100,7 @@ function wants(w: World, p: Person): Want[] {
   if (p.place === 'farm') want.push([50, '', () => travel(w, p, 'village')]); // 할 일이 없으면 밭에 머물지 않는다
   if (p.id !== 'me') want.push(...drive(w, p), ...pull(w, p));
   else want.push(...tend(w, p), ...stock(w, p));
-  want.push(...toil(w, p));
+  want.push(...toil(w, p), ...flock(w, p));
   return want;
 }
 // ── 동료 ──
@@ -409,6 +410,7 @@ export function tick(w: World): void {
   }
   if (my) { peek(w, my); feud(w, my); meet(w, my); sickbed(w, my); }
   growTown(w);
+  stir(w);
   check(w);
   arcs(w);
   for (const k in w.rel) w.rel[k] *= 1 - min * 0.0001; // 놔두면 하루에 1할 남짓 0으로 돌아간다
