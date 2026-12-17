@@ -14,6 +14,7 @@ export const HAIRS: Record<Hair, { name: string; dyed: boolean }> = {
   bald: { name: '민머리', dyed: false },
 };
 export const HAIR_COLORS = ['#2b2420', '#6b4529', '#d6ae5c', '#9a3a22', '#e6e2da']; // 검은색, 갈색, 금색, 붉은색, 흰색
+export const OUTFIT = 40; // 다른 직업의 옷 한 벌 값
 export const SKINS = ['#d4ae8e', '#b88c68', '#8c6244', '#5a3b27']; // 밝은 쪽부터. 원래 그림의 살색은 #a7845d~#c39773쯤이다
 
 // null은 원래 그림 그대로다(마을 사람)

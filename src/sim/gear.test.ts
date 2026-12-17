@@ -51,3 +51,23 @@ test('동료가 아니거나 은화가 모자라면 못 산다', () => {
   w.party = [];
   expect(order(w, { k: 'buy', f: stall(w).id, item: 'weapon', for: 'sera' })).toBe('동료가 아니에요.');
 });
+
+// 옷 사기(겉모습)
+const robe = (w: World, job: 'rogue' | 'warrior') => { const r = order(w, { k: 'robe', f: stall(w).id, job }); for (let i = 0; i < 60 && w.orders.length; i++) run(w, 1); return r; };
+test('시장에서 옷을 사면 바로 입는다', () => {
+  const w = shop();
+  w.gold = 100;
+  expect(texts(w)).toContain('도적 옷 사기 · 40닢');
+  expect(texts(w).some((t) => t.startsWith('전사 옷'))).toBe(false); // 처음부터 있는 내 직업 옷
+  expect(robe(w, 'rogue')).toBeNull();
+  expect([w.gold, w.closet, w.hero!.outfit, w.log[0].text]).toEqual([60, ['warrior', 'rogue'], 'rogue', '도적 옷을 사 입었다.']);
+  expect(texts(w).some((t) => t.startsWith('도적 옷'))).toBe(false);
+  expect(decode(encode(w))!.hero!.outfit).toBe('rogue');
+});
+test('은화가 모자라거나 이미 있는 옷은 못 산다', () => {
+  const w = shop();
+  w.gold = 39;
+  expect(order(w, { k: 'robe', f: stall(w).id, job: 'rogue' })).toBe('은화가 모자라요.');
+  w.gold = 100;
+  expect(order(w, { k: 'robe', f: stall(w).id, job: 'warrior' })).toBe('이미 있는 옷이에요.');
+});

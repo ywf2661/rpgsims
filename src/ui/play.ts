@@ -5,6 +5,7 @@ import { FOLK, type Npc } from '../data/folk';
 import { KINDS } from '../data/furniture';
 import { GOALS, JOBS, NEEDS, STATS, TRAITS, keys, type Goal, type Need } from '../data/hero';
 import { wearOf } from '../data/looks';
+import { lookPanel } from './looks';
 import { PLACES, wild } from '../data/places';
 import type { View } from '../render/scene';
 import type { Saves } from '../save';
@@ -66,8 +67,14 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
   const stats = el('div', { className: 'stats' });
   const goalNote = el('small', {}, GOALS[hero.goal].note);
   goal.onchange = () => { hero.goal = goal.value as Goal; goalNote.textContent = GOALS[hero.goal].note; save(); };
+  // 겉모습 바꾸기. 펼친 동안만 고르는 칸을 그린다. 싸우는 중에는 못 바꾼다
+  const face = el('img', { src: view.face(wearOf(hero)), alt: '' });
+  let dressing = false;
+  const dress = el('button', { type: 'button', className: 'dress', onclick: () => { dressing = !dressing; draw(); } });
+  const looks = el('div', { className: 'looks' });
   const info = el('div', { className: 'info' },
-    el('div', { className: 'card' }, el('img', { src: view.face(wearOf(hero)), alt: '' }), el('div', {}, el('b', {}, hero.name), el('small', {}, JOBS[hero.job].name), el('small', {}, hero.traits.map((t) => TRAITS[t].name).join(', ')))),
+    el('div', { className: 'card' }, face, el('div', {}, el('b', {}, hero.name), el('small', {}, JOBS[hero.job].name), el('small', {}, hero.traits.map((t) => TRAITS[t].name).join(', ')))),
+    dress, looks,
     ...bars.map(({ n, bar }) => el('div', { className: 'row' }, el('span', { className: 'label' }, NEEDS[n]), bar)),
     el('h2', {}, '스탯'), growth, stats, kit,
     el('h2', {}, '인생 목표'), goal, goalNote,
@@ -241,6 +248,15 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
       if (changed('map', a.map((x) => x.to + x.why).join())) map.replaceChildren(...a.map(({ to, why }) => el('li', {}, el('button', { type: 'button', disabled: !!why, onclick: () => give(order(w, { k: 'go', to })) }, PLACES[to].name, why ? el('small', {}, why) : null))));
     }
     if (tab !== 'info') return;
+    if (w.fight) dressing = false;
+    if (changed('look', JSON.stringify([wearOf(hero), w.closet, !!w.fight, dressing]))) {
+      face.src = view.face(wearOf(hero));
+      dress.textContent = dressing ? '다 됐어요' : '겉모습 바꾸기';
+      dress.disabled = !!w.fight;
+      dress.title = w.fight ? '싸우는 중에는 바꿀 수 없어요.' : '';
+      looks.hidden = !dressing;
+      refill(looks, ...(dressing ? lookPanel(hero, view, (c) => { Object.assign(hero, c); save(); draw(); }, w.closet) : []));
+    }
     const bag = crops.filter((c) => w.farm.bag[c]).map((c) => `${CROPS[c].name} ${w.farm.bag[c]}`).join(', ');
     if (changed('kit', JSON.stringify([w.gear, w.potion, bag]))) kit.textContent = `무기 ${GEAR[w.gear.weapon]} · 갑옷 ${GEAR[w.gear.armor]} · 물약 ${w.potion}병${bag && ` · 거둔 것: ${bag}`}`;
     const more = spare(w);

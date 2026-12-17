@@ -148,7 +148,7 @@ test('시장에서 물약과 장비를 사면 세지고, 저장해도 남는다'
   w.t = 600;
   w.gold = 225;
   const f = w.furn.find((q) => q.kind === 'stall')!;
-  const texts = () => choices(w, { f }).map((c) => c.text);
+  const texts = () => choices(w, { f }).map((c) => c.text).filter((t) => !t.includes(' 옷 사기')); // 옷은 gear.test.ts에서 본다
   expect(texts()).toEqual(['구경하기', '물약 사기 · 10닢', '새 무기 사기 · 60닢', '새 갑옷 사기 · 60닢']);
   const hp = maxHp(w);
   for (const item of ['potion', 'weapon', 'armor'] as const) expect(order(w, { k: 'buy', f: f.id, item })).toBeNull();

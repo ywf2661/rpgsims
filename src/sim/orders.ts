@@ -3,6 +3,8 @@ import { note } from './news';
 import { feudOf } from './arc';
 import { FOLK, type Npc } from '../data/folk';
 import { FOES } from '../data/foes';
+import { JOBS, keys, type Job } from '../data/hero';
+import { OUTFIT } from '../data/looks';
 import type { Kind } from '../data/furniture';
 import { BRING, DEAL } from '../data/lines';
 import { DOORS, PLACES, wild, type PlaceId } from '../data/places';
@@ -25,6 +27,7 @@ export type Order =
   | { k: 'deal'; to: Npc; d: Deal }
   | { k: 'fight'; foe: number }
   | { k: 'buy'; f: number; item: Item; for?: Npc } // for: 장비를 사 줄 동료
+  | { k: 'robe'; f: number; job: Job } // 옷 사기(겉모습)
   | { k: 'farm'; f: number; d: Chore } // 밭일
   | { k: 'sell'; f: number } // 거둔 것 모두 팔기
   | { k: 'give'; f: number; what: Gift } // 곳간에 보태기
@@ -77,6 +80,7 @@ function why(w: World, o: Order): string | null {
   if (o.k === 'farm') return choreWhy(w, f, o.d);
   if (o.k === 'give') return giveWhy(w, o.what) ?? (open(f) ? null : '다른 사람이 쓰고 있어요.');
   if (o.k === 'sell') return !worth(w) ? '팔 것이 없어요.' : open(f) ? null : '다른 사람이 쓰고 있어요.';
+  if (o.k === 'robe') return w.closet.includes(o.job) ? '이미 있는 옷이에요.' : w.gold < OUTFIT ? '은화가 모자라요.' : open(f) ? null : '다른 사람이 쓰고 있어요.';
   if (o.k === 'buy' && o.for) {
     if (!w.party.includes(o.for)) return '동료가 아니에요.';
     if (o.item === 'potion' || gearOf(w, o.for, o.item) >= PRICE.length) return '이미 가장 좋은 것을 사 줬어요.';
@@ -97,6 +101,7 @@ export function nameOfOrder(w: World, o: Order): string {
   if (o.k === 'soup') return `${nameOf(o.to)}에게 스프 가져다주기`;
   if (o.k === 'give') return o.what === 'coin' ? '곳간에 은화 보태기' : '곳간에 거둔 것 보태기';
   if (o.k === 'sell') return '거둔 것 모두 팔기';
+  if (o.k === 'robe') return `${JOBS[o.job].name} 옷 사기`;
   if (o.k === 'farm') { const c = furn(w, o.f) && bedOf(w, furn(w, o.f)!)?.crop; return o.d === 'dig' ? '밭 일구기' : o.d === 'again' ? '거두고 다시 심기' : o.d === 'reap' ? `${c ? `${CROPS[c].name} ` : ''}거두기` : `${CROPS[o.d].name} 심기`; }
   if (o.k === 'buy' && o.for && o.item !== 'potion') return `${nameOf(o.for)}에게 ${GOODS[o.item]} 사 주기`;
   if (o.k === 'buy') return `${o.item === 'potion' ? '물약' : GOODS[o.item]} 사기`;
@@ -148,7 +153,8 @@ export function choices(w: World, t: Target): { text: string; order: Order; why:
   const act = ACT[t.f.kind];
   if (!act) return [];
   const o: Order = { k: 'use', f: t.f.id, act };
-  if (t.f.kind === 'stall') return [...add(o), ...sells, ...buys(['potion', 'weapon', 'armor'])];
+  const robes = keys(JOBS).filter((job) => !w.closet.includes(job)).flatMap((job) => add({ k: 'robe', f: t.f.id, job }, `${JOBS[job].name} 옷 사기 · ${OUTFIT}닢`));
+  if (t.f.kind === 'stall') return [...add(o), ...sells, ...buys(['potion', 'weapon', 'armor']), ...robes];
   return add(o, t.f.kind === 'counter' ? `밥 사 먹기 · ${MEAL}닢` : t.f.kind === 'board' ? `두 시간 일하고 ${WAGE}닢 받기` : t.f.kind === 'pot' ? '스프 떠먹기' : undefined);
 }
 
@@ -253,6 +259,16 @@ function begin(w: World, p: Person, o: Order): boolean {
   if (o.k === 'farm') return chore(w, p, f, o.d);
   if (o.k === 'give') return give(w, p, o.what);
   if (o.k === 'sell') return sell(w, p, f);
+  if (o.k === 'robe') {
+    const i = f.by.findIndex((b) => !b);
+    return i >= 0 && go(w, p, f, i, { anim: 'use', dur: 1.5, done() {
+      if (why(w, o)) return;
+      w.gold -= OUTFIT;
+      w.closet.push(o.job);
+      w.hero!.outfit = o.job;
+      log(w, `${JOBS[o.job].name} 옷을 사 입었다.`, ['me'], 1);
+    } });
+  }
   if (o.k === 'buy') {
     const i = f.by.findIndex((b) => !b);
     return i >= 0 && go(w, p, f, i, { anim: 'use', dur: 1.5, done() {

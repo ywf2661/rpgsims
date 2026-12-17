@@ -21,28 +21,41 @@
 | 카메라: 확대·축소, 밀기, 따라가며 보기 | 끝. `main`에 있다 |
 | 커지는 마을 2: 마을 살림과 새 건물 | 끝. `main`에 있다. 사용자가 아직 안 해 봤다 |
 | 반응: 네 박자(시도, 뜸, 터짐, 여운)와 갈리는 결과, 기분과 낌새 | 끝. `main`에 있다. 사용자가 아직 안 해 봤다 |
-| 겉모습: 머리 모양, 머리색, 피부색, 옷, 옷 색 | 지금 하는 일 |
+| 겉모습: 머리 모양, 머리색, 피부색, 옷, 옷 색, 시장에서 옷 사기 | 끝. 가지 `looks`에 있고 `main`에는 아직 없다. 사용자가 아직 안 해 봤다 |
 | 던전 준비 | 아직 |
 | 커지는 마을 3~5: 사고 넷, 손님, 별과 호박 | 아직 |
 
 - 저장소: https://github.com/ywf2661/rpgsims (공개). 일은 가지를 따서 하고, 사용자가 배포하라고 할 때만 `main`에 올린다.
 - 해 보는 곳: https://ywf2661.github.io/rpgsims/ . `main`에 올리면 GitHub Actions가 시험하고 1분쯤 뒤 배포한다. 시험이 실패하면 배포하지 않는다. 사용자는 폰으로 해 본다.
-- 시험 282개가 모두 통과한다. `npm test`는 15초에서 2분쯤 걸린다.
+- 시험 292개가 모두 통과한다. `npm test`는 15초에서 2분쯤 걸린다.
 
 ## 다음에 할 일
 
-차례대로 한다(2026-12-17 사용자가 정함: 겉모습 먼저).
+차례대로 한다(2026-12-17 사용자가 정함: 겉모습 먼저. 겉모습은 만들었다).
 
-1. **겉모습.** 사용자가 "시작할 때 커스터마이징이 약하다"고 했다. `docs/superpowers/specs/2026-12-17-looks-and-supplies-design.md`의 3절. 아래 「캐릭터 부품」을 본다.
-2. **던전 준비.** 같은 문서의 1절.
-3. **커지는 마을.** 사용자는 심시티처럼 커지다가 뜻밖의 일이 터지고 그걸 수습하는 데서 재미를 느낀다. 던전에 치우치는 것은 바라지 않는다. `docs/superpowers/specs/2026-12-17-growing-town-design.md`의 11절 차례대로 간다. 1번 밭과 2번 마을 살림을 만들었고 다음은 3번 사건의 뼈대와 사고 넷(한턱내기 포함)이다. 차례마다 계획을 따로 쓴다.
+1. **던전 준비.** `docs/superpowers/specs/2026-12-17-looks-and-supplies-design.md`의 1절. 장비를 사면 겉모습이 바뀌는 것(3절)과 옷에 붙은 어깨 장식 떼기도 이때 같이 한다.
+2. **커지는 마을.** 사용자는 심시티처럼 커지다가 뜻밖의 일이 터지고 그걸 수습하는 데서 재미를 느낀다. 던전에 치우치는 것은 바라지 않는다. `docs/superpowers/specs/2026-12-17-growing-town-design.md`의 11절 차례대로 간다. 1번 밭과 2번 마을 살림을 만들었고 다음은 3번 사건의 뼈대와 사고 넷(한턱내기 포함)이다. 차례마다 계획을 따로 쓴다.
 
 틈틈이 할 일:
 
-- **해 본 소감 듣기.** 반응, 밭, 마을 살림을 사용자가 아직 안 해 봤다. 반응은 "상호작용을 해도 말 한두 마디로 끝나고 결과에 대한 기대가 없다"는 말에서 나왔다(`docs/superpowers/specs/2026-12-17-reactions-design.md`). 소감이 좋으면 새 행동(농담, 칭찬, 놀리기)과 마을 사람끼리의 반응을 설계한다.
+- **해 본 소감 듣기.** 반응, 밭, 마을 살림, 겉모습을 사용자가 아직 안 해 봤다. 반응은 "상호작용을 해도 말 한두 마디로 끝나고 결과에 대한 기대가 없다"는 말에서 나왔다(`docs/superpowers/specs/2026-12-17-reactions-design.md`). 소감이 좋으면 새 행동(농담, 칭찬, 놀리기)과 마을 사람끼리의 반응을 설계한다.
 - **살아 있는 마을 남은 일.** 판마다 같은 짝(도르가와 로웬, 도르가와 아젤)만 사이의 갈래가 생기니 취향을 판마다 흔들기. 소감을 먼저 듣는다(`docs/superpowers/specs/2026-12-16-alive-design.md`).
 - **배포 실패.** 배포 단계에서 「No artifacts named "github-pages"」로 실패하면 GitHub 쪽 일시 오류이니 다시 돌린다(2026-12-17에 한 번 있었다).
 - **새 제목 정하기.** "심즈"는 EA의 상표라 널리 알리기 전에 바꿔야 한다. 사용자에게 물어봤고 답은 아직 없다.
+
+### 겉모습
+
+- 값은 `Hero`의 `hair`, `hairColor`, `skin`, `outfit`(옷 색은 예전처럼 `color`), 가진 옷은 `w.closet`. 표와 `wearOf`, `fixLook`은 `src/data/looks.ts`. 규칙은 겉모습을 읽지 않는다(`looks.test.ts`의 「똑같이 산다」).
+- 화면은 `Wear` 하나만 받는다(`models.ts`의 `person`). 마을 사람은 `color`, `hairColor`, `skin`이 `null`이라 원래 그림 그대로다. 그림은 겉모습마다 한 번 칠하고(`dye`), 모양은 열쇠마다 한 번 만들어 같이 쓴다(`skinGeo`).
+- 옷마다 원래 머리를 그대로 두고, 다른 직업의 머리 부품만 그 옷의 머리 상자(`heads`)에 맞춰 늘리거나 줄인다. 민머리에 칠해진 머리카락은 머리 덮기 표시(`tex[이름+'M']`)로 찾아 피부색으로 덮는다. 두건, 복면, 가면은 머리색 대신 옷 색을 따른다.
+- 고르는 칸은 `src/ui/looks.ts`의 `lookPanel`. 만들기의 「겉모습」 탭과 「내 정보」의 「겉모습 바꾸기」가 같이 쓴다. 옷은 시장 노점에서 한 벌 40닢(`orders.ts`의 `robe`). 사면 바로 입는다.
+- 다시 뽑을 때(가구 원본 없이 사람만):
+  ```
+  blender -b --factory-startup -P tools/chars.py -- assets/characters/Blends assets/motions/UAL1.glb assets/motions/UAL2.glb <임시>/chars.json
+  python -I tools/pack.py <임시>/chars.json assets/characters/Textures public/models.json public/models.json
+  ```
+  `chars.py`의 `HAIR`가 직업마다 머리 부품의 이름이다. 수도사의 염주는 수염과 한 부품이라 큰 조각(구슬)만 옷으로 보낸다.
+- 화면으로 보기: `node --experimental-websocket tools/play.mjs 390 844 tools/play-looks.mjs <앞> <방법>`. 방법은 `make`(만들기 탭), `buy`(옷 사기와 내 정보), `grid`(옷 × 머리 얼굴, 뒤에 머리색과 피부색 번호), `colors`(옷 색), `poses sit|lay`(옷 × 머리 자세). 아무것도 안 주면 직업 여섯과 마을 사람을 찍는다.
 
 ### 반응
 
@@ -164,12 +177,6 @@
 - 가까이서 보기: `node --experimental-websocket tools/play.mjs 390 844 tools/play-beasts.mjs 0` (0 슬라임, 2 박쥐, 5 대왕)
 - 다시 뽑을 때: `blender -b --factory-startup -Y -P tools/monsters.py -- assets/monsters/Blend public/monsters` (Blender 5.3에서 확인)
 
-### 캐릭터 부품
-
-`assets/characters/Blends`의 원본에는 머리카락, 어깨 장식, 주머니, 망토, 무기가 따로 나뉘어 있고 여섯 직업이 같은 뼈대를 쓴다. 그래서 이미 있는 부품을 서로 섞는 방법이 가장 싸다. 지금은 `tools/chars.py`와 `tools/pack.py`가 몸 하나와 무기 하나로 합치니, 부품을 나눈 채 내보내게 고쳐야 한다.
-
-`tools/pack.py`로 `models.json`을 다시 만들려면 가구 원본(Fantasy Props MegaKit)도 필요한데, 84MB라서 저장소에 안 넣었다. 사람만 바꿀 때는 지금 `models.json`의 `props`와 가구용 `tex`(Cloth, Furniture, Metal, Props)를 그대로 옮겨 쓰게 고치면 된다.
-
 ## 사용자가 정한 것
 
 - **어색한 한국어는 한 줄도 안 된다.** 가장 강하게 말한 조건이다. 설계 10절의 규칙을 지킨다.
@@ -225,7 +232,7 @@ node --experimental-websocket tools/play.mjs 390 844 tools/play-fight.mjs
 - 말풍선과 반응은 화면 위 60px만 피하는데, 시계와 살림 막대 상자는 휴대폰에서 180px쯤이다. 화면을 밀어 위쪽 끝에 있는 사람을 보면 말풍선이 상자 밑에 깔릴 수 있다.
 
 - 말 걸기가 15%쯤 실패하고, 가까이 있는데도 "멀리 가 버렸어요."라고 나올 때가 있다(`live.ts`의 `approach`).
-- 캐릭터 만들기에서 "무작위"를 수십 번 누르면 메모리가 조금씩 쌓인다(`models.ts`의 `person()`이 만든 모양을 안 지운다).
+- 캐릭터 만들기에서 "무작위"를 수십 번 누르면 메모리가 조금씩 쌓인다. 모양은 이제 같이 쓰지만, 새 겉모습마다 칠한 그림이 남고 뼈대(`Skeleton`)도 지우지 않는다(`models.ts`의 `person()`).
 - 아래 창을 접으면 키보드로 탭을 고를 수 없다.
 - 시작하다 난 오류를 모두 인터넷 탓이라고 알린다.
 
