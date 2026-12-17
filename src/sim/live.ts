@@ -11,6 +11,7 @@ import { arcs, pull } from './arc';
 import { cheer, greet } from './react';
 import { chestLeft, feud, peek } from './den';
 import { tend } from './farm';
+import { stock } from './kit';
 import { daily, growTown, toil } from './town';
 import { brawl, crew, mend } from './fight';
 import { next } from './orders';
@@ -28,7 +29,7 @@ export const WAGE = 12;
 const NIGHT = 23;
 const HUNT_END = 16; // 이때가 지나면 초원에서 돌아온다
 const KING_LV = 3; // 혼자서 대왕슬라임을 노리는 레벨
-const DEN_LV = 2; // 동료와 함께 던전에 들어가는 레벨
+export const DEN_LV = 2; // 동료와 함께 던전에 들어가는 레벨
 const LAIR_LV = 3; // 동료와 함께 던전 주인을 찾아가는 레벨
 const DRAIN = { [-1]: 0.7, 0: 1, 1: 1.4 }; // 욕구가 주는 빠르기
 
@@ -96,7 +97,7 @@ function wants(w: World, p: Person): Want[] {
   }
   if (p.place === 'farm') want.push([50, '', () => travel(w, p, 'village')]); // 할 일이 없으면 밭에 머물지 않는다
   if (p.id !== 'me') want.push(...drive(w, p), ...pull(w, p));
-  else want.push(...tend(w, p));
+  else want.push(...tend(w, p), ...stock(w, p));
   want.push(...toil(w, p));
   return want;
 }

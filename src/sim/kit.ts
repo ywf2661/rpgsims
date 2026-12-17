@@ -3,9 +3,10 @@ import { CROPS } from '../data/crops';
 import { crops } from './farm';
 import { shop } from './town';
 import { pop } from './fight';
-import { HUNGRY } from './live';
+import { go } from './act';
+import { DEN_LV, HUNGRY } from './live';
 import { COUNT } from './tale';
-import { J, WEAR, gearOf, hpOf, log, mate, maxHpOf, of, setHp, wornOf, type Id, type Pack, type Person, type World } from './world';
+import { J, WEAR, gearOf, hour, hpOf, log, mate, maxHpOf, of, setHp, wornOf, type Id, type Pack, type Person, type World } from './world';
 export { WEAR } from './world';
 export type { Pack } from './world';
 
@@ -97,4 +98,20 @@ export function buy(w: World, p: Pack): void {
   w.pack = { ...p };
   const items = [...(p.lunch ? [`도시락 ${COUNT[p.lunch - 1]} 개`] : []), ...(p.potion ? [`물약 ${COUNT[p.potion - 1]} 병`] : [])];
   log(w, items.length ? `시장에서 ${J(both(items), '을', '를')} 샀다.${p.fix ? ' 장비도 고쳤다.' : ''}` : '시장에서 장비를 고쳤다.', ['me'], 1);
+}
+
+// ── 놔두면 준비하기 ──
+const SPARE = 20; // 준비하고도 이만큼은 남긴다
+const SHUT = 20; // 시장에서 준비를 사는 것은 8시부터 이때까지. 돌아와서 다음 나들이를 준비하기도 한다
+// 놔두면 살 것: 지난번 준비가 아니라 모자란 것만(사람 수만큼 도시락, 물약 하나, 닳은 장비 고치기)
+const lack = (w: World): Pack => ({ lunch: Math.max(0, crew(w).length - w.lunch), potion: w.potion ? 0 : 1, fix: fixCost(w) > 0 });
+// 동료와 던전에 갈 만한 나는 마을에 있을 때 모자란 것을 시장에서 산다
+export function stock(w: World, p: Person): [score: number, name: string, act: () => boolean][] {
+  const h = hour(w);
+  if (p.id !== 'me' || p.place !== 'village' || h < 8 || h >= SHUT || w.lv < DEN_LV || !w.party.length) return [];
+  const want = lack(w);
+  if (prepWhy(w, want) || w.gold < bill(w, want).sum + SPARE) return [];
+  const f = w.furn.find((q) => q.kind === 'stall' && q.place === 'village');
+  const i = f ? f.by.findIndex((b) => !b) : -1;
+  return f && i >= 0 ? [[60, 'prep', () => go(w, p, f, i, { anim: 'use', dur: 1.5, done: () => buy(w, lack(w)) })]] : [];
 }

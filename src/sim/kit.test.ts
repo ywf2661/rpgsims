@@ -3,10 +3,12 @@ import { expect, test } from 'vitest';
 import type { Npc } from '../data/folk';
 import { DRAFT, type Hero, type Trait } from '../data/hero';
 import { maxHp, spawn } from './fight';
-import { bill, buy, fixCost, prepWhy, usual, wear } from './kit';
+import { bill, buy, fixCost, prepWhy, usual, wear, type Pack } from './kit';
+import { choose } from './den';
+import { tick } from './live';
 import { choices, order } from './orders';
-import { alone, run } from './testkit';
-import { createWorld, edgeOf, mate, me, type World } from './world';
+import { alone, reply, run } from './testkit';
+import { createWorld, edgeOf, mate, me, setHp, type World } from './world';
 
 const hero = (traits: Trait[], more: Partial<Hero> = {}): Hero => ({ ...DRAFT, name: '나린', traits, ...more });
 // 둘째 날 아침 10시, 나와 동료가 place의 (x, z)에 서 있다
@@ -193,3 +195,64 @@ test('고치면 닳은 칸이 모두 사라진다', () => {
   buy(w, { lunch: 1, potion: 0, fix: true });
   expect(w.log[0].text).toBe('시장에서 도시락 한 개를 샀다. 장비도 고쳤다.');
 });
+
+// ── 남는 돈(설계 1절의 자동 검사) ──
+// 아침 9시 마을에서 셋이 준비를 사고 던전 1층으로 간 뒤 놔둔다. 나누기는 내가 다 가져서 셋이 번 돈을 내 은화로 잰다
+// deep: 1층을 다 치우면 2층까지 간다(3레벨). 아니면 2레벨이라 1층만 돈다
+function venture(seed: number, geared: boolean, deep: boolean, p: Pack, lv = deep ? 3 : 2): { net: number; fell: boolean } {
+  const w = town(seed, geared);
+  w.lv = lv;
+  for (const id of w.party) Object.assign(mate(w, id), { lv, hp: 999 });
+  for (const id of w.party) setHp(w, id, 999);
+  w.hp = maxHp(w);
+  w.t = 1440 + 9 * 60;
+  w.foes = w.foes.filter((f) => f.place !== 'meadow'); // 초원에서 번 돈은 세지 않는다
+  w.gold = 300;
+  buy(w, p);
+  const start = 300;
+  expect(order(w, { k: 'go', to: 'cave1' })).toBeNull();
+  if (lv < 2) expect(order(w, { k: 'go', to: 'cave2' })).toBeNull(); // 1레벨이면 시켜서 용에게 간다
+  let been = false;
+  for (let i = 0; i < 60000; i++) {
+    tick(w);
+    if (w.ask === 'share') choose(w, 'keep'); else reply(w);
+    const at = me(w)!.place;
+    if (at === 'cave1') been = true;
+    if (been && (at === 'village' || at === 'home') && !w.ask) break;
+  }
+  expect(been).toBe(true);
+  return { net: w.gold - start, fell: w.log.some((l) => l.text.includes('쓰러졌다. 눈을 떠 보니')) };
+}
+const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
+const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+test.each([
+  ['셋, 장비 없이 1층', false, false, { lunch: 3, potion: 2, fix: false }],
+  ['셋, 1단계 장비로 1층', true, false, { lunch: 3, potion: 1, fix: true }],
+  ['셋, 1단계 장비로 2층', true, true, { lunch: 3, potion: 3, fix: true }],
+] as const)('%s: 다 돌고 나오면 평균으로 돈이 남는다', (_, geared, deep, p) => {
+  const runs = SEEDS.map((s) => venture(s, geared, deep, p)).filter((r) => !r.fell);
+  expect(runs.length).toBeGreaterThan(5);
+  expect(mean(runs.map((r) => r.net))).toBeGreaterThan(0);
+}, 60000);
+test('모두 쓰러지면 평균 10닢 넘게 남지 않는다', () => {
+  const runs = [...SEEDS, 11, 12, 13, 14, 15].map((s) => venture(s, false, true, { lunch: 3, potion: 1, fix: false }, 1)).filter((r) => r.fell);
+  expect(runs.length).toBeGreaterThan(5);
+  expect(mean(runs.map((r) => r.net))).toBeLessThanOrEqual(10);
+}, 60000);
+// 은화 0, 내 1단계 장비는 다 닳았고, 도시락과 물약 없이 2레벨 셋이 놔두고 산다(동료에게는 장비를 사 주지 않았다)
+function broke(seed: number): World {
+  const w = town(seed);
+  Object.assign(w, { gold: 0, gear: { weapon: 1, armor: 1 }, worn: { weapon: 5, armor: 5 }, lv: 2, t: 1440 + 8 * 60 });
+  for (const id of w.party) Object.assign(mate(w, id), { lv: 2 });
+  w.hp = maxHp(w);
+  return w;
+}
+test('빈손에서 시작해도 일주일 안에 한 번 준비해서 갈 돈이 모이고, 놔두면 스스로 준비한다', () => {
+  for (const seed of [1, 2, 3]) {
+    const w = broke(seed);
+    let rich = false;
+    while (w.day <= 8) { tick(w); reply(w); if (w.gold >= bill(w, usual(w)).sum) rich = true; }
+    expect(rich, `${seed}`).toBe(true);
+    expect(w.pack, `${seed}: 놔두면 준비한다`).not.toBeNull();
+  }
+}, 120000);
