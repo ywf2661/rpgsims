@@ -18,8 +18,8 @@ export const OUTFIT = 40; // 다른 직업의 옷 한 벌 값
 export const SKINS = ['#d4ae8e', '#b88c68', '#8c6244', '#5a3b27']; // 밝은 쪽부터. 원래 그림의 살색은 #a7845d~#c39773쯤이다
 
 // null은 원래 그림 그대로다(마을 사람). arms: 무기 종류(직업), weapon, armor: 가진 장비 단계(0~2, 닳음과 상관없다)
-// kit: 새 사람의 소품 꾸러미(tools/kits.py). 손 도구가 있으면 무기 대신 쥔다
-export type Wear = { outfit: Job; color: Color | null; hair: Hair; hairColor: number | null; skin: number | null; arms: Job; weapon: number; armor: number; kit?: string };
+// kit: 새 사람의 소품 꾸러미(tools/kits.py). 손 도구가 있으면 무기 대신 쥔다. race: 종족(dwarf는 낮고 넓다)
+export type Wear = { outfit: Job; color: Color | null; hair: Hair; hairColor: number | null; skin: number | null; arms: Job; weapon: number; armor: number; kit?: string; race?: 'dwarf' };
 
 export function wearOf(s: Sheet | Hero, gear: { weapon: number; armor: number } = { weapon: 0, armor: 0 }): Wear {
   const kit = { arms: s.job, weapon: gear.weapon, armor: gear.armor };

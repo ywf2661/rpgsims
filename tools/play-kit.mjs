@@ -10,7 +10,7 @@ export default async ({ go, ev, until, press, arg }) => {
   const cols = [['idle', 0.3, 0], ['walk', 0.2, 0], ['walk', 0.55, 0], ['sit', 0.5, 0], ['eat', 0.6, 0], ['sword', 0.35, 1]]; // 마지막 값: 무기를 쥐었나
   if (arg[3] === 'crowd') { // 게임처럼 위에서 작게: 마을 사람 여섯(원래 그림)과 꾸러미를 입은 사람, 서기와 걷기
     const J = ['warrior', 'monk', 'ranger', 'rogue', 'wizard', 'cleric'];
-    const url = await ev(`(async()=>{const J=${JSON.stringify(J)},n=110,W=[...J.map(j=>({outfit:j,color:null,hair:j,hairColor:null,skin:null,arms:j,weapon:0,armor:0})),{...${look},kit:'${kit}'}],A=[['idle',0.3],['walk',0.4]],c=document.createElement('canvas');c.width=n*W.length;c.height=n*A.length;const g=c.getContext('2d');g.fillStyle='#7da35a';g.fillRect(0,0,c.width,c.height);
+    const url = await ev(`(async()=>{const J=${JSON.stringify(J)},n=110,W=[...J.map(j=>({outfit:j,color:null,hair:j,hairColor:null,skin:null,arms:j,weapon:0,armor:0})),{...${look},kit:'${kit}'},{...${look},kit:'${kit}',race:'dwarf'}],A=[['idle',0.3],['walk',0.4]],c=document.createElement('canvas');c.width=n*W.length;c.height=n*A.length;const g=c.getContext('2d');g.fillStyle='#7da35a';g.fillRect(0,0,c.width,c.height);
       for(const [x,w] of W.entries())for(const [y,[a,t]] of A.entries()){const im=new Image();im.src=__v.figure(w,a,t,0.8,false,3.4);await im.decode();g.drawImage(im,x*n,y*n,n,n)}return c.toDataURL()})()`);
     writeFileSync(`.shots/${at}kit-${kit}-crowd.png`, Buffer.from(url.split(',')[1], 'base64'));
     return;

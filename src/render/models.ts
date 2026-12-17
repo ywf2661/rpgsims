@@ -25,6 +25,7 @@ export type Models = {
 };
 
 const SCALE = 0.62;
+const DWARF = [1.14, 0.8]; // 드워프: 폭과 키. 머리는 원래 모양을 지킨다
 const bytes = (s: B64) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const s16 = (s: B64, k: number) => Float32Array.from(new Int16Array(bytes(s).buffer), (v) => v / k);
 const s8 = (s: B64) => Float32Array.from(new Int8Array(bytes(s).buffer), (v) => v / 127);
@@ -222,6 +223,10 @@ export async function loadModels(base: string): Promise<Models> {
         m.bind(skeleton, new T.Matrix4());
         if (tag === 'W') weapon = m;
         if (tag === 'K') sheath = m;
+      }
+      if (wear.race === 'dwarf') {
+        root.scale.set(DWARF[0], DWARF[1], DWARF[0]);
+        bones.find((b) => b.name === 'Head')!.scale.set(1 / DWARF[0], 1 / DWARF[1], 1 / DWARF[0]); // 머리뼈는 위를 본다. 동작은 크기를 건드리지 않는다
       }
       return { root, weapon, sheath, bone: Object.fromEntries(bones.map((b) => [b.name, b])), mixer: new T.AnimationMixer(body) };
     },
