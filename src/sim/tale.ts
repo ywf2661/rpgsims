@@ -2,7 +2,7 @@
 import { FOES, type FoeKind } from '../data/foes';
 import { J, log, type World } from './world';
 
-const COUNT = ['한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열'];
+export const COUNT = ['한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열'];
 // 슬라임 두 마리와 박쥐 한 마리 / 슬라임, 박쥐 두 마리, 해골 한 마리
 export function listed(won: FoeKind[]): string {
   if (won.length === 1) return FOES[won[0]].name;

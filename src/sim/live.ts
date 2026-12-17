@@ -17,7 +17,7 @@ import { next } from './orders';
 import { asleep, at, beside, find, go, near, seat, step, stop, travel, walkTo } from './act';
 import { DT, J, bond, dawn, has, hour, log, maxHp, me, nameOf, of, pick, pk, rel, rnd, say, setHp, hpOf, maxHpOf, sheet, slot, spawn, stat, type Foe, type Furn, type Person, type Tone, type World } from './world';
 
-const HUNGRY = 62; // 이 아래로 내려가면 먹을 생각을 한다
+export const HUNGRY = 62; // 이 아래로 내려가면 먹을 생각을 한다
 const TIRED = 25; // 이 아래로 내려가면 낮에도 집에 가서 눈을 붙인다
 const SAME = 25; // 바로 전에 한 일은 덜 하고 싶다
 const CHAT_GAP = 60; // 같은 사람에게 다시 다가가 말을 걸기까지(게임 시간 분)

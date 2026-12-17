@@ -9,7 +9,7 @@ import { walkable, type Grid } from './path';
 import { listed, wrap } from './tale';
 import { note } from './news';
 import { slewWith } from './wish';
-import { wear } from './kit';
+import { snack, wear } from './kit';
 import { DT, J, bond, edgeOf, grid, has, hpOf, log, lvOf, mate, maxHp, maxHpOf, nameOf, pick, rnd, say, setHp, sheet, statOf, type Fight, type Id, type Foe, type Person, type Side, type World } from './world';
 export { hpOf, lvOf, maxHp, maxHpOf, spawn } from './world';
 
@@ -45,7 +45,7 @@ export function sip(w: World, id: Id): boolean {
 export const drink = (w: World) => sip(w, 'me'); // 화면의 물약 단추
 const mad = (w: World) => w.foes.filter((f) => f.mad);
 const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
-const pop = (w: World, x: number, z: number, text: string, mine: boolean) => { w.pops.push({ x, z, text, mine }); if (w.pops.length > 12) w.pops.shift(); };
+export const pop = (w: World, x: number, z: number, text: string, mine: boolean) => { w.pops.push({ x, z, text, mine }); if (w.pops.length > 12) w.pops.shift(); };
 const far = (job: Job) => job === 'ranger' || job === 'wizard' || job === 'cleric';
 
 // 나와 같은 곳에 있는 우리 편(동료와 함께 싸우기로 한 일행). 내가 맨 앞이다
@@ -100,6 +100,7 @@ function win(w: World, team: Person[]): void {
   w.log[0].won = { cave: team[0].place !== 'meadow', kinds: won };
   const xp = won.reduce((n, k) => n + FOES[k].xp, 0);
   for (const p of team) if (side[p.id]?.down) setHp(w, p.id, Math.ceil(maxHpOf(w, p.id) / 4)); // 쓰러졌던 사람도 일어난다
+  snack(w, team);
   w.xp += xp;
   while (w.lv < LV_MAX && w.xp >= need(w.lv)) {
     w.xp -= need(w.lv++);

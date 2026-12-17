@@ -4,7 +4,7 @@ import type { Npc } from '../data/folk';
 import { DRAFT, type Hero, type Trait } from '../data/hero';
 import { maxHp, spawn } from './fight';
 import { wear } from './kit';
-import { order } from './orders';
+import { choices, order } from './orders';
 import { alone, run } from './testkit';
 import { createWorld, edgeOf, mate, me, type World } from './world';
 
@@ -88,4 +88,54 @@ test('다 닳은 장비는 한 단계 아래처럼 쓰이고 체력은 새 최�
   expect(w.log[0].text).toBe('무기와 갑옷이 다 닳았다. 시장에서 고칠 수 있다.');
   wear(w, 3);
   expect(w.worn).toEqual({ weapon: 5, armor: 5 });
+});
+
+// ── 도시락 ──
+// 그곳 괴물 하나를 체력 1로 남기고 그 곁에서 싸워 이긴다
+function brawlOnce(w: World, place: 'meadow' | 'cave1'): void {
+  const f = w.foes.find((q) => q.place === place && q.kind !== 'king')!;
+  w.foes = [f];
+  f.hp = 1;
+  Object.assign(me(w)!, { x: f.x + 0.8, z: f.z });
+  for (let i = 0; i < 200 && w.foes.length; i++) run(w, 0.1);
+  run(w, 0.5);
+  expect(w.foes.length).toBe(0);
+}
+test('던전에서 이기면 배고픈 사람이 도시락을 먹는다', () => {
+  const w = at(11, 'cave1', 4, 12, ['dorga']);
+  w.lunch = 2;
+  me(w)!.food = 40;
+  brawlOnce(w, 'cave1');
+  expect(w.lunch).toBe(1);
+  expect(me(w)!.food).toBeGreaterThan(85);
+});
+test('초원에서는 도시락을 먹지 않는다', () => {
+  const w = at(12, 'meadow', 5, 10, ['dorga']);
+  w.lunch = 2;
+  me(w)!.food = 40;
+  brawlOnce(w, 'meadow');
+  expect(w.lunch).toBe(2);
+});
+test('도시락이 없으면 그대로다', () => {
+  const w = at(13, 'cave1', 4, 12);
+  me(w)!.food = 40;
+  brawlOnce(w, 'cave1');
+  expect([w.lunch, me(w)!.food < 45]).toEqual([0, true]);
+});
+test('거둔 것 한 뙈기로 집의 솥에서 도시락 셋을 싼다', () => {
+  const w = at(14, 'meadow', 5, 10);
+  Object.assign(me(w)!, { place: 'home', x: 2.5, z: 2.5 });
+  w.farm.bag.carrot = 1;
+  w.farm.bag.wheat = 1;
+  const pot = w.furn.find((f) => f.place === 'home' && f.kind === 'pot')!;
+  const pack = () => choices(w, { f: pot }).find((c) => c.text === '거둔 것으로 도시락 싸기');
+  expect(pack()?.why).toBeNull();
+  expect(order(w, pack()!.order)).toBeNull();
+  for (let i = 0; i < 60 && w.orders.length; i++) run(w, 0.5);
+  expect([w.farm.bag.carrot, w.farm.bag.wheat, w.lunch]).toEqual([0, 1, 3]);
+  expect(w.log.some((l) => l.text === '거둔 당근 한 뙈기로 도시락 세 개를 쌌다.')).toBe(true);
+  w.lunch = 4;
+  expect(pack()?.why).toBe('도시락은 여섯 개까지 들 수 있어요.');
+  w.farm.bag.wheat = 0;
+  expect(pack()).toBeUndefined();
 });
