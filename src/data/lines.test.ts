@@ -3,7 +3,7 @@ import { until } from '../sim/testkit';
 import { tick } from '../sim/live';
 import { createWorld } from '../sim/world';
 import { FOLK } from './folk';
-import { ASK, BRING, CUE, DEAL, GRUMBLE, MINE, QUIT, SULK, RUN, SOUP, TALK, THANK } from './lines';
+import { ASK, BRING, CUE, DEAL, FEEL, GRUMBLE, MINE, MOODS, QUIT, REACT, SULK, RUN, SOUP, TALK, THANK } from './lines';
 
 const MAX = 14;
 test('대사 수와 길이', () => {
@@ -44,4 +44,16 @@ test('화면 글에 「국」이 없다', () => {
   const all = [...Object.values(SOUP), BRING, ...Object.values(MINE).flatMap((t) => [...t.good, ...t.bad])];
   for (const s of all) expect(s, s).not.toMatch(/(^|[^가-힣])국/);
   expect(MINE.hot.good).not.toContain('오늘은 참았다, 진짜');
+});
+test('반응 대사는 84줄이고 모두 다르며 14자를 넘지 않고, 기존 대사와 겹치지 않는다', () => {
+  const all = FOLK.flatMap((id) => { const r = REACT[id]; return [...Object.values(r.talk).flat(), ...Object.values(r.gift), ...Object.values(r.meal), r.refuse, ...Object.values(r.argue)]; });
+  expect(all.length).toBe(84);
+  expect(new Set(all).size).toBe(84);
+  const old = new Set(FOLK.flatMap((id) => [...TALK[id].good, ...TALK[id].bad, ...Object.values(CUE[id]).flat(), ...Object.values(DEAL[id])]));
+  for (const s of all) { expect(s.length, s).toBeLessThanOrEqual(MAX); expect(old.has(s), s).toBe(false); }
+});
+test('기분과 낌새의 글', () => {
+  expect(Object.keys(MOODS).sort()).toEqual(['feud', 'fine', 'hungry', 'low', 'sleepy', 'wish']);
+  expect(MOODS.feud).toContain('{N}');
+  expect(FEEL).toEqual({ good: '느낌이 좋아요.', bad: '느낌이 안 좋아요.' });
 });

@@ -94,3 +94,54 @@ export const QUIT: Record<Npc, string> = { dorga: '더는 못 해 먹겠다', mi
 // 은화를 나눌 때 서운한 동료의 말
 export const GRUMBLE: Record<Npc, string> = { dorga: '이게 다냐?', miren: '조금 서운하네요', sera: '저도 애썼는데요', fin: '내 몫은 어디 갔어?', azel: '인심 한번 박하구먼', rowen: '좀 아쉽네요' };
 export const BRING = '스프 가져왔어';
+
+// 반응(설계: 반응 7절). 말 걸기의 대답은 내가 무슨 말을 했든 이어져야 한다. 보통일 때는 위의 대사를 쓴다
+type Pair = [string, string];
+export type Reaction = { talk: Record<'best' | 'flat' | 'bad', Pair>; gift: Record<'best' | 'flat' | 'bad', string>; meal: Record<'best' | 'flat', string>; refuse: string; argue: Record<'best' | 'flat', string> };
+export const REACT: Record<Npc, Reaction> = {
+  dorga: {
+    talk: { best: ['너랑 얘기하면 즐겁다!', '하하, 너 마음에 든다!'], flat: ['음… 그렇군', '어, 그래'], bad: ['그 얘기는 그만하자', '지금은 말할 기분 아니다'] },
+    gift: { best: '이거 딱 내가 찾던 거다!', flat: '음, 이걸 어디에 쓰지?', bad: '이런 건 안 받는다' },
+    meal: { best: '마침 배고팠는데 최고다!', flat: '뭐, 사 준다면야' },
+    refuse: '너를 아직 잘 모른다',
+    argue: { best: '하하, 속이 다 시원하다!', flat: '그 얘긴 나중에 하자' },
+  },
+  miren: {
+    talk: { best: ['함께 있으니 편하네요', '자꾸 웃음이 나네요'], flat: ['음, 그런가요', '아… 네, 그렇군요'], bad: ['그 얘기는 그만해요', '지금은 혼자 있고 싶어요'] },
+    gift: { best: '오래 아껴 쓸게요', flat: '음… 잘 받아 둘게요', bad: '마음만 받을게요' },
+    meal: { best: '마침 같이 먹고 싶었어요', flat: '그럼 조금만 먹을게요' },
+    refuse: '저는 혼자가 편해요',
+    argue: { best: '먼저 말해 줘서 고마워요', flat: '생각할 시간을 주세요' },
+  },
+  sera: {
+    talk: { best: ['덕분에 마음이 놓여요', '얘기하길 잘했어요'], flat: ['아, 네… 그렇군요', '음… 저는 잘 모르겠어요'], bad: ['그런 말은 좀 불편해요', '저, 나중에 얘기해요'] },
+    gift: { best: '정말 제가 받아도 돼요?', flat: '아, 비슷한 게 있는데…', bad: '이건 받기가 좀 그래요' },
+    meal: { best: '어머, 정말 기뻐요!', flat: '저, 그럼 조금만요…' },
+    refuse: '저는 못 갈 것 같아요',
+    argue: { best: '이제 마음이 놓여요', flat: '저, 그게… 모르겠어요' },
+  },
+  fin: {
+    talk: { best: ['역시 너랑은 말이 통해', '너랑은 얘기할 맛 나네'], flat: ['아, 응. 그렇구나', '뭐, 그렇다 치자'], bad: ['그 말은 좀 별로다', '지금은 너랑 말 안 해'] },
+    gift: { best: '이야, 이거 비싼 거잖아!', flat: '이거 팔면 얼마지?', bad: '뭘 바라고 주는 건데?' },
+    meal: { best: '오늘은 운이 좋은데!', flat: '공짜라니까 먹긴 할게' },
+    refuse: '난 그렇게 안 한가해',
+    argue: { best: '너 의외로 괜찮다?', flat: '아, 몰라. 나중에 해' },
+  },
+  azel: {
+    talk: { best: ['허허, 자네 참 유쾌하구먼', '자네와는 말이 잘 통하네'], flat: ['흠, 그런가…', '음, 뭐라고 했나?'], bad: ['에헴, 듣기 거북하구먼', '지금은 좀 쉬고 싶네'] },
+    gift: { best: '이 귀한 걸 나한테 주나!', flat: '이게 어디 쓰는 건가?', bad: '이건 도로 넣어 두게' },
+    meal: { best: '허허, 잔칫날이 따로 없네', flat: '입맛은 없네만, 먹지' },
+    refuse: '나는 집이 좋다네',
+    argue: { best: '자네가 나보다 어른일세', flat: '그게 무슨 말이었더라' },
+  },
+  rowen: {
+    talk: { best: ['함께 얘기하니 즐거워요', '덕분에 힘이 나네요'], flat: ['아… 그러셨군요', '음, 그렇군요'], bad: ['그 말씀은 좀 서운해요', '지금은 좀 지쳤어요'] },
+    gift: { best: '평생 간직할게요', flat: '어머, 이게 뭘까요?', bad: '이러지 않으셔도 돼요' },
+    meal: { best: '와, 정말 먹고 싶었어요!', flat: '음, 그럴까요…' },
+    refuse: '아직은 어려울 것 같아요',
+    argue: { best: '앞으로 더 잘 지내요', flat: '조금만 시간을 주세요' },
+  },
+};
+// 사람을 누르면 보이는 기분. {N}에는 「핀과」처럼 이름이 든다
+export const MOODS = { feud: '😞 {N} 싸워서 시무룩해 보여요.', hungry: '😣 배가 고파 보여요.', sleepy: '😪 졸려 보여요.', low: '🌧️ 오늘은 기운이 없어 보여요.', wish: '😄 좋은 일이 있어 보여요.', fine: '😊 기분이 좋아 보여요.' };
+export const FEEL = { good: '느낌이 좋아요.', bad: '느낌이 안 좋아요.' };
