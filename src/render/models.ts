@@ -29,7 +29,7 @@ const s8 = (s: B64) => Float32Array.from(new Int8Array(bytes(s).buffer), (v) => 
 const attr = (a: T.TypedArray, n: number) => new T.BufferAttribute(a, n);
 const safe = (bone: string) => bone.replace('.', '_'); // 동작 트랙 이름에는 점을 못 쓴다
 
-const HUE = [0, 120, 200, 280]; // 옷 색: 원래 그림의 색조를 이만큼 돌린다
+const HUE = [40, 120, 200, 280]; // 옷 색: 원래 그림의 색조를 이만큼 돌린다. 마을 사람은 원래 그림(돌리지 않음)이라 넷 모두 다르다
 type Paint = { hue: number | null; skin: string | null; hair: string | null; lum: number; tan: boolean; mask?: HTMLImageElement };
 const hsl = (hex: string) => { const o = { h: 0, s: 0, l: 0 }; new T.Color(hex).convertLinearToSRGB().getHSL(o); return o; };
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
@@ -48,7 +48,7 @@ function dye(src: T.Texture, p: Paint): T.Texture {
   const o = { h: 0, s: 0, l: 0 };
   const skin = p.skin ? hsl(p.skin) : null;
   const hair = p.hair ? hsl(p.hair) : null;
-  const ref = p.tan ? 0.4 : 0.62; // 원래 살색의 밝기
+  const ref = p.tan ? 0.36 : 0.55; // 원래 살색의 평균 밝기(HSL의 L)
   for (let i = 0; i < d.data.length; i += 4) {
     if (mask && skin && mask[i] > 127) { k.setHSL(skin.h, skin.s, skin.l); [d.data[i], d.data[i + 1], d.data[i + 2]] = [k.r * 255, k.g * 255, k.b * 255]; continue; }
     k.setRGB(d.data[i] / 255, d.data[i + 1] / 255, d.data[i + 2] / 255).getHSL(o);

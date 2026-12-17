@@ -8,13 +8,13 @@ export const HAIRS: Record<Hair, { name: string; dyed: boolean }> = {
   warrior: { name: '앞머리', dyed: true },
   wizard: { name: '머리와 수염', dyed: true },
   monk: { name: '수염', dyed: true },
-  ranger: { name: '초록 두건', dyed: false },
-  rogue: { name: '붉은 두건', dyed: false },
+  ranger: { name: '두건', dyed: false }, // 두건과 복면, 가면은 옷 색을 따라 바뀌니 이름에 색을 넣지 않는다
+  rogue: { name: '복면', dyed: false },
   cleric: { name: '가면', dyed: false },
   bald: { name: '민머리', dyed: false },
 };
 export const HAIR_COLORS = ['#2b2420', '#6b4529', '#d6ae5c', '#9a3a22', '#e6e2da']; // 검은색, 갈색, 금색, 붉은색, 흰색
-export const SKINS = ['#f2d2b6', '#ddb08a', '#a9744c', '#6a432c']; // 밝은 쪽부터
+export const SKINS = ['#d4ae8e', '#b88c68', '#8c6244', '#5a3b27']; // 밝은 쪽부터. 원래 그림의 살색은 #a7845d~#c39773쯤이다
 
 // null은 원래 그림 그대로다(마을 사람)
 export type Wear = { outfit: Job; color: Color | null; hair: Hair; hairColor: number | null; skin: number | null };

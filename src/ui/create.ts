@@ -1,10 +1,11 @@
 // 캐릭터 만들기
-import { DRAFT, GOALS, JOBS, NEEDS, SILVER_MAX, SILVER_MIN, SILVER_STEP, STATS, STAT_MAX, STAT_MIN, TRAITS, keys, left, problem, randomHero, type Color, type Hero } from '../data/hero';
+import { DRAFT, GOALS, JOBS, NEEDS, SILVER_MAX, SILVER_MIN, SILVER_STEP, STATS, STAT_MAX, STAT_MIN, TRAITS, keys, left, problem, randomHero, type Hero } from '../data/hero';
 import { wearOf } from '../data/looks';
 import type { View } from '../render/scene';
 import { el, refill, tabs } from './el';
+import { lookPanel } from './looks';
 
-const TABS = { job: '직업', trait: '성격', need: '욕구', stat: '스탯', goal: '목표' };
+const TABS = { job: '직업', look: '겉모습', trait: '성격', need: '욕구', stat: '스탯', goal: '목표' };
 type Tab = keyof typeof TABS;
 const PACE = [[-1, '천천히 줄어요'], [0, '보통'], [1, '빨리 줄어요']] as const;
 
@@ -50,13 +51,8 @@ export function createHero(root: HTMLElement, view: View, news = ''): Promise<He
     const PANEL: Record<Tab, () => (Node | string)[]> = {
       job: () => [
         el('div', { className: 'grid' }, ...keys(JOBS).map((job) => option(job, h.job === job, { job, outfit: job, hair: job }, false, el('b', {}, JOBS[job].name), el('small', {}, `주로 쓰는 스탯: ${STATS[JOBS[job].stat]}`)))),
-        el('h2', {}, '옷 색'),
-        el('div', { className: 'colors' }, ...([0, 1, 2, 3] as Color[]).map((color) => {
-          const b = option(`c${color}`, h.color === color, { color }, false, el('img', { src: view.face(wearOf({ ...h, color })), alt: '' }));
-          b.setAttribute('aria-label', `옷 색 ${color + 1}`);
-          return b;
-        })),
       ],
+      look: () => lookPanel(h, view, set, [h.job]),
       trait: () => [
         el('p', { className: 'hint' }, '두 가지를 골라요. 서로 반대인 성격은 함께 고를 수 없어요.'),
         el('div', { className: 'grid' }, ...keys(TRAITS).map((t) => {
