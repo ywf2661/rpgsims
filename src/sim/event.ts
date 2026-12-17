@@ -134,7 +134,7 @@ export function finish(w: World): void {
 function settle(w: World, K: Kind, c: string): void {
   const on = w.ev.on!;
   K.act(w, c);
-  w.ev.on = null;
+  if (w.ev.on === on) w.ev.on = null;
   add(w, GOOD);
   bonds(w, ['me', ...helpers(w, on)]);
 }

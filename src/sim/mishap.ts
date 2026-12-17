@@ -1,13 +1,14 @@
 // 사고 넷: 일마다 언제 벌어지는지, 어디서, 무엇을 고르고, 어떻게 끝나는지. 흐름은 event.ts가 맡는다
 import { CROPS, type Crop } from '../data/crops';
-import { DRY, EASY, FIRE, SAY, SLIME } from '../data/events';
+import { DRY, EASY, FIRE, SAY, SLIME, THEFT } from '../data/events';
 import { GATE, LOTS } from '../data/places';
 import { go, seat, travel, walkTo } from './act';
 import { FADE, KINDS, finish, odds } from './event';
-import { SHOP, burnt } from './town';
+import { SHOP, add, burnt } from './town';
+import { note } from './news';
 import { crops } from './farm';
 import { FOLK, type Npc } from '../data/folk';
-import { J, bond, center, hour, log, nameOf, pick, rel, rnd, stat, type Anim, type Person, type World } from './world';
+import { J, bond, center, has, hour, log, me, nameOf, pick, rel, rnd, stat, type Anim, type Person, type World } from './world';
 
 type Want = [score: number, name: string, act: () => boolean];
 const say = (w: World, lines: string[], tone: -1 | 0 | 1) => log(w, pick(w, lines), ['me'], tone);
@@ -149,6 +150,57 @@ FADE.burnt = (w, m) => {
   log(w, pick(w, SAY.fire.end.mend).replace('{B}', J(SHOP[b.k].name, '을', '를')), ['me'], 1);
   tavern(w, 'mend');
 };
+// ── 곳간이 털렸다 ──
+const STOLEN = 8; // 털린 살림. 잡으면 돌아온다
+const GUARD = 40; // 밤새 지키면 빠지는 기운
+const fill = (s: string, id: Npc) => s.replace('{A을}', J(nameOf(id), '을', '를')).replace('{A}', nameOf(id));
+KINDS.theft = {
+  mood: 'bad', say: SAY.theft,
+  weight: (w) => (w.town.stage < 1 ? 0 : w.town.built.some((b) => b.k === 'inn' && b.open) ? 2 : 1),
+  spot: (w) => {
+    const b = w.furn.find((f) => f.kind === 'barn');
+    if (!b) return null;
+    const [x, z] = center(b);
+    return { place: b.place, x, z: z + 1.4 };
+  },
+  // 벌어질 때 살림이 줄고 범인이 정해진다. 반은 떠돌이, 반은 마을 사람(욕심 많으면 세 배)
+  begin: (w) => {
+    add(w, -STOLEN);
+    const on = w.ev.on!;
+    if (rnd(w) < 0.5) { on.who = 'drifter'; return; }
+    const pool = FOLK.flatMap((id) => Array<Npc>(has(w, { id }, 'greedy') ? 3 : 1).fill(id));
+    on.who = pick(w, pool);
+  },
+  title: () => [THEFT.title, THEFT.more],
+  choices: THEFT.choices,
+  why: (w, c) => (c === 'guard' && me(w)!.sleep < GUARD ? THEFT.tired : null),
+  hint: (_, c) => (c === 'track' ? EASY.wis : c === 'guard' ? THEFT.guard : THEFT.let),
+  pose: (c) => (c === 'track' ? 'kneel' : c === 'guard' ? 'fold' : 'idle'),
+  act: (w, c) => {
+    const e = SAY.theft.end;
+    if (c === 'let') { say(w, e.let, 0); return; }
+    const m = me(w)!;
+    if (c === 'guard') m.sleep = Math.max(0, m.sleep - GUARD);
+    if (c === 'track' && rnd(w) >= odds(stat(w, 'wis'))) { say(w, e.lost, -1); return; }
+    const who = w.ev.on!.who ?? 'drifter';
+    if (who === 'drifter') { add(w, STOLEN); say(w, e.drifter, 1); return; }
+    log(w, fill(pick(w, e.caught), who), ['me', who], 0);
+    Object.assign(w, { ask: 'thief', thief: who }); // 한 번 더 묻는다
+  },
+  auto: (w) => say(w, SAY.theft.end.auto, -1),
+};
+// 잡은 도둑이 마을 사람일 때: 모두에게 알리면 살림이 돌아오고 사이가 크게 떨어진다. 조용히 타이르면 사이가 오른다
+export function expose(w: World, tell: boolean): void {
+  const id = w.thief;
+  Object.assign(w, { thief: null, ask: null });
+  if (!id) return;
+  const e = SAY.theft.end;
+  log(w, fill(pick(w, tell ? e.tell : e.hush), id), ['me', id], tell ? 0 : 1); // 떠나면 그 일지는 이 다음에 온다
+  if (!tell) { bond(w, 'me', id, 8); return; }
+  add(w, STOLEN);
+  note(w, 'thief', id, { to: [] });
+  bond(w, 'me', id, -25);
+}
 // 술이 떨어진 날이나 그을린 건물을 다 고친 날 저녁(18~22시) 주점에 있는 마을 사람의 몸짓. 다 고친 날에는 주점으로 모인다
 export function evening(w: World, p: Person): Want[] {
   if (p.id === 'me' || hour(w) < 18) return [];

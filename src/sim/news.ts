@@ -4,11 +4,11 @@ import { FOES, type FoeKind } from '../data/foes';
 import type { Npc } from '../data/folk';
 import { J, bond, has, log, nameOf, type Id, type Person, type World } from './world';
 
-export type NewsK = 'snap' | 'treat' | 'hunt' | 'fell' | 'hold' | 'cover' | 'soup' | 'gift' | 'keep' | 'even' | 'quit' | 'join' | 'side' | 'boss' | 'close' | 'cold' | 'bought' | 'slew' | 'lost' | 'mend' | 'help' | 'brawl' | 'sorry' | 'shun' | 'calm';
+export type NewsK = 'snap' | 'treat' | 'hunt' | 'fell' | 'hold' | 'cover' | 'soup' | 'gift' | 'keep' | 'even' | 'quit' | 'join' | 'side' | 'boss' | 'close' | 'cold' | 'bought' | 'slew' | 'lost' | 'mend' | 'help' | 'brawl' | 'sorry' | 'shun' | 'calm' | 'thief';
 // a가 한 일(b에게). c: 편을 들 때 진 쪽, f: 잡은 괴물, to: 고마워하거나 서운해할 사람(받은 쪽)
 // knows: 아는 사람, said: 이미 다시 꺼낸 사람, loud: 소문이 돈다고 적었다
 export type News = { day: number; k: NewsK; a: Id; b?: Id; c?: Id; f?: FoeKind; to: Id[]; knows: Id[]; said: Id[]; loud?: true };
-export const KINDS: NewsK[] = ['snap', 'treat', 'hunt', 'fell', 'hold', 'cover', 'soup', 'gift', 'keep', 'even', 'quit', 'join', 'side', 'boss', 'close', 'cold', 'bought', 'slew', 'lost', 'mend', 'help', 'brawl', 'sorry', 'shun', 'calm'];
+export const KINDS: NewsK[] = ['snap', 'treat', 'hunt', 'fell', 'hold', 'cover', 'soup', 'gift', 'keep', 'even', 'quit', 'join', 'side', 'boss', 'close', 'cold', 'bought', 'slew', 'lost', 'mend', 'help', 'brawl', 'sorry', 'shun', 'calm', 'thief'];
 const MAX = 14; // 말풍선
 export const NEWS_MAX = 40; // 기억하는 일
 const SEE = 8; // 이만큼 가까이 있으면 본다
@@ -20,7 +20,7 @@ const REP: Partial<Record<NewsK, number>> = { hold: -3, keep: -2, cover: 2, soup
 const OWE: Partial<Record<NewsK, 1 | -1>> = { calm: 1, help: 1, soup: 1, gift: 1, cover: 1, even: 1, treat: 1, hold: -1, keep: -1, side: -1, snap: -1 };
 
 // 큰일일수록 먼저 전한다
-const BIG: Record<NewsK, number> = { hold: 5, boss: 5, cover: 4, quit: 4, keep: 4, side: 3, soup: 3, join: 3, fell: 3, even: 3, gift: 2, hunt: 2, close: 3, cold: 3, bought: 3, slew: 4, lost: 3, mend: 3, help: 3, brawl: 4, sorry: 3, shun: 3, calm: 3, treat: 1, snap: 1 };
+const BIG: Record<NewsK, number> = { hold: 5, boss: 5, cover: 4, quit: 4, keep: 4, side: 3, soup: 3, join: 3, fell: 3, even: 3, gift: 2, hunt: 2, close: 3, cold: 3, bought: 3, slew: 4, lost: 3, mend: 3, help: 3, brawl: 4, sorry: 3, shun: 3, calm: 3, treat: 1, snap: 1, thief: 4 };
 // 사람마다 말투: 반말, 해요, 어르신
 export type Voice = 'ban' | 'yo' | 'old';
 const VOICE: Record<Npc, Voice> = { dorga: 'ban', fin: 'ban', miren: 'yo', sera: 'yo', rowen: 'yo', azel: 'old' };
@@ -55,6 +55,7 @@ const GOSSIP: Record<NewsK, (n: Who) => string[]> = {
   sorry: ({ A, B }) => [`${I(A)} ${B}한테 사과했대`, `${I(A)} 먼저 사과했대`],
   shun: ({ A, B }) => [`${J(A, '이랑', '랑')} ${I(B)} 서로 피한대`, `${J(A, '과', '와')} ${I(B)} 서로 피한대`, `${J(A, '과', '와')} ${I(B)} 안 본대`],
   calm: ({ A, B, C }) => [...(C ? [`${I(A)} ${J(B, '과', '와')} ${J(C, '을', '를')} 화해시켰대`] : []), `${I(A)} 둘을 화해시켰대`],
+  thief: ({ A }) => [`${I(A)} 곳간을 털었대`, `${I(A)} 도둑이었대`],
   boss: ({ A, F }) => [`${A}네가 ${J(F, '을', '를')} 잡았대`, `${A}네가 큰 놈을 잡았대`],
 };
 // 마을에 도는 소문(일지). 내가 한 일만

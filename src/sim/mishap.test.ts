@@ -17,14 +17,14 @@ import { createWorld, hour, me, pk, rel, type Person, type World } from './world
 const put = (w: World, p: Person, place: PlaceId, x: number, z: number) => { stop(w, p); Object.assign(p, { place, x: x + 0.5, z: z + 0.5, hidden: '' }); };
 const who = (w: World, id: Npc) => w.people.find((p) => p.id === id)!;
 // 둘째 날 10시. k가 벌어졌고 나는 그 곁에서 묻는 창을 보고 있다
-function asked(k: EvK, traits: Trait[] = ['timid', 'easy'], seed = 1, setup?: (w: World) => void): World {
+function asked(k: EvK, traits: Trait[] = ['timid', 'easy'], seed = 1, setup?: (w: World) => void, who?: Npc | 'drifter'): World {
   const w = createWorld(seed, { ...DRAFT, name: '나린', traits });
   Object.assign(w, { t: 1440 + 600, day: 2, gold: 100 });
   for (const p of w.people) Object.assign(p, { food: 100, sleep: 100, social: 100 });
   setup?.(w);
   w.ev.next = w.t + 9999;
   const spot = KINDS[k]!.spot(w)!;
-  w.ev.on = { k, step: 'on', t: w.t, ...spot };
+  w.ev.on = { k, step: 'on', t: w.t, ...spot, ...(who ? { who } : {}) };
   put(w, me(w)!, spot.place, Math.floor(spot.x), Math.floor(spot.z));
   run(w, 0.1);
   expect(w.ask).toBe('event');
@@ -269,4 +269,111 @@ test('불: 그을린 동안 좋은 점이 없고 메뉴에 이유가 보인다. 
   for (let n = 0; n < 300 && p.place !== 'tavern'; n++) run(w, 0.1);
   expect(p.place).toBe('tavern');
   expect(tonight(w, 'dorga')).toBe('talk');
+});
+
+// ── 곳간이 털렸다 ──
+const busy = (w: World) => { w.town.stage = 1; w.town.good = 60; };
+const robbed = (seed: number, thief?: Npc | 'drifter', more?: (w: World) => void) => asked('theft', ['timid', 'kind'], seed, (w) => { busy(w); more?.(w); }, thief);
+test('도둑: 북적이는 마을부터 벌어지고, 여관이 있으면 잘 난다. 벌어질 때 살림이 8 준다', () => {
+  const w = createWorld(1, { ...DRAFT, name: '나린' });
+  expect(KINDS.theft!.weight(w)).toBe(0);
+  w.town.stage = 1;
+  expect(KINDS.theft!.weight(w)).toBe(1);
+  w.town.built = [{ k: 'inn', at: 0, open: true }];
+  expect(KINDS.theft!.weight(w)).toBe(2);
+  const v = createWorld(2, { ...DRAFT, name: '나린', traits: ['timid', 'easy'] });
+  Object.assign(v, { t: 1440 + 600, day: 2 });
+  busy(v);
+  v.ev.next = v.t + 9999;
+  v.ev.on = { k: 'theft', step: 'hint', t: v.t - 20, ...KINDS.theft!.spot(v)! };
+  run(v, 0.1);
+  expect(v.ev.on.step).toBe('on');
+  expect(v.town.good).toBe(52);
+  expect(v.ev.on.who).toBeDefined();
+  const r = robbed(1);
+  expect(title(r)).toEqual(['곳간이 털렸어요.', '발자국이 어딘가로 이어져 있어요.']);
+  expect(options(r)).toEqual({ track: '발자국을 쫓는다', guard: '밤새 곳간을 지킨다', let: '눈감아 준다' });
+  expect(hint(r, 'track' as never)).toBe('지혜로우면 쉬워요.');
+  me(r)!.sleep = 30;
+  expect(blocked(r, 'guard' as never)).toBe('기운이 모자라요.');
+});
+test('도둑: 범인은 반은 떠돌이, 반은 마을 사람이고 욕심 많은 사람이 더 자주 범인이다', () => {
+  const n: Record<string, number> = {};
+  for (let s = 1; s <= 400; s++) {
+    const w = createWorld(s, { ...DRAFT, name: '나린' });
+    busy(w);
+    w.ev.on = { k: 'theft', step: 'on', t: 0, ...KINDS.theft!.spot(w)! };
+    KINDS.theft!.begin!(w);
+    n[w.ev.on.who!] = (n[w.ev.on.who!] ?? 0) + 1;
+  }
+  expect(n.drifter / 400).toBeGreaterThan(0.4);
+  expect(n.drifter / 400).toBeLessThan(0.6);
+  expect(n.fin).toBeGreaterThan(n.sera * 1.8); // 핀은 욕심이 많다
+});
+test('도둑: 떠돌이를 잡으면 살림이 돌아오고, 못 잡거나 눈감아 주거나 이웃이 수습하면 안 돌아온다', () => {
+  const got = new Set<boolean>();
+  for (let s = 1; s <= 12; s++) {
+    const w = robbed(s, 'drifter');
+    const good = w.town.good;
+    settle(w, 'track');
+    const caught = w.log.some((l) => SAY.theft.end.drifter.includes(l.text));
+    got.add(caught);
+    expect(w.town.good).toBe(good + 5 + (caught ? 8 : 0));
+    if (!caught) expect(w.log.some((l) => SAY.theft.end.lost.includes(l.text))).toBe(true);
+  }
+  expect(got).toEqual(new Set([true, false]));
+  const g = robbed(1, 'drifter');
+  const [good, sleep] = [g.town.good, me(g)!.sleep];
+  settle(g, 'guard');
+  expect(g.town.good).toBe(good + 5 + 8);
+  expect(me(g)!.sleep).toBeLessThanOrEqual(sleep - 39);
+  const l = robbed(1, 'drifter');
+  const was = l.town.good;
+  settle(l, 'let');
+  expect(l.town.good).toBe(was + 5);
+  expect(SAY.theft.end.let).toContain(l.log[0].text);
+  const a = robbed(1, 'drifter');
+  const before = a.town.good;
+  a.ask = null;
+  a.t += 181;
+  run(a, 0.1);
+  expect(a.town.good).toBe(before);
+  expect(SAY.theft.end.auto).toContain(a.log[0].text);
+});
+test('도둑: 마을 사람을 잡으면 한 번 더 묻는다. 알리면 살림이 돌아오고 사이가 25 떨어지며 소문이 난다. 타이르면 사이가 오른다', () => {
+  const w = robbed(1, 'fin');
+  w.rel[pk('me', 'fin')] = 40;
+  const good = w.town.good;
+  choose(w, 'guard' as never);
+  for (let n = 0; n < 400 && w.ask !== 'thief'; n++) run(w, 0.1);
+  expect(w.ask).toBe('thief');
+  expect(title(w)).toEqual(['핀의 짓이었어요.', '어떻게 할까요?']);
+  expect(options(w)).toEqual({ tell: '모두에게 알린다', hush: '조용히 타이른다' });
+  expect(choose(w, 'tell' as never)).toBe(true);
+  expect(w.ask).toBeNull();
+  expect(w.ev.on).toBeNull();
+  expect(w.town.good).toBe(good + 5 + 8);
+  expect(rel(w, 'me', 'fin')).toBeCloseTo(15, 0);
+  expect(w.news.some((n) => n.k === 'thief' && n.a === 'fin')).toBe(true);
+  const v = robbed(1, 'fin');
+  v.rel[pk('me', 'fin')] = 40;
+  const was = v.town.good;
+  choose(v, 'guard' as never);
+  for (let n = 0; n < 400 && v.ask !== 'thief'; n++) run(v, 0.1);
+  choose(v, 'hush' as never);
+  expect(v.town.good).toBe(was + 5);
+  expect(rel(v, 'me', 'fin')).toBeCloseTo(48, 0);
+  expect(v.news.some((n) => n.k === 'thief')).toBe(false);
+  expect(SAY.theft.end.hush.map((s) => s.replace('{A을}', '핀을'))).toContain(v.log[0].text);
+});
+test('도둑: 범인이 내 동료일 때 알리면 사이가 0 아래로 떨어져 떠나고, 일지는 알린 일 다음에 떠난 일이 온다', () => {
+  const w = robbed(1, 'dorga', (v) => { v.party = ['dorga']; v.rel[pk('me', 'dorga')] = 10; });
+  choose(w, 'guard' as never);
+  for (let n = 0; n < 400 && w.ask !== 'thief'; n++) run(w, 0.1);
+  choose(w, 'tell' as never);
+  expect(w.party).toEqual([]);
+  const i = w.log.findIndex((l) => l.text === '도르가가 정이 떨어져 파티를 떠났다.');
+  const j = w.log.findIndex((l) => SAY.theft.end.tell.map((s) => s.replace('{A}', '도르가')).includes(l.text));
+  expect(i).toBeGreaterThanOrEqual(0);
+  expect(j).toBeGreaterThan(i); // 최근 것이 앞에 있다
 });

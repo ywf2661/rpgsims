@@ -5,12 +5,14 @@ import { stop, travel } from './act';
 import { bandName, greet } from './band';
 import { answer, errandWhy, offToday } from './errand';
 import { KINDS, choose as settle } from './event';
+import { expose } from './mishap';
+import { THEFT } from '../data/events';
 import { SHOP, found, left, type Build } from './town';
 import type { Npc } from '../data/folk';
 import { CUE, DEAL, GRUMBLE, TALK } from '../data/lines';
 import { J, bond, has, hpOf, log, maxHp, maxHpOf, me, nameOf, pick, rel, rnd, say, setHp, stat, type Ask, type Person, type World } from './world';
 
-export type Choice = 'careful' | 'quick' | 'leave' | 'go' | 'rest' | 'back' | 'even' | 'some' | 'keep' | 'first' | 'second' | 'calm' | 'wave' | 'plead' | Meet | Build;
+export type Choice = 'careful' | 'quick' | 'leave' | 'go' | 'rest' | 'back' | 'even' | 'some' | 'keep' | 'first' | 'second' | 'calm' | 'wave' | 'plead' | 'tell' | 'hush' | Meet | Build;
 export type Meet = 'join' | 'greet' | 'race';
 export const CHOICES: Record<Ask, Partial<Record<Choice, string>>> = {
   chest: { careful: '조심히 연다', quick: '바로 연다', leave: '두고 간다' },
@@ -21,6 +23,7 @@ export const CHOICES: Record<Ask, Partial<Record<Choice, string>>> = {
   build: { bakery: SHOP.bakery.name, smithy: SHOP.smithy.name, inn: SHOP.inn.name },
   errand: { wave: '다녀와', plead: '오늘은 같이 가자' },
   event: {}, // options가 벌어진 일에서 채운다
+  thief: { tell: THEFT.tell, hush: THEFT.hush },
 };
 // 지금 고를 수 있는 것과 그 글
 export function options(w: World): Partial<Record<Choice, string>> {
@@ -39,6 +42,7 @@ export function title(w: World): [title: string, more: string] {
   if (w.ask === 'meet') return [`${bandName(w.band!)} 일행을 만났어요.`, '모험을 나온 마을 사람들이에요.'];
   if (w.ask === 'errand') return [`${J(nameOf(w.errand!), '이', '가')} 오늘은 빠지고 싶어 해요.`, errandWhy(w, w.errand!)];
   if (w.ask === 'event') return KINDS[w.ev.on!.k]?.title(w) ?? ['', ''];
+  if (w.ask === 'thief') return [THEFT.who(nameOf(w.thief!)), THEFT.how];
   if (w.ask === 'build') return ['무엇을 지을까요?', '마을 사람들이 내 의견을 듣고 싶어 해요.'];
   if (w.ask === 'share') return ['은화를 어떻게 나눌까요?', `이번에 함께 ${w.cut!.n}닢을 벌었어요.`];
   return w.ask === 'chest' ? ['보물 상자가 있어요.', '함정이 있을지도 몰라요.'] : ['던전 주인의 방이에요.', '작은 용이 지키고 있어요.'];
@@ -69,6 +73,7 @@ export function choose(w: World, c: Choice): boolean {
   if (a === 'build') { found(w, c as Build); return true; }
   if (a === 'meet') { greet(w, c as Meet); return true; }
   if (a === 'errand') { answer(w, c as 'wave' | 'plead'); return true; }
+  if (a === 'thief') { expose(w, c === 'tell'); return true; }
   if (c === 'rest') {
     w.t += REST;
     for (const id of ['me' as const, ...w.party.filter((q) => !w.mates[q]?.hurt)]) setHp(w, id, hpOf(w, id) + maxHpOf(w, id) / 3); // 뒤따라오는 동료도 함께 쉰다

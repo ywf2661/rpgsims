@@ -197,8 +197,23 @@ export function buildVillage(m: Models, w: World): Stage {
     root.add(g);
     return g;
   });
+  // 곳간이 털렸으면 곳간 앞에서 마을 어귀 쪽으로 발자국이 이어진다
+  const prints = new T.Group();
+  const step = new T.CircleGeometry(0.11, 8);
+  for (let i = 0; i < 12; i++) {
+    const o = new T.Mesh(step, soot);
+    o.rotation.x = -Math.PI / 2;
+    o.scale.set(1, 1.6, 1);
+    o.position.set(0.6 + i * 0.55, 0.02, (i % 2 ? 0.16 : -0.16) + Math.sin(i * 0.5) * 0.4);
+    prints.add(o);
+  }
+  prints.visible = false;
+  root.add(prints);
   let blaze = 0;
   function drawFire(w: World, dt: number): void {
+    const t = w.ev.on?.k === 'theft' ? w.ev.on : null;
+    prints.visible = !!t;
+    if (t) prints.position.set(t.x, 0, t.z);
     scars.forEach((g, i) => (g.visible = burnt(w, i)));
     const on = w.ev.on;
     smoke.visible = on?.k === 'fire' && on.lot !== undefined;
