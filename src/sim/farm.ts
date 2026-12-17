@@ -1,6 +1,72 @@
 // 밭: 뙈기마다 하나를 심어 한 번에 거둔다. 물은 안 줘도 되고, 안 거둬도 썩지 않는다
-import type { Crop } from '../data/crops';
+import { CROPS, type Crop } from '../data/crops';
+import { find, go } from './act';
+import { J, log, pick, type Act, type Furn, type Person, type World } from './world';
 
 export type Bed = { crop: Crop | null; ripe: number; seed: Crop | null }; // ripe: 다 자라는 때(t), seed: 씨를 남긴 작물(다시 심을 때 공짜)
 export type Farm = { beds: (Bed | null)[]; bag: Record<Crop, number> }; // null: 아직 안 일군 뙈기, bag: 거둬서 들고 있는 뙈기 수
 export const newFarm = (): Farm => ({ beds: [{ crop: null, ripe: 0, seed: null }, null, null], bag: { carrot: 0, wheat: 0, pumpkin: 0 } });
+// 일구기, 거두기만, 거두고 다시 심기, 그 작물 심기
+export type Chore = 'dig' | 'reap' | 'again' | Crop;
+
+const DIG = [0, 40, 80]; // 몇째 뙈기인지에 따라 일구는 값
+const MINS = { dig: 60, reap: 30, again: 45, sow: 30 }; // 드는 시간(분)
+export const crops = Object.keys(CROPS) as Crop[];
+
+const index = (w: World, f: Furn) => w.furn.filter((q) => q.kind === 'plot').indexOf(f);
+export const bedOf = (w: World, f: Furn): Bed | null => w.farm.beds[index(w, f)];
+export const ready = (w: World, b: Bed) => !!b.crop && w.t >= b.ripe;
+// 그 일에 드는 은화
+export const cost = (w: World, f: Furn, d: Chore): number =>
+  d === 'dig' ? DIG[w.farm.beds.filter(Boolean).length] : d === 'reap' || d === 'again' || bedOf(w, f)?.seed === d ? 0 : CROPS[d].seed;
+const DAYS = ['', '', '이틀', '사흘', '나흘', '닷새', '엿새'];
+function left(w: World, b: Bed): string {
+  const n = Math.floor(b.ripe / 1440) - Math.floor(w.t / 1440);
+  return n < 1 ? '오늘 안에 다 자라요.' : n === 1 ? '내일이면 다 자라요.' : `${DAYS[n]} 뒤면 다 자라요.`;
+}
+// 지금 못 하는 이유. 할 수 있으면 null
+export function choreWhy(w: World, f: Furn, d: Chore): string | null {
+  const b = bedOf(w, f);
+  if (d === 'dig' ? b : !b) return d === 'dig' ? '벌써 일군 밭이에요.' : '아직 안 일군 땅이에요.';
+  if (b && (d === 'reap' || d === 'again')) return !b.crop ? '거둘 것이 없어요.' : ready(w, b) ? null : left(w, b);
+  if (b?.crop) return '벌써 무언가 자라고 있어요.';
+  return w.gold < cost(w, f, d) ? '은화가 모자라요.' : null;
+}
+// 걸어가서 한다. 은화는 일을 마칠 때 내고, 하다가 그만두면 아무것도 바뀌지 않는다
+export function chore(w: World, p: Person, f: Furn, d: Chore): boolean {
+  const act: Act = { anim: 'kneel', dur: MINS[d in CROPS ? 'sow' : (d as 'dig' | 'reap' | 'again')], mins: true, done() {
+    const no = choreWhy(w, f, d);
+    if (no) { w.note = no; return; }
+    w.gold -= cost(w, f, d);
+    if (d === 'dig') {
+      w.farm.beds[index(w, f)] = { crop: null, ripe: 0, seed: null };
+      return log(w, '새 밭을 한 뙈기 일궜다.', ['me'], 1);
+    }
+    const b = bedOf(w, f)!;
+    const sow = (c: Crop) => Object.assign(b, { crop: c, seed: c, ripe: w.t + CROPS[c].days * 1440 });
+    if (d !== 'reap' && d !== 'again') {
+      sow(d);
+      return log(w, `밭에 ${J(CROPS[d].name, '을', '를')} 심었다.`, ['me']);
+    }
+    const c = b.crop!;
+    w.farm.bag[c]++;
+    b.crop = null;
+    if (d === 'again') sow(c);
+    log(w, `${J(CROPS[c].name, '을', '를')} ${d === 'again' ? '거두고 다시 심었다' : '거두었다'}.`, ['me'], 1);
+  } };
+  return go(w, p, f, 0, act);
+}
+// ── 팔기 ──
+export const worth = (w: World) => crops.reduce((n, c) => n + w.farm.bag[c] * CROPS[c].price, 0);
+export function sell(w: World, p: Person, f?: Furn): boolean {
+  const s = find(w, p.place, 'stall').filter(([q]) => !f || q === f);
+  return s.length > 0 && go(w, p, ...pick(w, s), { anim: 'use', dur: 2, done() {
+    const n = worth(w);
+    if (!n) return;
+    const had = crops.filter((c) => w.farm.bag[c]).map((c) => CROPS[c].name);
+    const all = had.length === 2 ? `${J(had[0], '과', '와')} ${had[1]}` : had.join(', ');
+    w.gold += n;
+    for (const c of crops) w.farm.bag[c] = 0;
+    log(w, `${J(all, '을', '를')} 팔아 은화 ${n}닢을 받았다.`, ['me'], 1);
+  } });
+}

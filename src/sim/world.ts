@@ -14,7 +14,7 @@ import type { Cell, Grid } from './path';
 
 export const DT = 0.1; // 한 틱(실제 초)
 export type Id = Npc | 'me';
-export type Anim = 'idle' | 'fold' | 'walk' | 'carry' | 'sit' | 'use' | 'lay' | 'kata' | 'sword' | 'talk' | 'run' | 'punch' | 'spell' | 'hit';
+export type Anim = 'idle' | 'fold' | 'walk' | 'carry' | 'sit' | 'use' | 'lay' | 'kata' | 'sword' | 'talk' | 'run' | 'punch' | 'spell' | 'hit' | 'kneel';
 export type Hold = 'weapon' | 'bowl';
 export type Furn = { id: number; place: PlaceId; kind: Kind; x: number; z: number; r: number; by: (Id | null)[] };
 // 자리에서 하는 일. dur은 실제 초, mins면 게임 시간(분)
