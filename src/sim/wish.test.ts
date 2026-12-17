@@ -28,6 +28,16 @@ test('아침이 되면 마을 사람마다 바람이 하나씩 생긴다. 욕심
   expect(ks.fin.filter((k) => k === 'buy').length).toBeGreaterThanOrEqual(20);
   expect(ks.dorga.filter((k) => k === 'slay').length).toBeGreaterThanOrEqual(20);
 });
+test('밤새 집에 못 들어간 사람도 일어날 때가 되면 바람이 생긴다', () => {
+  const w = fresh(1);
+  until(w, 2, 6.9);
+  const r = at(w, 'rowen');
+  Object.assign(r, { hidden: '', place: 'village', x: 12.5, z: 10.5, steps: [{ k: 'stay', anim: 'talk', dur: 600 }] });
+  delete w.wish.rowen;
+  run(w, 20);
+  expect(r.hidden).toBe('');
+  expect(w.wish.rowen).toBeDefined();
+});
 test('누르면 속마음이 보인다', () => {
   const w = fresh();
   give(w, 'fin', { k: 'buy', n: 12, day: 1 });

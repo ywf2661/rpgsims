@@ -380,7 +380,9 @@ function bring(w: World, q: Person, m: Person): void {
 export function tick(w: World): void {
   if (w.plea || w.ask) return; // 답할 때까지 멈춘다
   const min = DT * pace(w);
+  const was = hour(w);
   w.t += min;
+  for (const p of w.people) if (p.id !== 'me' && !p.hidden && was < wakeAt(w, p) && hour(w) >= wakeAt(w, p)) { hope(w, p.id); excuse(w, p.id); } // 밤새 집에 못 들어간 사람도 아침 일을 한다(집에서 나올 때와 같다)
   const day = Math.floor(w.t / 1440) + 1;
   if (day > w.day) { w.day = day; w.spent = 0; for (const p of w.people) p.jobs = 0; daily(w); }
   const my = me(w);
