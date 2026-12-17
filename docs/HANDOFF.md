@@ -118,6 +118,7 @@
 - 화면으로 보기: `node --experimental-websocket tools/play.mjs 390 844 tools/play-town.mjs m- 빵집 대장간`
 - 시드 몇 개의 운에 기대던 시험 넷(`live`, `month`, `wish`, `arc`)은 판 수를 늘리고 기준을 다시 정했다. 규칙을 바꿔 우연의 순서가 달라져도 깨지지 않게 하려는 것이다.
 
+- 내가 건물 뒤에 있으면 그 건물이 흐려진다(`village.ts`의 `fade`, 진하기 `FAINT`). 예전에는 납작하게 낮췄는데, 광장 한가운데의 새 건물이 지나갈 때마다 납작해졌다 돌아와서 바꿨다(2026-12-17 사용자가 고름). 화면으로 보기: `node --experimental-websocket tools/play.mjs 390 844 tools/play-lots.mjs l-`
 ### 카메라
 
 - 무엇을 얼마나 가까이 볼지는 `src/render/lens.ts`(three 없이 계산만 한다), 그리는 것은 `scene.ts`의 `drawCamera`, 손짓과 단추는 `play.ts`의 `down`, `move`, `lift`, `wheel`, `eye`다.

@@ -71,7 +71,32 @@ export function buildVillage(m: Models, w: World): Stage {
 
   // 건물. 문은 앞쪽(+z) 벽에 있다. 보이는 앞벽과 오른벽만 세운다
   const tiles = new Map<number, T.Material>();
-  const houses: { g: T.Group; s: number[] }[] = [];
+  // own: 흐려질 때 쓰는 이 집만의 재질(원래 재질 → 복사본). a: 지금 진하기
+  const houses: { g: T.Group; s: number[]; own?: Map<T.Material, T.Material>; a?: number }[] = [];
+  const FAINT = 0.3; // 내가 뒤에 있을 때 집의 진하기
+  // 집을 a만큼 진하게 그린다. 다 진하면 원래 재질로 돌려놓아 함께 쓰는 재질(밤의 창 색 따위)을 그대로 따른다
+  function fade(h: (typeof houses)[number], a: number): void {
+    if (h.a === a) return;
+    const was = h.a ?? 1;
+    h.a = a;
+    if (!h.own) h.own = new Map();
+    const own = h.own;
+    const swap = (mt: T.Material) => {
+      let c = own.get(mt);
+      if (!c) { c = mt.clone(); Object.assign(c, { transparent: true, depthWrite: false }); own.set(mt, c); }
+      return c;
+    };
+    if ((was >= 1) !== (a >= 1)) h.g.traverse((o) => {
+      if (!(o instanceof T.Mesh)) return;
+      if (a >= 1) { if (o.userData.base) o.material = o.userData.base; delete o.userData.base; return; }
+      o.userData.base = o.material;
+      o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
+    });
+    for (const [mt, c] of own) {
+      c.opacity = mt.opacity * a;
+      if ('color' in mt && 'color' in c) (c.color as T.Color).copy(mt.color as T.Color);
+    }
+  }
   function house([x, z, a, b]: number[], i: number, door: number, to: PlaceId | null, style = STYLE[i % STYLE.length], open = false): T.Group {
     const g = new T.Group();
     const p = m.prop;
@@ -185,11 +210,15 @@ export function buildVillage(m: Models, w: World): Stage {
       inn.intensity = night * 22;
       tintGlass(glass, w, true);
       drawLots(w);
-      // 내가 건물 뒤에 있으면 그 건물을 낮춘다
-      for (const { g, s: [x, z, a, b] } of houses) {
+      // 내가 건물 뒤에 있으면 그 건물을 흐리게 해서 내가 비쳐 보이게 한다
+      for (const h of houses) {
+        const [x, z, a, b] = h.s;
         let hide = false;
         if (me) for (let k = 0; k < 4.5 && !hide; k += 0.3) hide = me.x + k > x - 0.2 && me.x + k < x + a + 0.2 && me.z + k > z - 0.2 && me.z + k < z + b + 0.1;
-        g.scale.y += ((hide ? 0.14 : 1) - g.scale.y) * Math.min(1, dt * 8);
+        const was = h.a ?? 1;
+        const to = hide ? FAINT : 1;
+        const now = was + (to - was) * Math.min(1, dt * 8);
+        fade(h, Math.abs(now - to) < 0.02 ? to : now);
       }
     },
   };
