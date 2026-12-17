@@ -204,3 +204,17 @@ test('말 걸기는 ③에서 사이가 바뀐다', () => {
   run(w, 3);
   expect(rel(w, 'me', 'sera')).not.toBe(0);
 });
+test('같이 밥 먹기는 실패가 없다. 나빠도 어색함으로 친다', () => {
+  let n = 0;
+  for (let s = 0; s < 30; s++) {
+    const { w, m, q } = meet({ traits: ['hot', 'greedy'] }, 'tavern', 1 + s);
+    w.rel[pk('me', 'sera')] = -12;
+    Object.assign(q, { food: 60, sleep: 30 }); // 졸려서 기분이 나쁘다
+    order(w, { k: 'deal', to: 'sera', d: 'meal' });
+    if (!until(w, () => !!q.face, 20)) continue;
+    n++;
+    expect(q.face!.e, `시드 ${s}`).not.toBe('😒');
+    expect(m.face?.e).not.toBe('😓');
+  }
+  expect(n).toBeGreaterThan(20);
+});

@@ -59,7 +59,8 @@ export function dealt(w: World, m: Person, q: Person, d: Deal): void {
   scene(w, m, q, d, () => {
     const no = dealWhy(w, m, q, d, true);
     if (no) { w.note = no; return null; }
-    const t = roll(w, id, d);
+    const r = roll(w, id, d);
+    const t = d === 'meal' && r === 'bad' ? 'flat' : r; // 밥은 실패가 없다
     return { t, d: settle(w, m, q, d, t) };
   });
 }
