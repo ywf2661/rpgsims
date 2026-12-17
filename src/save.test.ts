@@ -92,7 +92,7 @@ test('저장소를 꺼내는 것부터 막혀 있어도 게임은 시작된다',
 test('겉모습이 없는 예전 저장도 열린다', () => {
   const b = decode(bent((d) => { for (const k of ['hair', 'hairColor', 'skin', 'outfit']) delete d.hero[k]; delete d.closet; }))!;
   expect(b).not.toBeNull();
-  expect([b.hero!.hair, b.hero!.outfit, b.hero!.skin, b.hero!.hairColor, b.closet]).toEqual([b.hero!.job, b.hero!.job, 0, 0, [b.hero!.job]]);
+  expect([b.hero!.hair, b.hero!.outfit, b.hero!.skin, b.hero!.hairColor, b.closet]).toEqual([b.hero!.job, b.hero!.job, -1, -1, [b.hero!.job]]);
 });
 test('모르는 옷은 버리고 읽는다', () => {
   expect(decode(bent((d) => { d.closet = ['dragon']; }))!.closet).toEqual([hero.job]);

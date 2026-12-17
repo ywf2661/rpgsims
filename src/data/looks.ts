@@ -21,16 +21,16 @@ export const SKINS = ['#d4ae8e', '#b88c68', '#8c6244', '#5a3b27']; // 밝은 쪽
 export type Wear = { outfit: Job; color: Color | null; hair: Hair; hairColor: number | null; skin: number | null };
 
 export function wearOf(s: Sheet | Hero): Wear {
-  if ('outfit' in s) return { outfit: s.outfit, color: s.color, hair: s.hair, hairColor: s.hairColor, skin: s.skin };
+  if ('outfit' in s) return { outfit: s.outfit, color: s.color, hair: s.hair, hairColor: s.hairColor < 0 ? null : s.hairColor, skin: s.skin < 0 ? null : s.skin };
   return { outfit: s.job, color: null, hair: s.job, hairColor: null, skin: null };
 }
 
-// 저장을 읽을 때: 겉모습이 없거나(예전 저장) 모르는 값은 직업의 기본 모습으로 고친다
+// 저장을 읽을 때: 겉모습이 없거나(예전 저장) 모르는 값은 직업의 기본 모습으로 고친다. 색 −1은 원래 그림의 색이다
 export function fixLook(h: Record<string, unknown>): void {
   const job = h.job as Job;
-  const int = (x: unknown, n: number) => Number.isInteger(x) && (x as number) >= 0 && (x as number) < n;
+  const int = (x: unknown, n: number) => Number.isInteger(x) && (x as number) >= -1 && (x as number) < n;
   if (!Object.hasOwn(JOBS, String(h.outfit))) h.outfit = job;
   if (!Object.hasOwn(HAIRS, String(h.hair))) h.hair = job;
-  if (!int(h.hairColor, HAIR_COLORS.length)) h.hairColor = 0;
-  if (!int(h.skin, SKINS.length)) h.skin = 0;
+  if (!int(h.hairColor, HAIR_COLORS.length)) h.hairColor = -1;
+  if (!int(h.skin, SKINS.length)) h.skin = -1;
 }

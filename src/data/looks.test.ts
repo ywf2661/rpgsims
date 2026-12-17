@@ -13,17 +13,18 @@ test('나는 고른 대로', () => expect(wearOf({ ...DRAFT, job: 'monk', outfit
 test('모르는 값은 직업의 기본 모습', () => {
   const h: Record<string, unknown> = { ...DRAFT, job: 'wizard', hair: 'dragon', skin: 9, outfit: 'king', hairColor: 1.5 };
   fixLook(h);
-  expect([h.hair, h.skin, h.outfit, h.hairColor]).toEqual(['wizard', 0, 'wizard', 0]);
+  expect([h.hair, h.skin, h.outfit, h.hairColor]).toEqual(['wizard', -1, 'wizard', -1]);
   const old: Record<string, unknown> = { ...DRAFT, job: 'rogue' };
   for (const k of ['hair', 'hairColor', 'skin', 'outfit']) delete old[k];
   fixLook(old);
   expect(isHero({ ...old, name: '나린', traits: ['kind', 'talky'] })).toBe(true);
   expect([old.hair, old.outfit]).toEqual(['rogue', 'rogue']);
+  expect(wearOf(old as unknown as Hero)).toEqual({ outfit: 'rogue', color: 0, hair: 'rogue', hairColor: null, skin: null }); // 예전 저장은 원래 그림 그대로
 });
 test('고른 값이 이상하면 캐릭터로 치지 않는다', () => {
   const ok: Hero = { ...DRAFT, name: '나린', traits: ['kind', 'talky'] };
   expect(isHero(ok)).toBe(true);
-  for (const bad of [{ hair: 'dragon' }, { hairColor: 5 }, { skin: -1 }, { outfit: 'king' }]) expect(isHero({ ...ok, ...bad })).toBe(false);
+  for (const bad of [{ hair: 'dragon' }, { hairColor: 5 }, { skin: -2 }, { skin: 0.5 }, { outfit: 'king' }]) expect(isHero({ ...ok, ...bad })).toBe(false);
 });
 test('무작위도 규칙을 지킨다', () => {
   const hairs = new Set<string>();

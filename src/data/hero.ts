@@ -11,7 +11,7 @@ export type Hero = {
   name: string; job: Job; color: Color; traits: Trait[];
   needs: Record<Need, -1 | 0 | 1>; // -1 천천히 준다, 1 빨리 준다
   stats: Record<Stat, number>; silver: number; goal: Goal;
-  hair: Hair; hairColor: number; skin: number; outfit: Job; // 겉모습(looks.ts). color는 옷 색
+  hair: Hair; hairColor: number; skin: number; outfit: Job; // 겉모습(looks.ts). color는 옷 색. 색 −1은 원래 그림의 색(예전 저장)
 };
 
 export const JOBS: Record<Job, { name: string; model: string; stat: Stat }> = {
@@ -81,7 +81,7 @@ export function isHero(v: unknown): v is Hero {
     && obj(h.needs) && Object.keys(h.needs).length === 3 && keys(NEEDS).every((k) => int(h.needs[k], -1, 1))
     && obj(h.stats) && Object.keys(h.stats).length === 5 && keys(STATS).every((k) => int(h.stats[k], STAT_MIN, STAT_MAX))
     && int(h.silver, SILVER_MIN, SILVER_MAX) && h.silver % SILVER_STEP === 0
-    && Object.hasOwn(HAIRS, h.hair) && int(h.hairColor, 0, HAIR_COLORS.length - 1) && int(h.skin, 0, SKINS.length - 1) && Object.hasOwn(JOBS, h.outfit) && !problem(h);
+    && Object.hasOwn(HAIRS, h.hair) && int(h.hairColor, -1, HAIR_COLORS.length - 1) && int(h.skin, -1, SKINS.length - 1) && Object.hasOwn(JOBS, h.outfit) && !problem(h);
 }
 
 const NAMES = ['나린', '가온', '다온', '라온', '마루', '바름', '새벽', '아라', '온새', '이든', '재하', '찬솔', '하람', '해솔', '유하', '도담', '로아', '미르', '보라', '시아'];
