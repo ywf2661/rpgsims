@@ -1,9 +1,11 @@
 // 진행 저장: 칸 셋. 저장은 깨지거나 손댔을 수 있어서 읽을 때 전부 확인한다
 import { FOLK, type Npc } from './data/folk';
+import { CROPS } from './data/crops';
 import { FOES } from './data/foes';
 import { STATS, isHero } from './data/hero';
 import { PLACES, type PlaceId } from './data/places';
 import { at } from './sim/act';
+import { newFarm, type Farm } from './sim/farm';
 import { KINDS, NEWS_MAX, type News, type NewsK } from './sim/news';
 import { WISHES, type Wish, type WishK } from './sim/wish';
 import { ARCS, STEPS, type Arc, type ArcK, type Step } from './sim/arc';
@@ -18,7 +20,7 @@ const IDS: Id[] = [...FOLK, 'me'];
 export function encode(w: World): string {
   return JSON.stringify({
     v: VERSION, seed: w.seed, t: w.t, day: w.day, hero: w.hero, gold: w.gold, spent: w.spent, rel: w.rel, log: w.log, told: w.told, met: w.met,
-    hp: w.hp, lv: w.lv, xp: w.xp, up: w.up, hurt: w.hurt, slain: w.slain, dawn: w.dawn, trip: w.trip, gear: w.gear, potion: w.potion, party: w.party, gift: w.gift, asked: w.asked, mates: w.mates, loot: w.loot, soup: w.soup, been: w.been, news: w.news, wish: w.wish, wished: w.wished, arcs: w.arcs,
+    hp: w.hp, lv: w.lv, xp: w.xp, up: w.up, hurt: w.hurt, slain: w.slain, dawn: w.dawn, trip: w.trip, gear: w.gear, potion: w.potion, party: w.party, gift: w.gift, asked: w.asked, mates: w.mates, loot: w.loot, soup: w.soup, been: w.been, farm: w.farm, news: w.news, wish: w.wish, wished: w.wished, arcs: w.arcs,
     people: w.people.map(({ id, place, x, z, hidden, food, sleep, social, jobs, treat }) => ({ id, place, x, z, hidden, food, sleep, social, jobs, treat })),
   });
 }
@@ -65,7 +67,7 @@ export function decode(raw: string): World | null {
   const { soup = 0 } = d;
   if (!num(soup, 0, t + 2880)) return null;
   // 지도가 생기기 전의 저장에는 없는 값
-  const { been = ['home', 'tavern', 'village'] } = d;
+  const { been = ['home', 'tavern', 'village', 'farm'] } = d;
   if (!Array.isArray(been) || new Set(been).size !== been.length || !been.every((p) => Object.hasOwn(PLACES, String(p)))) return null;
 
   // 기억이 생기기 전의 저장에는 없는 값
@@ -85,8 +87,15 @@ export function decode(raw: string): World | null {
   const akeys = ['k', 'a', 'b', 'step', 'day'];
   if (!Array.isArray(arcs) || arcs.length > 30 || !arcs.every((x) => obj(x) && Object.keys(x).every((k) => akeys.includes(k)) && ARCS.includes(x.k as ArcK) && FOLK.includes(x.a as Npc) && FOLK.includes(x.b as Npc) && x.a !== x.b && STEPS.includes(x.step as Step) && int(x.day, 1, day))) return null;
 
+  // 밭이 생기기 전의 저장에는 없는 값
+  const { farm = newFarm() } = d;
+  const crop = (v: unknown) => v === null || Object.hasOwn(CROPS, String(v));
+  const longest = Math.max(...Object.values(CROPS).map((c) => c.days)) * 1440;
+  if (!obj(farm) || !Array.isArray(farm.beds) || farm.beds.length !== 3 || !farm.beds[0] || !farm.beds.every((b) => b === null || (obj(b) && Object.keys(b).length === 3 && crop(b.crop) && crop(b.seed) && num(b.ripe, 0, t + longest)))) return null;
+  if (!obj(farm.bag) || Object.keys(farm.bag).length !== Object.keys(CROPS).length || !Object.entries(farm.bag).every(([k, n]) => Object.hasOwn(CROPS, k) && int(n, 0, 999))) return null;
+
   const w = createWorld(1, d.hero);
-  Object.assign(w, { seed: d.seed, t, day, gold: d.gold, spent: d.spent, rel: d.rel, log: d.log as Log[], told: d.told, met: d.met, lv, xp, up, hurt, slain, trip, gear, potion, party, gift, asked, mates, loot, soup, been, news: news as News[], wish: wish as Partial<Record<Npc, Wish>>, wished: wished as Partial<Record<Npc, number>>, arcs: arcs as Arc[] });
+  Object.assign(w, { seed: d.seed, t, day, gold: d.gold, spent: d.spent, rel: d.rel, log: d.log as Log[], told: d.told, met: d.met, lv, xp, up, hurt, slain, trip, gear, potion, party, gift, asked, mates, loot, soup, been: [...new Set([...been, 'farm'])], farm: farm as Farm, news: news as News[], wish: wish as Partial<Record<Npc, Wish>>, wished: wished as Partial<Record<Npc, number>>, arcs: arcs as Arc[] });
   w.dawn = sun ?? dawn(w);
   if (hp !== undefined && !num(hp, 0, maxHp(w))) return null;
   w.hp = hp ?? maxHp(w);

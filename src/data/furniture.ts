@@ -1,5 +1,5 @@
 // 가구 종류
-export type Kind = 'bed' | 'long' | 'small' | 'pot' | 'keg' | 'dummy' | 'bench' | 'counter' | 'stall' | 'board';
+export type Kind = 'bed' | 'long' | 'small' | 'pot' | 'keg' | 'dummy' | 'bench' | 'counter' | 'stall' | 'board' | 'plot';
 
 const pair = [[-0.8, 0.85, 0.5, -1, 1], [0.8, 0.85, 0.5, 1, 1]];
 // w·d: 차지하는 칸. slots: 자리마다 가운데 기준 [x, z, 바라보는 쪽(바퀴), 서는 칸 x, 서는 칸 z]
@@ -14,5 +14,6 @@ export const KINDS: Record<Kind, { name: string; w: number; d: number; slots: nu
   bench: { name: '벤치', w: 3, d: 1, slots: [[-0.8, 0, 0, -1, 1], [0.8, 0, 0, 1, 1]], seat: true },
   counter: { name: '주방', w: 3, d: 1, slots: pair },
   stall: { name: '시장', w: 3, d: 1, slots: pair },
+  plot: { name: '밭', w: 3, d: 4, slots: [[0, 2.35, 0.5, 0, 2.5]] },
   board: { name: '게시판', w: 2, d: 1, slots: [[0.4, 0.85, 0.5, 0.5, 1], [-0.4, 0.85, 0.5, -0.5, 1]] },
 };

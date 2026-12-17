@@ -2,7 +2,7 @@
 import type { Cell } from '../sim/path';
 import type { Kind } from './furniture';
 
-export type PlaceId = 'home' | 'tavern' | 'village' | 'meadow' | 'cave1' | 'cave2';
+export type PlaceId = 'home' | 'tavern' | 'village' | 'farm' | 'meadow' | 'cave1' | 'cave2';
 export type Exit = { to: PlaceId; cell: Cell; arrive: Cell }; // cell에서 나가면 to의 arrive에 선다. 바깥에서는 첫 길이 들어온 길이다
 type Place = {
   name: string; w: number; h: number;
@@ -23,8 +23,14 @@ export const PLACES: Record<PlaceId, Place> = {
   },
   village: {
     name: '마을', w: 28, h: 20, solid: [[2, 1, 7, 4], [11, 1, 4, 3], [17, 1, 4, 3], [22, 1, 4, 3], [2, 12, 5, 4]],
-    exits: [{ to: 'tavern', cell: [5, 5], arrive: [10, 0] }, { to: 'home', cell: [4, 16], arrive: [3, 0] }, { to: 'meadow', cell: [27, 10], arrive: [0, 10] }],
+    exits: [{ to: 'tavern', cell: [5, 5], arrive: [10, 0] }, { to: 'home', cell: [4, 16], arrive: [3, 0] }, { to: 'meadow', cell: [27, 10], arrive: [0, 10] }, { to: 'farm', cell: [0, 10], arrive: [15, 6] }],
     furn: [['board', 9, 7, 0], ['stall', 15, 7, 0], ['stall', 20, 7, 0], ['bench', 13, 12, 0], ['bench', 13, 15, 2], ['dummy', 21, 13, 0], ['dummy', 24, 13, 0]],
+  },
+  // 뙈기 셋. 무엇이 자라는지는 w.farm에 있다
+  farm: {
+    name: '내 밭', w: 16, h: 12, solid: [],
+    exits: [{ to: 'village', cell: [15, 6], arrive: [0, 10] }],
+    furn: [['plot', 2, 3, 0], ['plot', 6, 3, 0], ['plot', 10, 3, 0]],
   },
   meadow: {
     name: '초원', w: 28, h: 20, solid: [],

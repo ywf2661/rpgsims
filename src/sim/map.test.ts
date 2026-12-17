@@ -10,9 +10,9 @@ import { createWorld, me, type World } from './world';
 const fresh = () => { const w = createWorld(1, { ...DRAFT, name: '나린', traits: ['brave', 'kind'] }); w.t = 600; return alone(w); };
 const why = (w: World) => Object.fromEntries(atlas(w).map((a) => [a.to, a.why]));
 
-test('처음에는 집, 주점, 마을만 안다. 지금 있는 곳과 가 본 적 없는 곳은 못 고른다', () => {
+test('처음에는 집, 주점, 마을, 내 밭만 안다. 지금 있는 곳과 가 본 적 없는 곳은 못 고른다', () => {
   const w = fresh();
-  expect(why(w)).toEqual({ home: null, tavern: null, village: '지금 여기 있어요.', meadow: '아직 가 본 적이 없어요.', cave1: '아직 가 본 적이 없어요.', cave2: '아직 가 본 적이 없어요.' });
+  expect(why(w)).toEqual({ home: null, tavern: null, village: '지금 여기 있어요.', farm: null, meadow: '아직 가 본 적이 없어요.', cave1: '아직 가 본 적이 없어요.', cave2: '아직 가 본 적이 없어요.' });
 });
 test('걸어서 가 본 곳은 지도에 남고, 저장해도 남는다. 던전 2층은 걸어서만 간다', () => {
   const w = fresh();

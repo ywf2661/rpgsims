@@ -7,6 +7,7 @@ import { pad } from './meadow';
 import { box, buildFurniture, canvas, color, daylight, tintGlass, woods, type Stage } from './props';
 
 const { w: W, h: H, solid, exits } = PLACES.village;
+const WEST = exits.find((e) => e.to === 'farm')!.cell[1];
 const PX = 32; // 한 칸의 바닥 그림 크기
 const PAD = 30; // 마을 밖으로 이어지는 풀밭
 
@@ -33,6 +34,7 @@ export function buildVillage(m: Models, w: World): Stage {
     for (let i = 0; i < 2600; i++) { g.fillStyle = `hsl(${84 + r() * 20} 38% ${42 + r() * 14}%)`; g.fillRect(r() * W * PX, r() * H * PX, 3, 3 + r() * 5); }
     const roads: [pts: number[][], wide: number][] = [
       [[[W + 1, GATE[1]], [14, 10], [5, 9], [5, 5]], 1.9],
+      [[[-2, WEST], [5, WEST - 0.4]], 1.4],
       [[[4, 16], [4, 17.5], [9, 17], [12, 14], [14, 10]], 1.5],
       ...DOORS.map(([x, z]): [number[][], number] => [[[x, z], [x, 6], [x - 1, 10]], 1.3]),
       [[[18, 10], [18.5, 13.5], [26, 14]], 1.4],
@@ -129,7 +131,7 @@ export function buildVillage(m: Models, w: World): Stage {
   // 나무와 덤불은 마을 밖에만 둔다. 앞쪽은 시야를 가리지 않게 낮은 덤불만
   const { r, blob, tree } = woods(root, 9);
   for (let i = -3; i < W + 8; i += 2.3) { tree(i + r(), -1.8 - r()); tree(i + r() * 2, -4.6 - r() * 2); }
-  for (let i = 1; i < H + 8; i += 2.3) { tree(-1.8 - r(), i + r()); tree(-4.6 - r() * 2, i + r() * 2); }
+  for (let i = 1; i < H + 8; i += 2.3) if (Math.abs(i - WEST) > 1.8) { tree(-1.8 - r(), i + r()); tree(-4.6 - r() * 2, i + r() * 2); }
   for (let i = 0; i < W; i += 1.9) blob(i + r(), 0.2, H + 0.6 + r() * 0.5, 0.45 + r() * 0.25, 0.8);
   for (let i = 0; i < H; i += 1.9) if (Math.abs(i - GATE[1]) > 2) blob(W + 0.6 + r() * 0.5, 0.2, i + r(), 0.45 + r() * 0.25, 0.8);
   // 마을 어귀의 기둥과 훈련장 울타리
@@ -138,6 +140,12 @@ export function buildVillage(m: Models, w: World): Stage {
   for (const z of [GATE[1] - 1, GATE[1] + 2]) { box(0.3, 2, 0.3, W + 0.5, 1, z, timber, gate); gate.add(m.prop('Lantern_Wall', W + 0.5, 1.4, z + 0.17, 0, 0.8)); }
   gate.add(pad(W + 1, GATE[1] + 0.5));
   root.add(gate);
+  // 내 밭으로 가는 서쪽 길
+  const field = new T.Group();
+  field.userData.exit = 'farm';
+  for (const z of [WEST - 1, WEST + 2]) box(0.3, 1.5, 0.3, -0.5, 0.75, z, timber, field);
+  field.add(m.prop('FarmCrate_Carrot', -0.6, 0, WEST + 2.7, 0.3, 0.8), pad(-1, WEST + 0.5));
+  root.add(field);
   root.add(m.prop('Prop_WoodenFence_Single', 20.5, 0, 11.9), m.prop('Prop_WoodenFence_Extension1', 22.5, 0, 11.9), m.prop('Prop_WoodenFence_Extension1', 24.5, 0, 11.9), m.prop('Prop_Wagon', 30.6, 0, 14.5, 2.6, 0.8));
   buildFurniture(m, root, w.furn, 'village');
   const lamp = new T.PointLight(0xffc070, 0, 14, 1.3);

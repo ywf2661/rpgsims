@@ -9,6 +9,7 @@ import { QUIT, SULK } from '../data/lines';
 import type { Order } from './orders';
 import type { Wish } from './wish';
 import type { Arc } from './arc';
+import { newFarm, type Farm } from './farm';
 import type { Cell, Grid } from './path';
 
 export const DT = 0.1; // 한 틱(실제 초)
@@ -71,6 +72,7 @@ export type World = {
   went: Npc[]; cut: { n: number; ids: Npc[] } | null; // 이번 나들이에 함께 싸운 동료, 나눌 은화와 받을 동료
   soup: number; call: Npc | null; // 병문안을 받은 다침(hurt), 국을 들고 오는 중인 사람
   news: News[]; // 기억하는 일(소문)
+  farm: Farm;
   guests: Npc[]; band: Npc[] | null; greet: number; bag: { day: number; n: number[] };
   wish: Partial<Record<Npc, Wish>>; wished: Partial<Record<Npc, number>>; arcs: Arc[]; // arcs: 마을 사람끼리의 갈래(크게 싸움, 붙어 다님)
   // 저마다 바라는 일, 마지막으로 바람을 이룬 날 // 이번에 함께 싸우는 다른 일행, 마주친 일행, 마지막으로 마주친 날, 일행마다 오늘 잡은 괴물
@@ -85,8 +87,8 @@ export const LOG_MAX = 60;
 export function bare(seed = 7): World {
   let id = 1;
   const furn = (Object.keys(PLACES) as PlaceId[]).flatMap((place) => PLACES[place].furn.map(([kind, x, z, r]): Furn => ({ id: id++, place, kind, x, z, r, by: KINDS[kind].slots.map(() => null) })));
-  return { seed, t: 17.4 * 60, day: 1, people: [], furn, rel: {}, log: [], told: {}, met: {}, recent: [], beat: 0, hero: null, gold: 0, spent: 0, orders: [], busy: false, idle: 0, note: '',
-    hp: 0, lv: 1, xp: 0, up: {}, hurt: 0, foes: [], slain: [], dawn: 0, fight: null, calm: 0, trip: 0, drops: [], pops: [], shots: [], gear: { weapon: 0, armor: 0 }, potion: 0, party: [], gift: {}, asked: {}, mates: {}, cheer: [0, 0], plea: null, pled: false, ties: [], ask: null, seen: [], loot: -9, soup: 0, call: null, been: ['home', 'tavern', 'village'], went: [], cut: null, feud: null, feudDay: 0, news: [], guests: [], band: null, greet: 0, bag: { day: 0, n: [] }, wish: {}, wished: {}, arcs: [] };
+  return { seed, t: 17.4 * 60, day: 1, people: [], furn, rel: {}, log: [], told: {}, met: {}, recent: [], beat: 0, hero: null, gold: 0, spent: 0, farm: newFarm(), orders: [], busy: false, idle: 0, note: '',
+    hp: 0, lv: 1, xp: 0, up: {}, hurt: 0, foes: [], slain: [], dawn: 0, fight: null, calm: 0, trip: 0, drops: [], pops: [], shots: [], gear: { weapon: 0, armor: 0 }, potion: 0, party: [], gift: {}, asked: {}, mates: {}, cheer: [0, 0], plea: null, pled: false, ties: [], ask: null, seen: [], loot: -9, soup: 0, call: null, been: ['home', 'tavern', 'village', 'farm'], went: [], cut: null, feud: null, feudDay: 0, news: [], guests: [], band: null, greet: 0, bag: { day: 0, n: [] }, wish: {}, wished: {}, arcs: [] };
 }
 export const person = (id: Id, place: PlaceId, [x, z]: Cell): Person => ({
   id, place, x: x + 0.5, z: z + 0.5, dir: 0, food: 60, sleep: 80, social: 50, steps: [], on: null, seat: null, anim: 'idle', hold: null, bowl: false,

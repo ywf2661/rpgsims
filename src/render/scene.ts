@@ -8,6 +8,7 @@ import { asleep } from '../sim/act';
 import { hpOf, maxHpOf, me, pk, sheet, type Id, type Person, type World } from '../sim/world';
 import type { Body, Models } from './models';
 import { buildCave } from './cave';
+import { buildField } from './field';
 import { buildMeadow } from './meadow';
 import { beast, type Beast, type Monsters } from './monsters';
 import { daylight, dusk, type Stage } from './props';
@@ -15,8 +16,8 @@ import { buildRoom } from './room';
 import { buildVillage } from './village';
 
 const CAM = new T.Vector3(16, 16.8, 16);
-const ONCE = new Set(['pick', 'hit']);
-const outside = (p: PlaceId | null) => p === 'village' || p === 'meadow'; // 한 번만 하는 동작
+const ONCE = new Set(['pick', 'hit']); // 한 번만 하는 동작
+const outside = (p: PlaceId | null) => p === 'village' || p === 'farm' || p === 'meadow';
 const cave = (p: PlaceId | null): p is 'cave1' | 'cave2' => p === 'cave1' || p === 'cave2';
 const SEAT = -0.02;
 const NEAR = 3.5; // 이 안에서 하는 말은 글로 보인다
@@ -62,7 +63,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
   let place: PlaceId | null = null;
   function enter(to: PlaceId, w: World): void {
     if (place) stages[place]!.root.visible = false;
-    const s = (stages[to] ??= to === 'village' ? buildVillage(m, w) : to === 'meadow' ? buildMeadow(m) : cave(to) ? buildCave(m, to) : buildRoom(m, w, to));
+    const s = (stages[to] ??= to === 'village' ? buildVillage(m, w) : to === 'meadow' ? buildMeadow(m) : to === 'farm' ? buildField(m, w) : cave(to) ? buildCave(m, to) : buildRoom(m, w, to));
     for (const [id, o] of mobs) scrap(id, o); // 다른 곳의 괴물
     s.root.visible = true;
     sc.add(s.root);

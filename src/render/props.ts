@@ -105,6 +105,7 @@ export function buildFurniture(m: Models, root: T.Group, furn: Furn[], place: Pl
       if (f.id % 2) g.add(p('FarmCrate_Carrot', -0.8, 0.87, 0, 0, 0.6), p('Vase_4', 0.1, 0.87, 0, 0, 0.6), p('Barrel_Apples', 1.9, 0, 0.1, 0, 0.8));
       else g.add(p('Potion_1', -0.9, 0.87, 0, 0, 1.6), p('Potion_2', -0.5, 0.87, 0.1, 0, 1.6), p('Potion_4', -0.1, 0.87, 0, 0, 1.6), p('Shield_Wooden', 0.8, 1.05, 0, 0, 0.9), p('Crate_Wooden', 1.95, 0, 0.1, 0.2, 0.7));
     },
+    plot() {}, // field.ts가 자라는 만큼 그린다
     board(g) {
       for (const x of [-0.85, 0.85]) box(0.12, 2, 0.12, x, 1, 0, wood, g);
       box(1.8, 1.1, 0.08, 0, 1.35, 0, wood, g);

@@ -42,9 +42,9 @@ const REST = 8; // 시킨 일이 끝나고 스스로 움직이기까지(실제 �
 const SIT = 30;
 const FIGHTING = '싸우는 중이에요. 물러나려면 후퇴를 누르세요.';
 const FAR = '멀리 가 버렸어요.';
-const ACT: Record<Kind, UseAct | null> = { bed: 'sleep', long: 'sit', small: 'sit', bench: 'sit', pot: 'eat', counter: 'eat', dummy: 'train', stall: 'browse', board: 'work', keg: null };
+const ACT: Record<Kind, UseAct | null> = { bed: 'sleep', long: 'sit', small: 'sit', bench: 'sit', pot: 'eat', counter: 'eat', dummy: 'train', stall: 'browse', board: 'work', keg: null, plot: null };
 const NAME: Record<UseAct, string> = { sit: '앉아 있기', eat: '밥 먹기', sleep: '잠자기', train: '훈련하기', work: '일하기', browse: '구경하기' };
-const GO: Record<PlaceId, string> = { home: '집에 들어가기', tavern: '주점에 들어가기', village: '마을로 나가기', meadow: '초원으로 나가기', cave1: '던전에 들어가기', cave2: '2층으로 내려가기' };
+const GO: Record<PlaceId, string> = { home: '집에 들어가기', tavern: '주점에 들어가기', village: '마을로 나가기', farm: '밭으로 나가기', meadow: '초원으로 나가기', cave1: '던전에 들어가기', cave2: '2층으로 내려가기' };
 
 const furn = (w: World, id: number) => w.furn.find((f) => f.id === id);
 const other = (w: World, id: Npc) => w.people.find((p) => p.id === id)!;
