@@ -8,7 +8,7 @@ import { SHOP, add, burnt } from './town';
 import { note } from './news';
 import { crops } from './farm';
 import { FOLK, type Npc } from '../data/folk';
-import { J, bond, center, has, hour, log, me, nameOf, pick, rel, rnd, stat, type Anim, type Person, type World } from './world';
+import { J, bond, center, fact, has, hour, log, me, nameOf, pick, rel, rnd, stat, type Anim, type Person, type World } from './world';
 
 type Want = [score: number, name: string, act: () => boolean];
 const say = (w: World, lines: string[], tone: -1 | 0 | 1) => log(w, pick(w, lines), ['me'], tone);
@@ -147,6 +147,7 @@ KINDS.fire = {
 FADE.burnt = (w, m) => {
   const b = w.town.built[m.lot ?? 0];
   if (!b) return;
+  fact(w, 'fixed');
   log(w, pick(w, SAY.fire.end.mend).replace('{B}', J(SHOP[b.k].name, '을', '를')), ['me'], 1);
   tavern(w, 'mend');
 };

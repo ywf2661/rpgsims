@@ -218,6 +218,8 @@ function sour(w: World, id: Id | null, v: number, n: number): void {
     note(w, 'quit', id, { b: 'me' });
   } else if (v >= SULKY && n < SULKY) line(SULK[id]);
 }
+// 그날 생긴 일을 적는다(열쇠: 'grew', 'friend:sera' 따위). 상황 대사(scene.ts)가 읽는다
+export const fact = (w: World, k: string) => { w.days[k] = w.day; };
 export function bond(w: World, a: Id, b: Id, d: number): void {
   if (d < 0 && (has(w, { id: a }, 'easy') || has(w, { id: b }, 'easy'))) d /= 2;
   const k = pk(a, b);
@@ -226,6 +228,7 @@ export function bond(w: World, a: Id, b: Id, d: number): void {
   const l = level(n);
   w.rel[k] = n;
   sour(w, a === 'me' ? b : b === 'me' ? a : null, v, n);
+  if ((a === 'me' || b === 'me') && v < 25 && n >= 25) fact(w, `friend:${a === 'me' ? b : a}`); // 나와 친구가 된 날
   if (l === level(v) || w.day - (w.told[k + l] ?? -9) < 4) return; // 같은 말은 나흘에 한 번만
   w.told[k + l] = w.day;
   const up = n > v;

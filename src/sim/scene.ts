@@ -6,10 +6,8 @@ import { FRIEND_REPLY, SAD_SCENES, SCENE, SCENES, TRAIT_SCENE, type Scene } from
 import { EVK } from './event';
 import { HUNGRY, TIRED } from './live';
 import { LINES, voiceOf } from './news';
-import { has, hour, pick, type Person, type World } from './world';
+import { fact, has, hour, pick, type Person, type World } from './world';
 
-// 그날 생긴 일을 적는다(열쇠: 'grew', 'friend:sera' 따위)
-export const fact = (w: World, k: string) => { w.days[k] = w.day; };
 const today = (w: World, k: string) => w.days[k] === w.day;
 const evToday = (w: World, k: (typeof EVK)[number]) => { const t = w.ev.last[k]; return t !== undefined && Math.floor(t / 1440) + 1 === w.day; };
 

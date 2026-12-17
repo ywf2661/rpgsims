@@ -7,7 +7,7 @@ import { at, find, go, stop, travel, walkTo } from './act';
 import { crops, list } from './farm';
 import { marked } from './event';
 import { FIRE } from '../data/events';
-import { J, has, hour, log, me, nameOf, pick, rnd, say, type Furn, type Person, type World } from './world';
+import { J, fact, has, hour, log, me, nameOf, pick, rnd, say, type Furn, type Person, type World } from './world';
 
 export type Build = 'bakery' | 'smithy' | 'inn';
 export type Built = { k: Build; at: number; open: boolean }; // at: 짓기 시작한 때(t), open: 다 지어 문을 열었다
@@ -45,6 +45,7 @@ export function add(w: World, n: number): void {
   t.good = Math.max(0, t.good + n);
   while (t.stage < NEED.length && t.good >= NEED[t.stage]) {
     log(w, GREW[t.stage++], ['me'], 1);
+    fact(w, 'grew');
     t.due ||= hour(w) < OPEN ? w.day : w.day + 1;
     w.note = '마을이 커졌어요! 아침에 모여서 무엇을 지을지 정해요.';
   }
@@ -109,6 +110,7 @@ export function growTown(w: World): void {
   for (const b of w.town.built) {
     if (b.open || phase(w, b) < 2) continue;
     b.open = true;
+    fact(w, 'built');
     for (const p of w.people) if (p.id !== 'me' && w.furn.some((f) => f.kind === 'house' && builtOf(w, f) === b && f.by.includes(p.id))) stop(w, p); // 망치질을 마친다
     const { name, who } = SHOP[b.k];
     log(w, `${J(name, '이', '가')} 문을 열었다. ${J(nameOf(who), '이', '가')} 일을 맡았다.`, ['me'], 1);

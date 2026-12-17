@@ -3,10 +3,14 @@ import { expect, test } from 'vitest';
 import { FOLK, VOICE, type Npc } from '../data/folk';
 import { DRAFT } from '../data/hero';
 import { ASK, CUE, DEAL, ERRAND, GRUMBLE, HOPE, QUIT, RAISE, REACT, RUN, SOUP, SULK, TALK } from '../data/lines';
-import { SCENE, SCENES, TRAIT_SCENE } from '../data/scenes';
+import { FRIEND_REPLY, SCENE, SCENES, TRAIT_SCENE } from '../data/scenes';
+import { travel } from './act';
+import { FADE } from './event';
+import { NEED, add, growTown, raise } from './town';
+import { alone, reply, run } from './testkit';
 import { opener } from './live';
 import { LINES } from './news';
-import { createWorld, pk, type World } from './world';
+import { bond, createWorld, me, pk, type World } from './world';
 
 const MAX = 14;
 const VOICES = ['ban', 'yo', 'old'] as const;
@@ -82,4 +86,55 @@ test('곳과 몸에 맞는 말', () => {
   expect(of('field', 'azel')).toContain(line(w, 'azel', 'me').text);
   Object.assign(who(w, 'fin'), { food: 20 });
   expect(of('hungry', 'fin')).toContain(line(w, 'fin', 'me').text);
+});
+
+// ── 그날 생긴 일 ──
+test('나와 친구가 된 날, 그 사람은 나에게 친구 말을 하고 내 대답은 「나도 그래」다. 남에게는 안 한다', () => {
+  const w = at(13);
+  w.rel[pk('me', 'sera')] = 20;
+  bond(w, 'me', 'sera', 8);
+  expect(of('friend', 'sera')).not.toContain(line(w, 'sera', 'dorga').text);
+  const o = line(w, 'sera', 'me');
+  expect(of('friend', 'sera')).toContain(o.text);
+  expect(o.reply).toBe(FRIEND_REPLY);
+  const v = at(13);
+  v.rel[pk('me', 'sera')] = 30;
+  bond(v, 'me', 'sera', 5); // 이미 친구였다
+  expect(of('friend', 'sera')).not.toContain(line(v, 'sera', 'me').text);
+});
+test('마을이 커진 날', () => {
+  const w = at(13);
+  add(w, NEED[0]);
+  expect(of('grew', 'miren')).toContain(line(w, 'miren', 'me').text);
+});
+test('새 건물이 문을 연 날', () => {
+  const w = at(13);
+  Object.assign(w.town, { stage: 1, built: [{ k: 'bakery', at: w.t - 3 * 1440, open: false }] });
+  raise(w);
+  growTown(w);
+  expect(w.town.built[0].open).toBe(true);
+  expect(of('built', 'azel')).toContain(line(w, 'azel', 'me').text);
+});
+test('그을린 건물을 다 고친 날', () => {
+  const w = at(13);
+  Object.assign(w.town, { stage: 1, built: [{ k: 'bakery', at: 0, open: true }] });
+  raise(w);
+  FADE.burnt!(w, { k: 'burnt', until: w.t, lot: 0 });
+  expect(of('fixed', 'dorga')).toContain(line(w, 'dorga', 'me').text);
+});
+test('던전에서 돌아온 날, 함께 싸운 동료는 던전 이야기를 한다', () => {
+  const w = at(13);
+  const m = me(w)!;
+  Object.assign(w, { party: ['sera', 'fin'], went: ['sera'], delve: true });
+  Object.assign(m, { place: 'meadow', x: 5.5, z: 10.5 });
+  alone(w);
+  w.foes = [];
+  w.ev.next = 1e8;
+  travel(w, m, 'village');
+  for (let n = 0; n < 3000 && m.place !== 'village'; n++) { run(w, 0.1); reply(w); }
+  expect(m.place).toBe('village');
+  w.t = (w.day - 1) * 1440 + 13 * 60; // 한낮으로 돌려 다른 상황을 빼고 본다
+  for (const p of w.people) Object.assign(p, { place: 'village', food: 90, sleep: 90 });
+  expect(of('delve', 'sera')).toContain(line(w, 'sera', 'dorga').text);
+  expect(of('delve', 'fin')).not.toContain(line(w, 'fin', 'dorga').text);
 });
