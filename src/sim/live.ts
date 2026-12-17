@@ -9,6 +9,7 @@ import { note, topic } from './news';
 import { check, dare, drive, earn, hope } from './wish';
 import { arcs, pull } from './arc';
 import { chestLeft, feud, peek } from './den';
+import { tend } from './farm';
 import { brawl, crew, mend } from './fight';
 import { next } from './orders';
 import { asleep, at, beside, find, go, near, seat, step, stop, travel, walkTo } from './act';
@@ -91,19 +92,23 @@ function wants(w: World, p: Person): Want[] {
       want.push([n, 'hunt', () => travel(w, p, 'meadow')]);
     }
   }
+  if (p.place === 'farm') want.push([50, '', () => travel(w, p, 'village')]); // 할 일이 없으면 밭에 머물지 않는다
   if (p.id !== 'me') want.push(...drive(w, p), ...pull(w, p));
+  else want.push(...tend(w, p));
   return want;
 }
 // ── 동료 ──
 const CLOSE = 3; // 이만큼 떨어지면 곁으로 간다
 // 동료가 따라갈 곳. 내 집에는 안 들어간다
 const camp = (m: Person) => (m.place === 'home' ? 'village' : m.place);
+// 배고프거나 졸리면 나를 따라다니기보다 제 일이 먼저다(바깥에서는 참는다). 주점에 닿자마자 되돌아오지 않게 장소보다 먼저 본다
+const needy = (p: Person, to: Person['place']) => !wild(to) && !wild(p.place) && (p.food < 30 || p.sleep < 20);
 // 낮의 동료: 나를 따라 장소를 옮기고 곁에 있는다. 배고프거나 졸리면 제 일을 먼저 한다(초원에서는 참는다)
 function follow(w: World, p: Person): boolean {
   const m = me(w)!;
   const to = camp(m);
+  if (needy(p, to)) return false;
   if (p.place !== to) return travel(w, p, to);
-  if (!wild(p.place) && (p.food < 30 || p.sleep < 20)) return false;
   if (p.place !== m.place) return false; // 내가 집에 있는 동안은 마을에서 제 일을 한다
   if (Math.hypot(p.x - m.x, p.z - m.z) > CLOSE) {
     const path = beside(w, p, m);
@@ -118,7 +123,7 @@ function strayed(w: World, p: Person): boolean {
   const m = me(w)!;
   const s = p.steps[0];
   if (!s || p.steps.some((x) => x.k === 'do') || (s.k === 'use' && s.eat) || p.bowl) return false;
-  if (p.place !== camp(m)) return true;
+  if (p.place !== camp(m)) return !needy(p, camp(m));
   return p.place === m.place && s.k !== 'walk' && !m.on && Math.hypot(p.x - m.x, p.z - m.z) > CLOSE + 1.5;
 }
 // 바깥에서는 괴물을 찾아가 싸운다. 던전 1층에서는 상자도 찾는다
@@ -198,7 +203,7 @@ const thrifty = (w: World) => w.gold >= MEAL && w.spent + MEAL <= BUDGET;
 // 배고프면 스스로 밥을 찾아간다. 내 은화가 모자라면 집에서 먹는다
 function eat(w: World, p: Person): boolean {
   if (p.id === 'me' && p.place !== 'home' && !thrifty(w)) return travel(w, p, 'home');
-  return p.place === 'village' ? travel(w, p, 'tavern') : serve(w, p, true);
+  return p.place === 'village' || p.place === 'farm' ? travel(w, p, 'tavern') : serve(w, p, true);
 }
 // 음식을 받아 온다. auto: 스스로 쓴 은화로 센다
 export function serve(w: World, p: Person, auto: boolean, f?: Furn): boolean {

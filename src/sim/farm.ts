@@ -1,7 +1,7 @@
 // 밭: 뙈기마다 하나를 심어 한 번에 거둔다. 물은 안 줘도 되고, 안 거둬도 썩지 않는다
 import { CROPS, type Crop } from '../data/crops';
-import { find, go } from './act';
-import { J, log, pick, type Act, type Furn, type Person, type World } from './world';
+import { find, go, travel } from './act';
+import { J, hour, log, pick, rnd, type Act, type Furn, type Person, type World } from './world';
 
 export type Bed = { crop: Crop | null; ripe: number; seed: Crop | null }; // ripe: 다 자라는 때(t), seed: 씨를 남긴 작물(다시 심을 때 공짜)
 export type Farm = { beds: (Bed | null)[]; bag: Record<Crop, number> }; // null: 아직 안 일군 뙈기, bag: 거둬서 들고 있는 뙈기 수
@@ -69,4 +69,15 @@ export function sell(w: World, p: Person, f?: Furn): boolean {
     for (const c of crops) w.farm.bag[c] = 0;
     log(w, `${J(all, '을', '를')} 팔아 은화 ${n}닢을 받았다.`, ['me'], 1);
   } });
+}
+// ── 놔두면 하는 밭일 ──
+// 낮이면 다 자란 것을 거두고 남긴 씨로 다시 심는다. 거둔 것은 마을에서 판다. 새 씨앗을 사거나 땅을 일구지는 않는다
+export function tend(w: World, p: Person): [score: number, name: string, act: () => boolean][] {
+  const h = hour(w);
+  if (p.place === 'village' && worth(w)) return [[50, '', () => sell(w, p)]];
+  if (h < 8 || h >= 17) return [];
+  const todo = w.furn.filter((f) => { const b = f.kind === 'plot' && bedOf(w, f); return b && (b.crop ? ready(w, b) : b.seed); });
+  if (!todo.length) return [];
+  if (p.place !== 'farm') return [[45 + rnd(w) * 15, '', () => travel(w, p, 'farm')]];
+  return [[70, '', () => chore(w, p, todo[0], bedOf(w, todo[0])!.crop ? 'again' : bedOf(w, todo[0])!.seed!)]];
 }

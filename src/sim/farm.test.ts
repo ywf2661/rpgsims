@@ -1,10 +1,11 @@
 // 밭: 심고, 거두고, 판다
 import { expect, test } from 'vitest';
+import { CROPS } from '../data/crops';
 import { DRAFT } from '../data/hero';
 import { decode, encode } from '../save';
 import { stop } from './act';
 import { choices, order, type Order } from './orders';
-import { alone, run } from './testkit';
+import { alone, run, until, watch } from './testkit';
 import { createWorld, me, type World } from './world';
 
 const DAY = 1440;
@@ -135,4 +136,58 @@ test('은화가 모자라면 까닭을 알려 주고 0 아래로 내려가지 �
   w.gold = 3; // 심는 사이에 은화가 없어졌다
   for (let i = 0; i < 60 && w.orders.length; i++) run(w, 0.5);
   expect([w.gold, w.farm.beds[0]!.crop]).toEqual([3, null]);
+});
+
+// ── 놔두면 하는 일 ──
+test('한 번 심어 두면 놔둬도 거두고 팔고 다시 심는다', () => {
+  for (const seed of [1, 2, 3]) {
+    const w = fresh(seed);
+    w.farm.beds[0] = { crop: 'carrot', ripe: w.t + DAY, seed: 'carrot' };
+    const said: Record<string, number> = {};
+    let last = w.log[0];
+    watch(w, 12, 'me', () => { if (w.log[0] !== last) { last = w.log[0]; const k = last.text.replace(/\d+/, 'n'); said[k] = (said[k] ?? 0) + 1; } });
+    expect(said['당근을 거두고 다시 심었다.'] ?? 0, `시드 ${seed}`).toBeGreaterThanOrEqual(3);
+    expect(said['당근을 팔아 은화 n닢을 받았다.'] ?? 0, `시드 ${seed}`).toBeGreaterThanOrEqual(2);
+    expect(w.farm.beds[0]!.crop).toBe('carrot');
+  }
+});
+test('거두기만 하고 놔두면 남긴 씨로 다시 심는다', () => {
+  const w = fresh();
+  w.farm.beds[0] = { crop: null, ripe: 0, seed: 'wheat' };
+  until(w, 3, 12);
+  expect(w.farm.beds[0]!.crop).toBe('wheat');
+});
+test('아무것도 안 심었으면 스스로 씨앗을 사거나 땅을 일구지 않는다', () => {
+  const w = fresh();
+  watch(w, 10, 'me');
+  expect(w.farm).toEqual(fresh().farm);
+});
+test('세 뙈기를 굴려도 하루 벌이가 40닢을 넘지 않는다', () => {
+  for (const c of Object.values(CROPS)) expect((c.price / c.days) * 3).toBeLessThanOrEqual(40);
+});
+test('밭에 있다가 배고프거나 밤이 되어도 멈추지 않는다', () => {
+  for (const seed of [1, 2, 3]) {
+    const w = fresh(seed);
+    w.farm.beds = [1, 2, 3].map(() => ({ crop: 'carrot' as const, ripe: w.t, seed: 'carrot' as const }));
+    stand(w, 'farm');
+    Object.assign(me(w)!, { food: 30, sleep: 40 });
+    const { low, stuck } = watch(w, 10, 'me');
+    expect(low).toBeLessThan(0.05);
+    expect(stuck).toBeLessThan(30);
+  }
+});
+test('밭까지 따라온 동료가 배고프면 돌아가 먹고, 헤어지면 밭에 남지 않는다', () => {
+  const w = fresh();
+  const p = w.people.find((q) => q.id === 'miren')!;
+  w.party = ['miren'];
+  stop(w, p);
+  Object.assign(p, { hidden: '', place: 'farm', x: 12.5, z: 8.5, food: 20 });
+  stand(w, 'farm');
+  for (let i = 0; i < 400 && p.food < 60; i++) { me(w)!.food = 100; w.idle = 0; run(w, 0.5); }
+  expect(p.food).toBeGreaterThan(60);
+  stop(w, p);
+  w.party = [];
+  Object.assign(p, { hidden: '', place: 'farm', x: 12.5, z: 8.5 });
+  for (let i = 0; i < 120 && p.place === 'farm'; i++) run(w, 0.5);
+  expect(p.place).not.toBe('farm');
 });
