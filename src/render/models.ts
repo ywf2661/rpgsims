@@ -14,9 +14,10 @@ type Pack = {
   grip: Record<string, Vec>; // 무기를 쥔 자리(블렌더 좌표)
   hairLum: Record<string, number>; // 머리 부품의 살색이 아닌 화소의 평균 밝기
   props: Record<string, Record<string, [pos: B64, normal: B64, uv: B64, color: B64 | 0, index: B64]>>;
+  kits?: Record<string, Record<string, [pos: B64, normal: B64, uv: B64, joints: B64, weights: B64, index: B64]>>; // 새 사람의 소품(tools/kits.py). B: 몸에 붙는 것, W: 싸울 때 쥐는 도구, K: 안 쥘 때 걸어 두는 도구. 그림은 tex.kit
   tex: Record<string, string>;
 };
-export type Body = { root: T.Group; weapon?: T.Object3D; bone: Record<string, T.Bone>; mixer: T.AnimationMixer };
+export type Body = { root: T.Group; weapon?: T.Object3D; sheath?: T.Object3D; bone: Record<string, T.Bone>; mixer: T.AnimationMixer }; // sheath: 무기를 안 쥘 때 몸에 걸어 두는 도구
 export type Models = {
   prop(name: string, x?: number, y?: number, z?: number, ry?: number, s?: number | [number, number, number]): T.Group;
   person(wear: Wear): Body;
@@ -122,7 +123,7 @@ export async function loadModels(base: string): Promise<Models> {
     const key = `${from} ${tag} ${tag === 'H' ? onto : ''} ${grow}`;
     const old = geos.get(key);
     if (old) return old;
-    const [p, n, u, j, w, i] = d.chars[from][tag];
+    const [p, n, u, j, w, i] = from.startsWith('kit:') ? d.kits![from.slice(4)][tag] : d.chars[from][tag];
     const pos = s16(p, 8000);
     if (tag === 'H' && from !== onto) {
       const [a, b] = [d.heads[from], d.heads[onto]];
@@ -197,16 +198,19 @@ export async function loadModels(base: string): Promise<Models> {
       const edge = METAL[wear.weapon] ?? null;
       const glove = arms === 'Monk' && edge ? { mask: masks[`${model}G`], color: edge } : undefined;
       const pads = d.chars[model].S ? model : 'Warrior';
+      const kit = wear.kit ? d.kits?.[wear.kit] : undefined;
       type Part = [from: string, tag: string, tex: string, paint: Paint | null, tint: string | null, grow: number];
       const parts: Part[] = [
         [model, 'B', `${model} ${hue} ${skin} ${glove?.color}`, hue === null && !skin && !glove ? null : { hue, skin, hair: null, lum: 1, tan: model === 'Monk', mask: masks[`${model}M`], glove }, null, 1],
         ...(hair ? [[hair, 'H', `${hair}H ${hue} ${skin} ${dyed && wear.hairColor}`, hue === null && !skin && !dyed ? null : { hue, skin, hair: dyed ? HAIR_COLORS[wear.hairColor!] : null, lum: d.hairLum[hair], tan: hair === 'Monk' }, null, 1] as Part] : []),
-        ...(d.chars[arms].W ? [[arms, 'W', `${arms}W`, null, edge, GROW[wear.weapon] ?? 1] as Part] : []),
+        ...(kit?.W ? [[`kit:${wear.kit}`, 'W', 'kit', null, null, 1] as Part] : d.chars[arms].W ? [[arms, 'W', `${arms}W`, null, edge, GROW[wear.weapon] ?? 1] as Part] : []),
+        ...(['B', 'K'] as const).flatMap((t) => (kit?.[t] ? [[`kit:${wear.kit}`, t, 'kit', null, null, 1] as Part] : [])),
         ...(wear.armor && METAL[wear.armor] ? [[pads, 'S', pads, null, METAL[wear.armor], 1] as Part] : []),
       ];
       let weapon: T.Object3D | undefined;
+      let sheath: T.Object3D | undefined;
       for (const [from, tag, look, paint, tint, grow] of parts) {
-        const src = tag === 'W' ? `${from}W` : from;
+        const src = from.startsWith('kit:') ? 'kit' : tag === 'W' ? `${from}W` : from;
         if (!maps[look]) maps[look] = paint ? dye(maps[src], paint) : maps[src];
         const shade = new T.Color(1.75, 1.7, 1.65); // 원래 그림이 어두워서 밝힌다
         if (tint) shade.multiply(new T.Color(tint)).multiplyScalar(2.4); // 쇠와 금빛
@@ -217,8 +221,9 @@ export async function loadModels(base: string): Promise<Models> {
         body.add(m);
         m.bind(skeleton, new T.Matrix4());
         if (tag === 'W') weapon = m;
+        if (tag === 'K') sheath = m;
       }
-      return { root, weapon, bone: Object.fromEntries(bones.map((b) => [b.name, b])), mixer: new T.AnimationMixer(body) };
+      return { root, weapon, sheath, bone: Object.fromEntries(bones.map((b) => [b.name, b])), mixer: new T.AnimationMixer(body) };
     },
   };
 }

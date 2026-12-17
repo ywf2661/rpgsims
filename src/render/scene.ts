@@ -73,6 +73,36 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
     tap.visible = false;
   }
 
+  // 한 사람을 따로 찍은 그림. n: 크기, at: 카메라 자리, to: 보는 곳
+  function snap(h: Wear, anim: string, t: number, n: number, at: [number, number, number], to: [number, number, number], fov: number, weapon: boolean): string {
+    const s = studio();
+    const o = m.person(h);
+    if (o.weapon) o.weapon.visible = weapon;
+    if (o.sheath) o.sheath.visible = !weapon;
+    s.add(o.root);
+    o.mixer.clipAction(m.clips[anim] ?? m.clips.idle).play();
+    o.mixer.update(t);
+    const c = new T.PerspectiveCamera(fov, 1, 0.1, 20);
+    c.position.set(...at);
+    c.lookAt(...to);
+    const target = new T.WebGLRenderTarget(n, n, { samples: 4 });
+    target.texture.colorSpace = T.SRGBColorSpace;
+    const px = new Uint8Array(n * n * 4);
+    R.setRenderTarget(target);
+    R.setClearAlpha(0);
+    R.clear();
+    R.render(s, c);
+    R.readRenderTargetPixels(target, 0, 0, n, n, px);
+    R.setRenderTarget(null);
+    target.dispose();
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = n;
+    const g = cv.getContext('2d')!;
+    const im = g.createImageData(n, n);
+    for (let y = 0; y < n; y++) im.data.set(px.subarray((n - 1 - y) * n * 4, (n - y) * n * 4), y * n * 4); // 위아래를 바로잡는다
+    g.putImageData(im, 0, 0);
+    return cv.toDataURL();
+  }
   // ── 사람 ──
   const looks = new Map<Id, Look>();
   const opened = new Map<Id, number>(); // 그림 말풍선을 눌러 펼친 사람과 접힐 때
@@ -168,6 +198,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
       if (q.face && drawFace(q, o.face)) faces.push({ o, head: toScreen(o.x, o.y + (lie ? 0.9 : sit ? 1.75 : 2.05), o.z), fh: o.face.offsetHeight + 2 });
       o.root.rotation.y = o.dir;
       if (o.weapon) o.weapon.visible = q.hold === 'weapon';
+      if (o.sheath) o.sheath.visible = q.hold !== 'weapon';
       o.bowl.visible = q.hold === 'bowl' || q.bowl;
       if (run) o.mixer.update(dt);
 
@@ -498,35 +529,13 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
       const key = JSON.stringify(h);
       const old = faces.get(key);
       if (old) return old;
-      const n = 112;
-      const s = studio();
-      const o = m.person(h);
-      if (o.weapon) o.weapon.visible = false;
-      s.add(o.root);
-      o.mixer.clipAction(m.clips.idle).play();
-      o.mixer.update(0.3);
-      const c = new T.PerspectiveCamera(24, 1, 0.1, 20);
-      c.position.set(1.1, 1.75, 2.7);
-      c.lookAt(0, 1.47, 0.05);
-      const target = new T.WebGLRenderTarget(n, n, { samples: 4 });
-      target.texture.colorSpace = T.SRGBColorSpace;
-      const px = new Uint8Array(n * n * 4);
-      R.setRenderTarget(target);
-      R.setClearAlpha(0);
-      R.clear();
-      R.render(s, c);
-      R.readRenderTargetPixels(target, 0, 0, n, n, px);
-      R.setRenderTarget(null);
-      target.dispose();
-      const cv = document.createElement('canvas');
-      cv.width = cv.height = n;
-      const g = cv.getContext('2d')!;
-      const im = g.createImageData(n, n);
-      for (let y = 0; y < n; y++) im.data.set(px.subarray((n - 1 - y) * n * 4, (n - y) * n * 4), y * n * 4); // 위아래를 바로잡는다
-      g.putImageData(im, 0, 0);
-      const url = cv.toDataURL();
+      const url = snap(h, 'idle', 0.3, 112, [1.1, 1.75, 2.7], [0, 1.47, 0.05], 24, false);
       faces.set(key, url);
       return url;
+    },
+    // 온몸을 한 동작의 t초째로 찍는다(겉모습을 화면 도구로 볼 때)
+    figure(h: Wear, anim = 'idle', t = 0.3, turn = 0.5, armed = true, up = 1.5): string {
+      return snap(h, anim, t, 320, [Math.sin(turn) * 3.6, up, Math.cos(turn) * 3.6], [0, 0.85, 0], 30, armed);
     },
   };
 }
