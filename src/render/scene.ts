@@ -25,7 +25,7 @@ const SEAT = -0.02;
 const NEAR = 3.5; // 이 안에서 하는 말은 글로 보인다
 const PAIR = ['#ff9e7a', '#6fc3f7', '#b79cff', '#7fd68a', '#f2c94c']; // 한 대화의 두 사람이 같이 쓰는 테두리 색
 const pairColor = (a: Id, b: Id) => PAIR[[...pk(a, b)].reduce((n, c) => n + c.charCodeAt(0), 0) % PAIR.length];
-const WARD: Wear = { outfit: 'warrior', color: null, hair: 'warrior', hairColor: null, skin: null };
+const WARD: Wear = { outfit: 'warrior', color: null, hair: 'warrior', hairColor: null, skin: null, arms: 'warrior', weapon: 0, armor: 0 };
 
 type Look = Body & { x: number; y: number; z: number; dir: number; cur: string; acts: Record<string, T.AnimationAction>; bowl: T.Group; bubble: HTMLElement; face: HTMLElement; key: string };
 export type View = ReturnType<typeof createView>;
@@ -78,7 +78,8 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
   const opened = new Map<Id, number>(); // 그림 말풍선을 눌러 펼친 사람과 접힐 때
   function lookOf(w: World, q: Person): Look {
     const s = sheet(w, q.id);
-    const wear = s ? wearOf(s) : WARD;
+    const kit = q.id === 'me' ? w.gear : w.mates[q.id]; // 장비를 사면 겉모습이 바뀐다. 그리면서 동료 기록을 만들지 않는다
+    const wear = s ? wearOf(s, { weapon: kit?.weapon ?? 0, armor: kit?.armor ?? 0 }) : WARD;
     const key = JSON.stringify(wear);
     const old = looks.get(q.id);
     if (old?.key === key) return old;

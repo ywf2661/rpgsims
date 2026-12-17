@@ -38,6 +38,23 @@ export default async ({ go, shot, ev, until, press, tap, wait, send, arg }) => {
     writeFileSync(`.shots/${at}poses-${anim}.png`, Buffer.from(url.split(',')[1], 'base64'));
     return;
   }
+  if (arg[1] === 'gear') { // 직업 여섯(옷과 무기가 같은 직업) × 장비 단계 셋을 서 있기와 칼 휘두르기로 가까이 찍어 .shots/<앞>gear.png 한 장으로 붙인다
+    await press('무작위'); await press('모험 시작'); await until('!!window.__w');
+    await ev(`__w.t=__w.day*1440-1440+660;__w.foes=[];window.__anim='idle';setInterval(()=>{__w.idle=0;__w.orders=[];for(const p of __w.people){if(p.id!=='me'){p.hidden='home';continue}Object.assign(p,{place:'village',x:12.5,z:17.5,dir:0.6,on:null,seat:null,anim:__anim,hold:'weapon',steps:[{k:'stay',anim:__anim,hold:'weapon',dur:999}]})}},50)`);
+    await press('일지'); await press('일지');
+    for (let i = 0; i < 6; i++) { await press('가까이 보기'); await wait(150); }
+    await wait(1500);
+    const r = await ev("(()=>{const c=document.querySelector('#view').getBoundingClientRect();return [c.left+c.width/2,c.top+c.height/2]})()");
+    const J = ['warrior', 'monk', 'ranger', 'rogue', 'wizard', 'cleric'], cols = [['idle', 0], ['idle', 1], ['idle', 2], ['sword', 0], ['sword', 1], ['sword', 2]], n = 150, tiles = [];
+    for (const o of J) for (const [anim, t] of cols) {
+      await ev(`window.__anim='${anim}';Object.assign(__w.hero,{job:'${o}',outfit:'${o}',hair:'${o}',hairColor:-1,skin:-1});__w.gear={weapon:${t},armor:${t}}`); await wait(anim === 'sword' ? 700 : 450);
+      const c = await send('Page.captureScreenshot', { format: 'png', clip: { x: r[0] - n / 2, y: r[1] - n * 0.75, width: n, height: n, scale: 1 } });
+      tiles.push(c.result.data);
+    }
+    const url = await ev(`(async()=>{const c=document.createElement('canvas');c.width=${n * cols.length};c.height=${n * J.length};const g=c.getContext('2d');const T=${JSON.stringify(tiles)};for(let i=0;i<T.length;i++){const im=new Image();im.src='data:image/png;base64,'+T[i];await im.decode();g.drawImage(im,(i%${cols.length})*${n},Math.floor(i/${cols.length})*${n},${n},${n})}return c.toDataURL()})()`);
+    writeFileSync(`.shots/${at}gear.png`, Buffer.from(url.split(',')[1], 'base64'));
+    return;
+  }
   if (arg[1] === 'buy') { // 시장에서 도적 옷을 사고 「내 정보」에서 머리와 옷을 바꾼다
     await press('전사'); await press('무작위'); await press('전사'); await press('모험 시작'); await until('!!window.__w');
     await ev(`__w.t=__w.day*1440-1440+660;__w.gold=200;__w.foes=[];for(const p of __w.people)if(p.id!=='me'){p.steps=[];p.on=null;p.hidden='home'}setInterval(()=>{__w.idle=0;for(const p of __w.people)if(p.id!=='me')p.hidden='home'},200);Object.assign(__w.people.find(p=>p.id==='me'),{place:'village',x:15.5,z:9.5,steps:[],on:null,seat:null})`);

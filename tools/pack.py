@@ -13,11 +13,11 @@ def img(p, n, q=82):
 arr = lambda t, v: array.array(t, v)
 if VILLAGE: out = {'tex': {}, 'props': {}}
 else:
-    d = json.load(open(CH)); out = {'bones': d['bones'], 'fps': d['fps'], 'clips': {}, 'chars': {}, 'tex': {}, 'props': {}, 'heads': d['heads'], 'hairLum': {}}
+    d = json.load(open(CH)); out = {'bones': d['bones'], 'fps': d['fps'], 'clips': {}, 'chars': {}, 'tex': {}, 'props': {}, 'heads': d['heads'], 'grip': d['grip'], 'hairLum': {}}
     for k, (n, c) in d['clips'].items(): out['clips'][k] = [n, {b: [b64(arr('h', [round(x * 8000) for t in T for x in t])), b64(arr('h', [round(x * 32000) for q in Q for x in q]))] for b, (T, Q) in c.items()}]
     for n, parts in d['chars'].items():
         out['chars'][n] = {}
-        for tag in 'BHW':
+        for tag in 'BHWS':
             P, N, U, J, W, I = [], [], [], [], [], []
             for p in parts:
                 if p[1] != tag: continue
@@ -28,6 +28,10 @@ else:
         M = 256; mask = Image.new('L', (M, M), 0); g = ImageDraw.Draw(mask)
         for t in d['headuv'][n]: g.polygon([(u * M, (1 - v) * M) for u, v in t], fill=255)
         f = io.BytesIO(); mask.save(f, 'PNG', optimize=True); out['tex'][n + 'M'] = 'data:image/png;base64,' + base64.b64encode(f.getvalue()).decode()
+        # 손 표시: 수도사의 장갑 색을 바꿀 자리(흰색)
+        mask = Image.new('L', (M, M), 0); g = ImageDraw.Draw(mask)
+        for t in d['handuv'][n]: g.polygon([(u * M, (1 - v) * M) for u, v in t], fill=255)
+        f = io.BytesIO(); mask.save(f, 'PNG', optimize=True); out['tex'][n + 'G'] = 'data:image/png;base64,' + base64.b64encode(f.getvalue()).decode()
         # 머리 부품에서 살색이 아닌 화소의 평균 밝기(HSL의 L). 머리색을 칠할 때 밝기를 맞춘다
         hm = Image.new('L', (M, M), 0); g = ImageDraw.Draw(hm)
         for t in d['hairuv'][n]: g.polygon([(u * M, (1 - v) * M) for u, v in t], fill=255)

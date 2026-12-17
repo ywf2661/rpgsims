@@ -43,7 +43,7 @@ for path, k, want in SRC:
     moves['_dir%d' % k] = {a: (heads[b] - heads[a]).normalized() for a, b in [(f'UpperArm.{s}', f'LowerArm.{s}') for s in 'LR'] + [(f'LowerArm.{s}', f'Fist.{s}') for s in 'LR'] + [(f'UpperLeg.{s}', f'LowerLeg.{s}') for s in 'LR'] + [(f'LowerLeg.{s}', f'Foot.{s}') for s in 'LR']}
 
 r = lambda v, n=4: [round(x, n) for x in v]
-out = {'bones': [], 'clips': {}, 'chars': {}, 'fps': FPS, 'heads': {}, 'headuv': {}, 'hairuv': {}}
+out = {'bones': [], 'clips': {}, 'chars': {}, 'fps': FPS, 'heads': {}, 'headuv': {}, 'hairuv': {}, 'handuv': {}, 'grip': {}}
 # 머리 부품(머리카락, 수염, 두건, 가면). 다른 직업의 옷에도 씌운다
 HAIR = {'Warrior': ['Face'], 'Wizard': ['Face'], 'Ranger': ['Cloak'], 'Rogue': ['Face'], 'Monk': ['Monk.001'], 'Cleric': ['Head']}
 BEADS = {'Monk': 'Monk.001'}  # 구슬 열 알은 점이 146개씩인 조각이고, 수염 가닥은 50개 아래다
@@ -99,14 +99,15 @@ for n in ['Warrior', 'Wizard', 'Ranger', 'Rogue', 'Monk', 'Cleric']:
                         pose[f'Foot.{s}'] = Matrix.LocRotScale(end, o[f'Foot.{s}'] @ RL[f'Foot.{s}'].to_quaternion(), RL[f'Foot.{s}'].to_scale())
                     frs.append(pose)
                 clip(key, frs)
-    # 모델: 쉬는 자세로 굳혀 점·법선·그림 좌표·뼈 무게. 태그 B 몸(옷), H 머리 부품, W 무기
+    # 모델: 쉬는 자세로 굳혀 점·법선·그림 좌표·뼈 무게. 태그 B 몸(옷), H 머리 부품, W 무기, S 어깨 보호대(갑옷을 사면 붙인다)
     arm.data.pose_position = 'REST'; sc.frame_set(1); dg = bpy.context.evaluated_depsgraph_get(); parts = []
     meshes = [o for o in bpy.data.objects if o.type == 'MESH' and len(o.data.polygons)]
     body = max((o for o in meshes if o.parent_type == 'OBJECT'), key=lambda o: len(o.data.polygons))
-    hu, headuv = [], []
+    hu, headuv, handuv = [], [], []
+    out['grip'][n] = r(RL['Weapon.R'].translation)  # 무기를 쥔 자리. 무기를 키울 때 가운데로 쓴다
     for o in meshes:
         e = o.evaluated_get(dg); me = e.to_mesh(); me.calc_loop_triangles(); uv = me.uv_layers.active.data; M = o.matrix_world; NM = M.to_3x3().inverted().transposed(); gn = {g.index: g.name for g in o.vertex_groups}
-        tag = 'W' if any(w in o.name for w in ('Sword', 'Staff', 'Bow', 'Dagger')) else 'H' if o.name in HAIR[n] else 'B'
+        tag = 'W' if any(w in o.name for w in ('Sword', 'Staff', 'Bow', 'Dagger')) else 'H' if o.name in HAIR[n] else 'S' if o.name.startswith('ShoulderPad') else 'B'
         tags = {t.index: tag for t in me.loop_triangles}
         if o.name == BEADS.get(n):  # 수도사의 염주는 수염과 한 부품이다. 떨어진 조각 가운데 큰 것(구슬)을 옷에 붙인다
             up = list(range(len(me.vertices)))
@@ -124,6 +125,8 @@ for n in ['Warrior', 'Wizard', 'Ranger', 'Rogue', 'Monk', 'Cleric']:
             hv = [vi for vi in range(len(me.vertices)) if gn.get(dom(vi)) == 'Head']; hp = [M @ me.vertices[vi].co for vi in hv]; hs = set(hv)
             out['heads'][n] = [r([min(p[i] for p in hp) for i in range(3)]), r([max(p[i] for p in hp) for i in range(3)])]
             headuv += [[r(uv[li].uv) for li in t.loops] for t in me.loop_triangles if all(v in hs for v in t.vertices)]
+            fs = {vi for vi in range(len(me.vertices)) if str(gn.get(dom(vi))).startswith('Fist')}  # 손: 수도사의 장갑 색을 바꿀 자리
+            handuv += [[r(uv[li].uv) for li in t.loops] for t in me.loop_triangles if all(v in fs for v in t.vertices)]
         hu += [[r(uv[li].uv) for li in t.loops] for t in me.loop_triangles if tags[t.index] == 'H']
         for tag in sorted(set(tags.values())):
           P, Nn, U, J, Wt, seen, I = [], [], [], [], [], {}, []
@@ -140,6 +143,6 @@ for n in ['Warrior', 'Wizard', 'Ranger', 'Rogue', 'Monk', 'Cleric']:
           print('  part', o.name, tag, len(I) // 3, [m.name for m in me.materials if m], o.parent_type, o.parent_bone)
           parts.append([o.name, tag, P, Nn, U, J, Wt, I])
         e.to_mesh_clear()
-    out['chars'][n] = parts; out['headuv'][n] = headuv; out['hairuv'][n] = hu
+    out['chars'][n] = parts; out['headuv'][n] = headuv; out['hairuv'][n] = hu; out['handuv'][n] = handuv
 json.dump(out, open(OUT, 'w'))
 print('## clips', {k: v[0] for k, v in out['clips'].items()})

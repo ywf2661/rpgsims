@@ -17,12 +17,13 @@ export const HAIR_COLORS = ['#2b2420', '#6b4529', '#d6ae5c', '#9a3a22', '#e6e2da
 export const OUTFIT = 40; // 다른 직업의 옷 한 벌 값
 export const SKINS = ['#d4ae8e', '#b88c68', '#8c6244', '#5a3b27']; // 밝은 쪽부터. 원래 그림의 살색은 #a7845d~#c39773쯤이다
 
-// null은 원래 그림 그대로다(마을 사람)
-export type Wear = { outfit: Job; color: Color | null; hair: Hair; hairColor: number | null; skin: number | null };
+// null은 원래 그림 그대로다(마을 사람). arms: 무기 종류(직업), weapon, armor: 가진 장비 단계(0~2, 닳음과 상관없다)
+export type Wear = { outfit: Job; color: Color | null; hair: Hair; hairColor: number | null; skin: number | null; arms: Job; weapon: number; armor: number };
 
-export function wearOf(s: Sheet | Hero): Wear {
-  if ('outfit' in s) return { outfit: s.outfit, color: s.color, hair: s.hair, hairColor: s.hairColor < 0 ? null : s.hairColor, skin: s.skin < 0 ? null : s.skin };
-  return { outfit: s.job, color: null, hair: s.job, hairColor: null, skin: null };
+export function wearOf(s: Sheet | Hero, gear: { weapon: number; armor: number } = { weapon: 0, armor: 0 }): Wear {
+  const kit = { arms: s.job, weapon: gear.weapon, armor: gear.armor };
+  if ('outfit' in s) return { outfit: s.outfit, color: s.color, hair: s.hair, hairColor: s.hairColor < 0 ? null : s.hairColor, skin: s.skin < 0 ? null : s.skin, ...kit };
+  return { outfit: s.job, color: null, hair: s.job, hairColor: null, skin: null, ...kit };
 }
 
 // 저장을 읽을 때: 겉모습이 없거나(예전 저장) 모르는 값은 직업의 기본 모습으로 고친다. 색 −1은 원래 그림의 색이다

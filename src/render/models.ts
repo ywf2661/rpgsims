@@ -9,8 +9,9 @@ type Pack = {
   fps: number;
   bones: [name: string, parent: number, pos: Vec, quat: Vec, scale: Vec][];
   clips: Record<string, [frames: number, bones: Record<string, [pos: B64, quat: B64]>]>;
-  chars: Record<string, Record<string, [pos: B64, normal: B64, uv: B64, joints: B64, weights: B64, index: B64]>>; // B: 몸(옷), H: 머리 부품, W: 무기
+  chars: Record<string, Record<string, [pos: B64, normal: B64, uv: B64, joints: B64, weights: B64, index: B64]>>; // B: 몸(옷), H: 머리 부품, W: 무기, S: 어깨 보호대
   heads: Record<string, [lo: Vec, hi: Vec]>; // 블렌더 좌표의 머리 상자
+  grip: Record<string, Vec>; // 무기를 쥔 자리(블렌더 좌표)
   hairLum: Record<string, number>; // 머리 부품의 살색이 아닌 화소의 평균 밝기
   props: Record<string, Record<string, [pos: B64, normal: B64, uv: B64, color: B64 | 0, index: B64]>>;
   tex: Record<string, string>;
@@ -30,7 +31,10 @@ const attr = (a: T.TypedArray, n: number) => new T.BufferAttribute(a, n);
 const safe = (bone: string) => bone.replace('.', '_'); // 동작 트랙 이름에는 점을 못 쓴다
 
 const HUE = [40, 120, 200, 280]; // 옷 색: 원래 그림의 색조를 이만큼 돌린다. 마을 사람은 원래 그림(돌리지 않음)이라 넷 모두 다르다
-type Paint = { hue: number | null; skin: string | null; hair: string | null; lum: number; tan: boolean; mask?: HTMLImageElement };
+type Paint = { hue: number | null; skin: string | null; hair: string | null; lum: number; tan: boolean; mask?: HTMLImageElement; glove?: { mask: HTMLImageElement; color: string } };
+// 장비 단계마다: 칠하는 색(0단계는 원래 색)과 무기 크기
+const METAL = [null, '#d8e0ea', '#ffd860'];
+const GROW = [1, 1.1, 1.2];
 const hsl = (hex: string) => { const o = { h: 0, s: 0, l: 0 }; new T.Color(hex).convertLinearToSRGB().getHSL(o); return o; };
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
 // 원래 그림을 한 번만 다시 칠한다. 살색(얼굴과 손)은 피부색으로, 머리 덮기 자리는 피부색 그대로,
@@ -42,6 +46,9 @@ function dye(src: T.Texture, p: Paint): T.Texture {
   const g = c.getContext('2d', { willReadFrequently: true })!;
   let mask: Uint8ClampedArray | null = null;
   if (p.mask && p.skin) { g.drawImage(p.mask, 0, 0, c.width, c.height); mask = g.getImageData(0, 0, c.width, c.height).data; }
+  let hand: Uint8ClampedArray | null = null;
+  if (p.glove) { g.clearRect(0, 0, c.width, c.height); g.drawImage(p.glove.mask, 0, 0, c.width, c.height); hand = g.getImageData(0, 0, c.width, c.height).data; }
+  const glove = p.glove ? hsl(p.glove.color) : null;
   g.drawImage(img, 0, 0);
   const d = g.getImageData(0, 0, c.width, c.height);
   const k = new T.Color();
@@ -55,6 +62,8 @@ function dye(src: T.Texture, p: Paint): T.Texture {
     if (o.h > 0.02 && o.h < (p.tan ? 0.093 : 0.11) && o.s > 0.2 && o.s < 0.7 && o.l > (p.tan ? 0.2 : 0.38)) { // 얼굴과 손. 수도사는 살빛이 짙다
       if (!skin) continue;
       k.setHSL(skin.h, skin.s, clamp(skin.l * o.l / ref));
+    } else if (hand && glove && hand[i] > 127) { // 수도사의 장갑: 장비 색
+      k.setHSL(glove.h, glove.s, clamp(glove.l * (0.55 + o.l)));
     } else if (hair) k.setHSL(hair.h, hair.s, clamp(hair.l * o.l / p.lum));
     else if (p.hue === null || (p.tan && o.s < 0.22)) continue; // 수도사의 흰 수염
     else k.setHSL((o.h + p.hue / 360) % 1, o.s, o.l);
@@ -84,7 +93,7 @@ export async function loadModels(base: string): Promise<Models> {
     const t = await new T.TextureLoader().loadAsync(src);
     t.colorSpace = T.SRGBColorSpace;
     t.flipY = k in d.chars || k.endsWith('W'); // 사람과 무기 그림만 위아래가 뒤집혀 있다
-    if (k.endsWith('M')) masks[k] = t.image as HTMLImageElement; // 머리 덮기 표시는 칠할 때만 읽는다
+    if (k.endsWith('M') || k.endsWith('G')) masks[k] = t.image as HTMLImageElement; // 머리 덮기와 손 표시는 칠할 때만 읽는다
     t.wrapS = t.wrapT = T.RepeatWrapping;
     t.anisotropy = 4;
     maps[k] = t;
@@ -108,9 +117,9 @@ export async function loadModels(base: string): Promise<Models> {
     return g;
   }
 
-  // 사람의 모양. 다른 사람의 머리 부품은 옷 쪽 머리 상자에 맞춰 늘리거나 줄인다. 한 번 만든 것은 같이 쓴다
-  function skinGeo(from: string, tag: string, onto: string): T.BufferGeometry {
-    const key = `${from} ${tag} ${tag === 'H' ? onto : ''}`;
+  // 사람의 모양. 다른 사람의 머리 부품은 옷 쪽 머리 상자에 맞춰 늘리거나 줄인다. 무기는 쥔 자리를 가운데로 grow배 키운다. 한 번 만든 것은 같이 쓴다
+  function skinGeo(from: string, tag: string, onto: string, grow = 1): T.BufferGeometry {
+    const key = `${from} ${tag} ${tag === 'H' ? onto : ''} ${grow}`;
     const old = geos.get(key);
     if (old) return old;
     const [p, n, u, j, w, i] = d.chars[from][tag];
@@ -119,6 +128,7 @@ export async function loadModels(base: string): Promise<Models> {
       const [a, b] = [d.heads[from], d.heads[onto]];
       for (let v = 0; v < pos.length; v++) { const x = v % 3; pos[v] = (pos[v] - a[0][x]) * (b[1][x] - b[0][x]) / (a[1][x] - a[0][x]) + b[0][x]; }
     }
+    if (grow !== 1) { const c = d.grip[from]; for (let v = 0; v < pos.length; v++) pos[v] = c[v % 3] + (pos[v] - c[v % 3]) * grow; }
     const g = new T.BufferGeometry();
     g.setAttribute('position', attr(pos, 3));
     g.setAttribute('normal', attr(s8(n), 3));
@@ -181,17 +191,26 @@ export async function loadModels(base: string): Promise<Models> {
       const hue = wear.color === null ? null : HUE[wear.color];
       const skin = wear.skin === null ? null : SKINS[wear.skin];
       const dyed = hair !== null && wear.hairColor !== null && HAIRS[wear.hair].dyed;
-      type Part = [from: string, tag: string, tex: string, paint: Paint | null];
+      // 장비: 무기는 직업의 것을 단계마다 색과 크기를 바꿔 쥔다. 수도사는 장갑 색이 바뀐다
+      // 갑옷은 0단계에 어깨 보호대가 없고, 사면 그 옷의 보호대(없으면 전사의 것)를 장비 색으로 붙인다
+      const arms = JOBS[wear.arms].model;
+      const edge = METAL[wear.weapon] ?? null;
+      const glove = arms === 'Monk' && edge ? { mask: masks[`${model}G`], color: edge } : undefined;
+      const pads = d.chars[model].S ? model : 'Warrior';
+      type Part = [from: string, tag: string, tex: string, paint: Paint | null, tint: string | null, grow: number];
       const parts: Part[] = [
-        [model, 'B', `${model} ${hue} ${skin}`, hue === null && !skin ? null : { hue, skin, hair: null, lum: 1, tan: model === 'Monk', mask: masks[`${model}M`] }],
-        ...(hair ? [[hair, 'H', `${hair}H ${hue} ${skin} ${dyed && wear.hairColor}`, hue === null && !skin && !dyed ? null : { hue, skin, hair: dyed ? HAIR_COLORS[wear.hairColor!] : null, lum: d.hairLum[hair], tan: hair === 'Monk' }] as Part] : []),
-        ...(d.chars[model].W ? [[model, 'W', `${model}W`, null] as Part] : []),
+        [model, 'B', `${model} ${hue} ${skin} ${glove?.color}`, hue === null && !skin && !glove ? null : { hue, skin, hair: null, lum: 1, tan: model === 'Monk', mask: masks[`${model}M`], glove }, null, 1],
+        ...(hair ? [[hair, 'H', `${hair}H ${hue} ${skin} ${dyed && wear.hairColor}`, hue === null && !skin && !dyed ? null : { hue, skin, hair: dyed ? HAIR_COLORS[wear.hairColor!] : null, lum: d.hairLum[hair], tan: hair === 'Monk' }, null, 1] as Part] : []),
+        ...(d.chars[arms].W ? [[arms, 'W', `${arms}W`, null, edge, GROW[wear.weapon] ?? 1] as Part] : []),
+        ...(wear.armor && METAL[wear.armor] ? [[pads, 'S', pads, null, METAL[wear.armor], 1] as Part] : []),
       ];
       let weapon: T.Object3D | undefined;
-      for (const [from, tag, look, paint] of parts) {
+      for (const [from, tag, look, paint, tint, grow] of parts) {
         const src = tag === 'W' ? `${from}W` : from;
         if (!maps[look]) maps[look] = paint ? dye(maps[src], paint) : maps[src];
-        const m = new T.SkinnedMesh(skinGeo(from, tag, model), mat(`skin ${look}`, { map: maps[look], color: new T.Color(1.75, 1.7, 1.65) })); // 원래 그림이 어두워서 밝힌다
+        const shade = new T.Color(1.75, 1.7, 1.65); // 원래 그림이 어두워서 밝힌다
+        if (tint) shade.multiply(new T.Color(tint)).multiplyScalar(2.4); // 쇠와 금빛
+        const m = new T.SkinnedMesh(skinGeo(from, tag, model, grow), mat(`skin ${look} ${tint}`, { map: maps[look], color: shade }));
         m.normalizeSkinWeights();
         m.castShadow = m.receiveShadow = true;
         m.frustumCulled = false;
