@@ -11,10 +11,11 @@ import { MEAL, WAGE, approach, browse, busy, canWork, chat, metLately, serve, sl
 import { GIFT, TREAT, dealt, dealWhy } from './deal';
 import { CROPS } from '../data/crops';
 import { bedOf, chore, choreWhy, cost, crops, sell, worth, type Chore } from './farm';
+import { builtOf, give, giveWhy, help, label, shop, type Gift } from './town';
 import { walkable } from './path';
 import { DT, J, bond, gearOf, grid, hpOf, log, mate, maxHpOf, me, nameOf, rel, say, setHp, slot, type Foe, type Id, type Furn, type Person, type World } from './world';
 
-export type UseAct = 'sit' | 'eat' | 'sleep' | 'train' | 'work' | 'browse';
+export type UseAct = 'sit' | 'eat' | 'sleep' | 'train' | 'work' | 'browse' | 'help';
 export type Order =
   | { k: 'walk'; place: PlaceId; x: number; z: number }
   | { k: 'go'; to: PlaceId }
@@ -25,6 +26,7 @@ export type Order =
   | { k: 'buy'; f: number; item: Item; for?: Npc } // for: 장비를 사 줄 동료
   | { k: 'farm'; f: number; d: Chore } // 밭일
   | { k: 'sell'; f: number } // 거둔 것 모두 팔기
+  | { k: 'give'; f: number; what: Gift } // 곳간에 보태기
   | { k: 'soup'; to: Npc }; // 다친 동료에게 국 가져다주기
 export type Item = 'potion' | 'weapon' | 'armor';
 export type Deal = 'meal' | 'gift' | 'ask' | 'argue' | 'part' | 'soothe'; // 사람에게 하는 일
@@ -35,7 +37,7 @@ const POTION = 10;
 const POTIONS = 3;
 const PRICE = [60, 150]; // 장비 단계마다
 const GOODS = { weapon: '무기', armor: '갑옷' };
-const price = (w: World, item: Item, id: Id = 'me') => (item === 'potion' ? POTION : PRICE[gearOf(w, id, item)]);
+const price = (w: World, item: Item, id: Id = 'me') => (item === 'potion' ? POTION : PRICE[gearOf(w, id, item)] * (shop(w, 'smithy') ? 0.8 : 1));
 const goods = (w: World, item: Item, id: Id = 'me') => (item === 'potion' ? '물약' : `${gearOf(w, id, item) ? '최고급' : '새'} ${GOODS[item]}`);
 // 동료에게 다음에 사 줄 것. 무기부터, 그다음 모자란 쪽
 const nextFor = (w: World, id: Npc): 'weapon' | 'armor' | null => {
@@ -46,8 +48,8 @@ const REST = 8; // 시킨 일이 끝나고 스스로 움직이기까지(실제 �
 const SIT = 30;
 const FIGHTING = '싸우는 중이에요. 물러나려면 후퇴를 누르세요.';
 const FAR = '멀리 가 버렸어요.';
-const ACT: Record<Kind, UseAct | null> = { bed: 'sleep', long: 'sit', small: 'sit', bench: 'sit', pot: 'eat', counter: 'eat', dummy: 'train', stall: 'browse', board: 'work', keg: null, plot: null };
-const NAME: Record<UseAct, string> = { sit: '앉아 있기', eat: '밥 먹기', sleep: '잠자기', train: '훈련하기', work: '일하기', browse: '구경하기' };
+const ACT: Record<Kind, UseAct | null> = { bed: 'sleep', long: 'sit', small: 'sit', bench: 'sit', pot: 'eat', counter: 'eat', dummy: 'train', stall: 'browse', board: 'work', keg: null, plot: null, barn: null, house: null };
+const NAME: Record<UseAct, string> = { sit: '앉아 있기', eat: '밥 먹기', sleep: '잠자기', train: '훈련하기', work: '일하기', browse: '구경하기', help: '짓는 일 거들기' };
 const GO: Record<PlaceId, string> = { home: '집에 들어가기', tavern: '주점에 들어가기', village: '마을로 나가기', farm: '밭으로 나가기', meadow: '초원으로 나가기', cave1: '던전에 들어가기', cave2: '2층으로 내려가기' };
 
 const furn = (w: World, id: number) => w.furn.find((f) => f.id === id);
@@ -72,6 +74,7 @@ function why(w: World, o: Order): string | null {
   const f = furn(w, o.f);
   if (!f || f.place !== m.place) return '여기서는 할 수 없어요.';
   if (o.k === 'farm') return choreWhy(w, f, o.d);
+  if (o.k === 'give') return giveWhy(w, o.what) ?? (open(f) ? null : '다른 사람이 쓰고 있어요.');
   if (o.k === 'sell') return !worth(w) ? '팔 것이 없어요.' : open(f) ? null : '다른 사람이 쓰고 있어요.';
   if (o.k === 'buy' && o.for) {
     if (!w.party.includes(o.for)) return '동료가 아니에요.';
@@ -85,11 +88,13 @@ function why(w: World, o: Order): string | null {
   if (o.act === 'work' && m.jobs >= 2) return '오늘 일거리는 다 했어요.';
   if (o.act === 'work' && !canWork(w, m)) return '일거리는 낮에만 있어요.';
   if (f.kind === 'counter' && w.gold < MEAL) return '은화가 모자라요.';
+  if (o.act === 'help') return null;
   return open(f) ? null : o.act === 'sit' ? '자리가 없어요.' : '다른 사람이 쓰고 있어요.';
 }
 export function nameOfOrder(w: World, o: Order): string {
   if (o.k === 'fight') return `${J(FOES[w.foes.find((f) => f.id === o.foe)?.kind ?? 'slime'].name, '과', '와')} 싸우기`;
   if (o.k === 'soup') return `${nameOf(o.to)}에게 국 가져다주기`;
+  if (o.k === 'give') return o.what === 'coin' ? '곳간에 은화 보태기' : '곳간에 거둔 것 보태기';
   if (o.k === 'sell') return '거둔 것 모두 팔기';
   if (o.k === 'farm') { const c = furn(w, o.f) && bedOf(w, furn(w, o.f)!)?.crop; return o.d === 'dig' ? '밭 일구기' : o.d === 'again' ? '거두고 다시 심기' : o.d === 'reap' ? `${c ? `${CROPS[c].name} ` : ''}거두기` : `${CROPS[o.d].name} 심기`; }
   if (o.k === 'buy' && o.for && o.item !== 'potion') return `${nameOf(o.for)}에게 ${GOODS[o.item]} 사 주기`;
@@ -130,11 +135,17 @@ export function choices(w: World, t: Target): { text: string; order: Order; why:
     if (b.crop) return choreWhy(w, f, 'reap') ? can('reap') : [...can('again'), ...can('reap', '거두기만 하기')];
     return crops.flatMap((c) => can(c, cost(w, f, c) ? `${CROPS[c].name} 심기 · ${cost(w, f, c)}닢` : `${CROPS[c].name} 다시 심기 · 공짜`));
   }
+  if (t.f.kind === 'barn') return [...add({ k: 'give', f: t.f.id, what: 'coin' }, '은화 10닢 보태기'), ...(worth(w) ? add({ k: 'give', f: t.f.id, what: 'crop' }, '거둔 것 모두 보태기') : [])];
+  const b = builtOf(w, t.f);
+  if (b && !b.open) return add({ k: 'use', f: t.f.id, act: 'help' }, '한 시간 거들기');
+  const sells = worth(w) ? add({ k: 'sell', f: t.f.id }, `거둔 것 모두 팔기 · ${worth(w)}닢`) : [];
+  const buys = (items: Item[]) => [...items.filter((item) => item === 'potion' || w.gear[item] < PRICE.length).flatMap((item) => add({ k: 'buy', f: t.f.id, item }, `${goods(w, item)} 사기 · ${price(w, item)}닢`)),
+    ...w.party.flatMap((id) => { const item = nextFor(w, id); return item ? add({ k: 'buy', f: t.f.id, item, for: id }, `${nameOf(id)}에게 ${goods(w, item, id)} 사 주기 · ${price(w, item, id)}닢`) : []; })];
+  if (b) return [...add({ k: 'use', f: t.f.id, act: 'browse' }), ...(b.k === 'smithy' ? buys(['weapon', 'armor']) : b.k === 'bakery' ? sells : [])];
   const act = ACT[t.f.kind];
   if (!act) return [];
   const o: Order = { k: 'use', f: t.f.id, act };
-  if (t.f.kind === 'stall') return [...add(o), ...(worth(w) ? add({ k: 'sell', f: t.f.id }, `거둔 것 모두 팔기 · ${worth(w)}닢`) : []), ...(['potion', 'weapon', 'armor'] as const).filter((item) => item === 'potion' || w.gear[item] < PRICE.length).flatMap((item) => add({ k: 'buy', f: t.f.id, item }, `${goods(w, item)} 사기 · ${price(w, item)}닢`)),
-    ...w.party.flatMap((id) => { const item = nextFor(w, id); return item ? add({ k: 'buy', f: t.f.id, item, for: id }, `${nameOf(id)}에게 ${goods(w, item, id)} 사 주기 · ${price(w, item, id)}닢`) : []; })];
+  if (t.f.kind === 'stall') return [...add(o), ...sells, ...buys(['potion', 'weapon', 'armor'])];
   return add(o, t.f.kind === 'counter' ? `밥 사 먹기 · ${MEAL}닢` : t.f.kind === 'board' ? `두 시간 일하고 ${WAGE}닢 받기` : t.f.kind === 'pot' ? '국 떠먹기' : undefined);
 }
 
@@ -233,6 +244,7 @@ function begin(w: World, p: Person, o: Order): boolean {
   }
   const f = furn(w, o.f)!;
   if (o.k === 'farm') return chore(w, p, f, o.d);
+  if (o.k === 'give') return give(w, p, o.what);
   if (o.k === 'sell') return sell(w, p, f);
   if (o.k === 'buy') {
     const i = f.by.findIndex((b) => !b);
@@ -243,7 +255,7 @@ function begin(w: World, p: Person, o: Order): boolean {
       w.gold -= price(w, o.item);
       if (o.item === 'potion') w.potion++; else w.gear[o.item]++;
       if (o.item === 'armor') w.hp += 8;
-      log(w, `시장에서 ${o.item === 'potion' ? '물약 한 병을' : J(what, '을', '를')} 샀다.`, ['me'], 1);
+      log(w, `${label(w, f)?.[0] ?? '시장'}에서 ${o.item === 'potion' ? '물약 한 병을' : J(what, '을', '를')} 샀다.`, ['me'], 1);
     } });
   }
   switch (o.act) {
@@ -258,5 +270,6 @@ function begin(w: World, p: Person, o: Order): boolean {
     case 'train': return train(w, p, f);
     case 'work': return work(w, p, f);
     case 'browse': return browse(w, p, f);
+    case 'help': return help(w, p, f);
   }
 }

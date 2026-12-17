@@ -54,6 +54,10 @@ export const CUE: Record<Npc | 'me', Record<Cue, string[]>> = {
   me: { back: ['다녀왔어'], noSeat: ['앉을 데가 없네'], morning: ['잘 잤다'], yes: ['그렇구나', '아, 그래?'], no: ['그래', '…응'], out: ['어, 여기서 보네'] },
 };
 
+// 무엇을 지을지 정하려고 모여서 하는 말과, 정한 뒤에 하는 말
+export const HOPE: Record<Npc, string> = { dorga: '다들 모였나!', miren: '다 같이 정해요', sera: '무엇이 좋을까요', fin: '돈 되는 걸로 짓자', azel: '뭘 지으면 좋겠나', rowen: '의견을 들려주세요' };
+export const RAISE: Record<Npc, string> = { dorga: '좋아, 망치는 내가 든다!', miren: '천천히 튼튼하게 지어요', sera: '다치지 않게 조심해요', fin: '새 가게라, 돈이 돌겠네', azel: '허허, 마을이 커지는구먼', rowen: '저도 힘껏 도울게요' };
+
 // 싸움이 시작될 때 내가 하는 말
 export const START: Record<Trait, string[]> = {
   timid: ['어, 이쪽으로 온다!', '나 싸움은 싫은데!'],

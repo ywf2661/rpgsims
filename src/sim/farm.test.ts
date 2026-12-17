@@ -146,6 +146,7 @@ test('은화가 모자라면 까닭을 알려 주고 0 아래로 내려가지 �
 test('한 번 심어 두면 놔둬도 거두고 팔고 다시 심는다', () => {
   for (const seed of [1, 2, 3]) {
     const w = fresh(seed);
+    w.hero!.traits = ['brave', 'greedy'];
     w.farm.beds[0] = { crop: 'carrot', ripe: w.t + DAY, seed: 'carrot' };
     const said: Record<string, number> = {};
     let last = w.log[0];

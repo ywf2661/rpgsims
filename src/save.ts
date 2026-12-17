@@ -6,6 +6,7 @@ import { STATS, isHero } from './data/hero';
 import { PLACES, type PlaceId } from './data/places';
 import { at } from './sim/act';
 import { newFarm, type Farm } from './sim/farm';
+import { NEED, SHOP, newTown, raise, type Town } from './sim/town';
 import { KINDS, NEWS_MAX, type News, type NewsK } from './sim/news';
 import { WISHES, type Wish, type WishK } from './sim/wish';
 import { ARCS, STEPS, type Arc, type ArcK, type Step } from './sim/arc';
@@ -20,7 +21,7 @@ const IDS: Id[] = [...FOLK, 'me'];
 export function encode(w: World): string {
   return JSON.stringify({
     v: VERSION, seed: w.seed, t: w.t, day: w.day, hero: w.hero, gold: w.gold, spent: w.spent, rel: w.rel, log: w.log, told: w.told, met: w.met,
-    hp: w.hp, lv: w.lv, xp: w.xp, up: w.up, hurt: w.hurt, slain: w.slain, dawn: w.dawn, trip: w.trip, gear: w.gear, potion: w.potion, party: w.party, gift: w.gift, asked: w.asked, mates: w.mates, loot: w.loot, soup: w.soup, been: w.been, farm: w.farm, news: w.news, wish: w.wish, wished: w.wished, arcs: w.arcs,
+    hp: w.hp, lv: w.lv, xp: w.xp, up: w.up, hurt: w.hurt, slain: w.slain, dawn: w.dawn, trip: w.trip, gear: w.gear, potion: w.potion, party: w.party, gift: w.gift, asked: w.asked, mates: w.mates, loot: w.loot, soup: w.soup, been: w.been, farm: w.farm, town: w.town, news: w.news, wish: w.wish, wished: w.wished, arcs: w.arcs,
     people: w.people.map(({ id, place, x, z, hidden, food, sleep, social, jobs, treat }) => ({ id, place, x, z, hidden, food, sleep, social, jobs, treat })),
   });
 }
@@ -94,12 +95,19 @@ export function decode(raw: string): World | null {
   if (!obj(farm) || !Array.isArray(farm.beds) || farm.beds.length !== 3 || !farm.beds[0] || !farm.beds.every((b) => b === null || (obj(b) && Object.keys(b).length === 3 && crop(b.crop) && crop(b.seed) && num(b.ripe, 0, t + longest)))) return null;
   if (!obj(farm.bag) || Object.keys(farm.bag).length !== Object.keys(CROPS).length || !Object.entries(farm.bag).every(([k, n]) => Object.hasOwn(CROPS, k) && int(n, 0, 999))) return null;
 
+  // 마을 살림이 생기기 전의 저장에는 없는 값
+  const { town = newTown() } = d;
+  if (!obj(town) || Object.keys(town).length !== 6 || !int(town.good, 0, 1e6) || !int(town.stage, 0, NEED.length) || !int(town.due, 0, day + 1) || !int(town.called, 0, day)) return null;
+  if (!Array.isArray(town.coin) || town.coin.length !== 2 || !int(town.coin[0], 1, day) || !int(town.coin[1], 0, 30)) return null;
+  if (!Array.isArray(town.built) || town.built.length > town.stage || !town.built.every((b) => obj(b) && Object.keys(b).length === 3 && Object.hasOwn(SHOP, String(b.k)) && num(b.at, -1e5, t) && typeof b.open === 'boolean') || new Set(town.built.map((b) => b.k)).size !== town.built.length) return null;
+
   const w = createWorld(1, d.hero);
-  Object.assign(w, { seed: d.seed, t, day, gold: d.gold, spent: d.spent, rel: d.rel, log: d.log as Log[], told: d.told, met: d.met, lv, xp, up, hurt, slain, trip, gear, potion, party, gift, asked, mates, loot, soup, been: [...new Set([...been, 'farm'])], farm: farm as Farm, news: news as News[], wish: wish as Partial<Record<Npc, Wish>>, wished: wished as Partial<Record<Npc, number>>, arcs: arcs as Arc[] });
+  Object.assign(w, { seed: d.seed, t, day, gold: d.gold, spent: d.spent, rel: d.rel, log: d.log as Log[], told: d.told, met: d.met, lv, xp, up, hurt, slain, trip, gear, potion, party, gift, asked, mates, loot, soup, been: [...new Set([...been, 'farm'])], farm: farm as Farm, town: town as Town, news: news as News[], wish: wish as Partial<Record<Npc, Wish>>, wished: wished as Partial<Record<Npc, number>>, arcs: arcs as Arc[] });
   w.dawn = sun ?? dawn(w);
   if (hp !== undefined && !num(hp, 0, maxHp(w))) return null;
   w.hp = hp ?? maxHp(w);
   spawn(w);
+  raise(w);
   const people: Person[] = [];
   for (const p of d.people) {
     if (!obj(p) || !isId(p.id) || people.some((q) => q.id === p.id) || !Object.hasOwn(PLACES, String(p.place)) || !['', 'home', 'away'].includes(p.hidden as string) || (p.id === 'me' && p.hidden)) return null;
@@ -111,6 +119,7 @@ export function decode(raw: string): World | null {
   }
   w.people = people;
   if (d.farm === undefined) log(w, '마을 서쪽에 내 밭이 생겼다.', ['me'], 1); // 밭이 없던 때의 저장
+  if (d.town === undefined) log(w, '게시판 옆에 함께 쓰는 곳간이 생겼다.', ['me'], 1);
   return w;
 }
 // 의자나 침대에 있던 사람은 가장 가까운 빈 칸에 세운다

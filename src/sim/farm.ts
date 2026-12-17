@@ -1,7 +1,8 @@
 // 밭: 뙈기마다 하나를 심어 한 번에 거둔다. 물은 안 줘도 되고, 안 거둬도 썩지 않는다
 import { CROPS, type Crop } from '../data/crops';
 import { find, go, travel } from './act';
-import { J, hour, log, pick, rnd, type Act, type Furn, type Person, type World } from './world';
+import { add, cropGood, give, shop } from './town';
+import { J, has, hour, log, pick, rnd, type Act, type Furn, type Person, type World } from './world';
 
 export type Bed = { crop: Crop | null; ripe: number; seed: Crop | null }; // ripe: 다 자라는 때(t), seed: 씨를 남긴 작물(다시 심을 때 공짜)
 export type Farm = { beds: (Bed | null)[]; bag: Record<Crop, number> }; // null: 아직 안 일군 뙈기, bag: 거둬서 들고 있는 뙈기 수
@@ -57,24 +58,31 @@ export function chore(w: World, p: Person, f: Furn, d: Chore): boolean {
   return go(w, p, f, 0, act);
 }
 // ── 팔기 ──
-export const worth = (w: World) => crops.reduce((n, c) => n + w.farm.bag[c] * CROPS[c].price, 0);
+// 빵집이 있으면 밀과 호박이 4분의 1 비싸다
+export const worth = (w: World) => Math.round(crops.reduce((n, c) => n + w.farm.bag[c] * CROPS[c].price * (shop(w, 'bakery') && c !== 'carrot' ? 1.25 : 1), 0));
+// 들고 있는 작물의 이름
+export function list(w: World): string {
+  const had = crops.filter((c) => w.farm.bag[c]).map((c) => CROPS[c].name);
+  return had.length === 2 ? `${J(had[0], '과', '와')} ${had[1]}` : had.join(', ');
+}
 export function sell(w: World, p: Person, f?: Furn): boolean {
-  const s = find(w, p.place, 'stall').filter(([q]) => !f || q === f);
+  const s = find(w, p.place, f?.kind ?? 'stall').filter(([q]) => !f || q === f);
   return s.length > 0 && go(w, p, ...pick(w, s), { anim: 'use', dur: 2, done() {
     const n = worth(w);
     if (!n) return;
-    const had = crops.filter((c) => w.farm.bag[c]).map((c) => CROPS[c].name);
-    const all = had.length === 2 ? `${J(had[0], '과', '와')} ${had[1]}` : had.join(', ');
+    const all = list(w);
+    const good = Math.round(cropGood(w) / 3); // 팔아도 마을에 조금은 보탬이 된다
     w.gold += n;
     for (const c of crops) w.farm.bag[c] = 0;
     log(w, `${J(all, '을', '를')} 팔아 은화 ${n}닢을 받았다.`, ['me'], 1);
+    add(w, good);
   } });
 }
 // ── 놔두면 하는 밭일 ──
-// 낮이면 다 자란 것을 거두고 남긴 씨로 다시 심는다. 거둔 것은 마을에서 판다. 새 씨앗을 사거나 땅을 일구지는 않는다
+// 낮이면 다 자란 것을 거두고 남긴 씨로 다시 심는다. 거둔 것은 마을에서 팔고, 인심이 좋으면 곳간에 보탠다. 새 씨앗을 사거나 땅을 일구지는 않는다
 export function tend(w: World, p: Person): [score: number, name: string, act: () => boolean][] {
   const h = hour(w);
-  if (p.place === 'village' && worth(w)) return [[50, '', () => sell(w, p)]];
+  if (p.place === 'village' && worth(w)) return [[50, '', () => (has(w, p, 'kind') ? give(w, p, 'crop') : sell(w, p))]];
   if (h < 8 || h >= 17) return [];
   const todo = w.furn.filter((f) => { const b = f.kind === 'plot' && bedOf(w, f); return b && (b.crop ? ready(w, b) : b.seed); });
   if (!todo.length) return [];

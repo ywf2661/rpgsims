@@ -3,11 +3,12 @@ import { note } from './news';
 import { CHEST } from '../data/places';
 import { stop, travel } from './act';
 import { bandName, greet } from './band';
+import { SHOP, found, left, type Build } from './town';
 import type { Npc } from '../data/folk';
 import { CUE, DEAL, GRUMBLE, TALK } from '../data/lines';
 import { J, bond, has, hpOf, log, maxHp, maxHpOf, me, nameOf, pick, rel, rnd, say, setHp, stat, type Ask, type Person, type World } from './world';
 
-export type Choice = 'careful' | 'quick' | 'leave' | 'go' | 'rest' | 'back' | 'even' | 'some' | 'keep' | 'first' | 'second' | 'calm' | Meet;
+export type Choice = 'careful' | 'quick' | 'leave' | 'go' | 'rest' | 'back' | 'even' | 'some' | 'keep' | 'first' | 'second' | 'calm' | Meet | Build;
 export type Meet = 'join' | 'greet' | 'race';
 export const CHOICES: Record<Ask, Partial<Record<Choice, string>>> = {
   chest: { careful: '조심히 연다', quick: '바로 연다', leave: '두고 간다' },
@@ -15,16 +16,21 @@ export const CHOICES: Record<Ask, Partial<Record<Choice, string>>> = {
   share: { even: '똑같이 나눈다', some: '조금씩 준다', keep: '내가 다 갖는다' },
   quarrel: { first: '', second: '', calm: '둘을 달랜다' }, // 이름은 options가 채운다
   meet: { join: '함께 싸운다', greet: '인사만 한다', race: '먼저 잡으러 간다' },
+  build: { bakery: SHOP.bakery.name, smithy: SHOP.smithy.name, inn: SHOP.inn.name },
 };
 // 지금 고를 수 있는 것과 그 글
 export function options(w: World): Partial<Record<Choice, string>> {
+  if (w.ask === 'build') return Object.fromEntries(left(w).map((k) => [k, SHOP[k].name]));
   if (w.ask !== 'quarrel') return CHOICES[w.ask!];
   const [a, b] = w.feud!.map(nameOf);
   return { first: `${a} 편을 든다`, second: `${b} 편을 든다`, calm: '둘을 달랜다' };
 }
+// 고르는 것 아래에 작게 보일 설명
+export const hint = (w: World, c: Choice): string => (w.ask === 'build' ? SHOP[c as Build].good : '');
 export function title(w: World): [title: string, more: string] {
   if (w.ask === 'quarrel') { const [a, b] = w.feud!.map(nameOf); return [`${J(a, '과', '와')} ${J(b, '이', '가')} 다퉈요.`, '누구 편을 들까요?']; }
   if (w.ask === 'meet') return [`${bandName(w.band!)} 일행을 만났어요.`, '모험을 나온 마을 사람들이에요.'];
+  if (w.ask === 'build') return ['무엇을 지을까요?', '마을 사람들이 내 의견을 듣고 싶어 해요.'];
   if (w.ask === 'share') return ['은화를 어떻게 나눌까요?', `이번에 함께 ${w.cut!.n}닢을 벌었어요.`];
   return w.ask === 'chest' ? ['보물 상자가 있어요.', '함정이 있을지도 몰라요.'] : ['던전 주인의 방이에요.', '작은 용이 지키고 있어요.'];
 }
@@ -44,12 +50,13 @@ export function peek(w: World, m: Person): void {
 // 고른 대로 하고 시간을 다시 흐르게 한다. 지금 고를 수 없는 것이면 false
 export function choose(w: World, c: Choice): boolean {
   const a = w.ask;
-  if (!a || !(c in CHOICES[a])) return false;
+  if (!a || !(c in options(w))) return false;
   const m = me(w)!;
   w.ask = null;
   if (a === 'chest') { if (c !== 'leave') open(w, m, c === 'careful'); return true; }
   if (a === 'share') { share(w, c as Share); return true; }
   if (a === 'quarrel') { side(w, c); return true; }
+  if (a === 'build') { found(w, c as Build); return true; }
   if (a === 'meet') { greet(w, c as Meet); return true; }
   if (c === 'rest') {
     w.t += REST;

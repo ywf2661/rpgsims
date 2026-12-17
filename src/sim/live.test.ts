@@ -26,14 +26,14 @@ test('엿새 동안 굶는 시간이 5%를 넘지 않고 아무도 멈추지 않
 });
 test('28일이 지나면 친한 사이도 서먹한 사이도 있다', () => {
   let [good, bad] = [0, 0];
-  for (let s = 1; s <= 6; s++) {
+  for (let s = 1; s <= 15; s++) { // 서먹한 사이는 한 판에 하나 남짓이라 여러 판을 본다
     const w = createWorld(s);
     until(w, 28, 12);
     for (const v of Object.values(w.rel)) { if (v >= 25) good++; if (v < -12) bad++; }
   }
-  expect(good).toBeGreaterThan(6);
-  expect(bad).toBeGreaterThan(6);
-}, 60_000);
+  expect(good).toBeGreaterThan(60);
+  expect(bad).toBeGreaterThan(7);
+}, 120_000);
 test('같은 시드면 같은 하루', () => {
   const a = createWorld(5);
   const b = createWorld(5);

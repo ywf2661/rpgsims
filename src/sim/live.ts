@@ -10,6 +10,7 @@ import { check, dare, drive, earn, hope } from './wish';
 import { arcs, pull } from './arc';
 import { chestLeft, feud, peek } from './den';
 import { tend } from './farm';
+import { daily, growTown, toil } from './town';
 import { brawl, crew, mend } from './fight';
 import { next } from './orders';
 import { asleep, at, beside, find, go, near, seat, step, stop, travel, walkTo } from './act';
@@ -95,6 +96,7 @@ function wants(w: World, p: Person): Want[] {
   if (p.place === 'farm') want.push([50, '', () => travel(w, p, 'village')]); // 할 일이 없으면 밭에 머물지 않는다
   if (p.id !== 'me') want.push(...drive(w, p), ...pull(w, p));
   else want.push(...tend(w, p));
+  want.push(...toil(w, p));
   return want;
 }
 // ── 동료 ──
@@ -170,7 +172,7 @@ export function train(w: World, p: Person, f?: Furn): boolean {
   return !!s && go(w, p, ...s, { anim: sword ? 'sword' : 'kata', hold: sword ? 'weapon' : undefined, dur: 7, done() { p.sleep = Math.max(0, p.sleep - 2); } });
 }
 export function browse(w: World, p: Person, f?: Furn): boolean {
-  const s = one(w, p, 'stall', f);
+  const s = one(w, p, f?.kind ?? 'stall', f);
   return !!s && go(w, p, ...s, { anim: 'fold', dur: 8, done() { p.social = Math.min(100, p.social + 5); } });
 }
 export const canWork = (w: World, p: Person) => p.jobs < 2 && hour(w) >= 8 && hour(w) < 18;
@@ -371,7 +373,7 @@ export function tick(w: World): void {
   const min = DT * pace(w);
   w.t += min;
   const day = Math.floor(w.t / 1440) + 1;
-  if (day > w.day) { w.day = day; w.spent = 0; for (const p of w.people) p.jobs = 0; }
+  if (day > w.day) { w.day = day; w.spent = 0; for (const p of w.people) p.jobs = 0; daily(w); }
   const my = me(w);
   if (my && !wild(my.place) && dawn(w) !== w.dawn) { w.dawn = dawn(w); w.slain = []; spawn(w); } // 바깥에 있는 동안은 되살아나지 않는다
   if (w.hurt && w.t >= w.hurt) { w.hurt = 0; log(w, '다친 데가 다 나았다.', ['me'], 1); }
@@ -397,6 +399,7 @@ export function tick(w: World): void {
     step(p, min);
   }
   if (my) { peek(w, my); feud(w, my); meet(w, my); sickbed(w, my); }
+  growTown(w);
   check(w);
   arcs(w);
   for (const k in w.rel) w.rel[k] *= 1 - min * 0.0001; // 놔두면 하루에 1할 남짓 0으로 돌아간다

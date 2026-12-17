@@ -18,15 +18,15 @@ const until2 = (w: World, cond: () => boolean, days = 3) => { const end = w.day 
 
 test('아침이 되면 마을 사람마다 바람이 하나씩 생긴다. 욕심이 많으면 무기를, 용감하면 대왕슬라임을 바란다', () => {
   const ks: Record<string, string[]> = { fin: [], dorga: [] };
-  for (let s = 1; s <= 10; s++) {
+  for (let s = 1; s <= 40; s++) {
     const w = fresh(s);
     until(w, 2, 10);
     for (const id of ['dorga', 'miren', 'sera', 'fin', 'azel', 'rowen'] as Npc[]) expect(w.wish[id], `${s} ${id}`).toBeDefined();
     ks.fin.push(w.wish.fin!.k);
     ks.dorga.push(w.wish.dorga!.k);
   }
-  expect(ks.fin.filter((k) => k === 'buy').length).toBeGreaterThanOrEqual(5);
-  expect(ks.dorga.filter((k) => k === 'slay').length).toBeGreaterThanOrEqual(5);
+  expect(ks.fin.filter((k) => k === 'buy').length).toBeGreaterThanOrEqual(20);
+  expect(ks.dorga.filter((k) => k === 'slay').length).toBeGreaterThanOrEqual(20);
 });
 test('누르면 속마음이 보인다', () => {
   const w = fresh();

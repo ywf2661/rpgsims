@@ -8,10 +8,11 @@ import { PLACES, wild } from '../data/places';
 import type { View } from '../render/scene';
 import type { Saves } from '../save';
 import { ANSWERS, answer, drink, guard, hpOf, maxHp, maxHpOf, need, pleaWhy, raise, retreat, spare, type Answer } from '../sim/fight';
-import { choose, options, title as titleOf, type Choice } from '../sim/den';
+import { choose, hint, options, title as titleOf, type Choice } from '../sim/den';
 import { crops } from '../sim/farm';
 import { tick, ticksFor } from '../sim/live';
 import { rumors } from '../sim/news';
+import { label, status } from '../sim/town';
 import { mind } from '../sim/wish';
 import { atlas, cancel, choices, nameOfOrder, order, walkHere, type Target } from '../sim/orders';
 import { J, clock, level, me, nameOf, rel, sheet, stat, type World } from '../sim/world';
@@ -39,7 +40,9 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
   const time = el('b');
   const gold = el('span');
   const lows = el('div', { className: 'lows' });
-  const top = el('header', {}, el('div', {}, time, gold), el('button', { type: 'button', onclick: () => { save(); onMenu(); } }, '메뉴'));
+  const town = el('span', { className: 'town' });
+  const fill = el('i');
+  const top = el('header', {}, el('button', { type: 'button', className: 'now', 'aria-label': '마을 살림 보기', onclick: () => ledger() }, time, gold, town, el('span', { className: 'fund' }, fill)), el('button', { type: 'button', onclick: () => { save(); onMenu(); } }, '메뉴'));
   // ── 아래 ──
   const queue = el('div', { className: 'queue' });
   const toast = el('p', { className: 'toast', role: 'status', hidden: true });
@@ -116,6 +119,18 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     list.style.top = `${Math.max(8, Math.min(innerHeight - list.offsetHeight - 8, y - list.offsetHeight / 2))}px`;
     list.querySelector('button')?.focus({ preventScroll: true });
   }
+  // 마을 살림: 지금 얼마나 컸고 무엇을 하면 되는지
+  function ledger(): void {
+    const s = status(w);
+    const list = el('div', { className: 'menu ledger', role: 'dialog', 'aria-label': '마을 살림' },
+      el('p', {}, el('b', {}, s.name), el('small', {}, `살림 ${w.town.good}`)),
+      ...[s.next ? `살림이 ${s.left} 더 모이면 ${J(s.next, '이', '가')} 돼요.` : '더 커질 데가 없을 만큼 컸어요.', w.town.due ? '아침 9시부터 게시판 앞에 모여 무엇을 지을지 정해요.' : '', s.site, s.next ? '이웃들이 일해서 날마다 조금씩 올라요. 은화나 밭에서 거둔 것을 곳간에 보태면 더 빨리 커져요.' : ''].filter(Boolean).map((t) => el('p', {}, t)),
+      el('button', { type: 'button', onclick: () => close() }, '닫기'));
+    menu = el('div', { className: 'veil' }, list);
+    menu.onpointerdown = (e) => { if (e.target === menu) { e.preventDefault(); close(); } };
+    root.append(menu);
+    list.querySelector('button')?.focus({ preventScroll: true });
+  }
   // 동료가 위험하면 시간을 멈추고 묻는다. 고를 때까지 닫히지 않는다
   function ask(): void {
     const id = w.plea!;
@@ -132,7 +147,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     const [title, more] = titleOf(w);
     const list = el('div', { className: 'menu ask', role: 'alertdialog', 'aria-label': title },
       el('p', { className: 'stack' }, el('b', {}, title), el('small', {}, more)),
-      ...(Object.entries(options(w)) as [Choice, string][]).map(([c, text]) => el('button', { type: 'button', onclick: () => { if (choose(w, c)) { close(); draw(); } } }, text)));
+      ...(Object.entries(options(w)) as [Choice, string][]).map(([c, text]) => el('button', { type: 'button', onclick: () => { if (choose(w, c)) { close(); draw(); } } }, text, hint(w, c) ? el('small', {}, hint(w, c)) : null)));
     menu = el('div', { className: 'veil' }, list);
     root.append(menu);
     list.querySelector('button')?.focus({ preventScroll: true });
@@ -143,7 +158,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     if (q) return open(x, y, FOES[q.kind].name, `체력 ${q.hp}/${FOES[q.kind].hp}`, { foe: q });
     if (p) return open(x, y, nameOf(p.id), level(rel(w, 'me', p.id)), { p }, p.id === 'me' ? '' : mind(w, p.id)); // 속마음
     const f = w.furn.find((q) => q.id === id);
-    if (f && choices(w, { f }).length) return open(x, y, KINDS[f.kind].name, '', { f });
+    if (f && choices(w, { f }).length) { const [name, note] = label(w, f) ?? [KINDS[f.kind].name, '']; return note.length > 10 ? open(x, y, name, '', { f }, note) : open(x, y, name, note, { f }); }
     if (exit) return open(x, y, my.place === 'home' || my.place === 'tavern' ? '문' : PLACES[exit].name, '', { exit });
     const g = view.floor(x, y);
     if (!g) return;
@@ -205,6 +220,8 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     if (changed('time', at)) time.textContent = at;
     const hp = w.hurt ? '다쳐서 쉬는 중' : wild(my.place) || w.hp < maxHp(w) ? `체력 ${Math.ceil(w.hp)}/${maxHp(w)}` : '';
     if (changed('gold', w.gold + hp)) gold.textContent = `은화 ${w.gold}닢${hp && ` · ${hp}`}`;
+    const s = status(w);
+    if (changed('town', s.name + s.part)) { town.textContent = s.name; fill.style.width = `${s.part * 100}%`; }
     if (changed('potion', [w.potion, w.hp < maxHp(w)].join())) { bottle.textContent = `물약 ${w.potion}`; bottle.disabled = !w.potion || w.hp >= maxHp(w); }
     duel.hidden = !w.fight;
     if (w.fight) {

@@ -22,9 +22,9 @@ export const PLACES: Record<PlaceId, Place> = {
     furn: [['counter', 1, 0, 0], ['keg', 5, 0, 0], ['long', 1, 3, 0], ['long', 6, 3, 0], ['small', 10, 4, 0], ['bench', 1, 8, 2], ['bench', 6, 8, 2]],
   },
   village: {
-    name: '마을', w: 28, h: 20, solid: [[2, 1, 7, 4], [11, 1, 4, 3], [17, 1, 4, 3], [22, 1, 4, 3], [2, 12, 5, 4]],
+    name: '마을', w: 28, h: 23, solid: [[2, 1, 7, 4], [11, 1, 4, 3], [17, 1, 4, 3], [22, 1, 4, 3], [2, 12, 5, 4]],
     exits: [{ to: 'tavern', cell: [5, 5], arrive: [10, 0] }, { to: 'home', cell: [4, 16], arrive: [3, 0] }, { to: 'meadow', cell: [27, 10], arrive: [0, 10] }, { to: 'farm', cell: [0, 10], arrive: [15, 6] }],
-    furn: [['board', 9, 7, 0], ['stall', 15, 7, 0], ['stall', 20, 7, 0], ['bench', 13, 12, 0], ['bench', 13, 15, 2], ['dummy', 21, 13, 0], ['dummy', 24, 13, 0]],
+    furn: [['barn', 7, 6, 0], ['board', 9, 7, 0], ['stall', 15, 7, 0], ['stall', 20, 7, 0], ['bench', 13, 12, 0], ['bench', 13, 15, 2], ['dummy', 21, 13, 0], ['dummy', 24, 13, 0]],
   },
   // 뙈기 셋. 무엇이 자라는지는 w.farm에 있다
   farm: {
@@ -54,4 +54,5 @@ export type Wild = 'meadow' | 'cave1' | 'cave2';
 export const wild = (p: PlaceId | null): p is Wild => p === 'meadow' || p === 'cave1' || p === 'cave2'; // 괴물이 사는 바깥
 export const CHEST: { place: 'cave1'; cell: Cell; stand: Cell } = { place: 'cave1', cell: [14, 15], stand: [14, 14] }; // stand: 여는 사람이 서는 칸
 export const DOORS: Cell[] = [[12, 4], [18, 4], [23, 4]]; // 마을 사람 집의 문. 한 집에 둘씩 산다
+export const LOTS: Cell[] = [[17, 18], [23, 18]]; // 새 건물이 들어설 빈터. 4×3칸이다
 export const GATE: Cell = [27, 10]; // 모험을 떠나고 돌아오는 길

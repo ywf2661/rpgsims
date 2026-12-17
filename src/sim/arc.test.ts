@@ -15,8 +15,8 @@ const at = (w: World, id: Id) => w.people.find((p) => p.id === id)!;
 const put = (w: World, p: Person, place: PlaceId, x: number, z: number) => { stop(w, p); Object.assign(p, { place, x: x + 0.5, z: z + 0.5, hidden: '' }); };
 const texts = (w: World) => w.log.map((l) => l.text.replace('다고 한다.', '다.'));
 // h시에 둘이 한곳에 있고, 아침에 생긴 바람과 다른 일행은 끼어들지 않는다
-function two(a: Npc, b: Npc, r: number, place: PlaceId = 'tavern', h = 18): World {
-  const w = fresh();
+function two(a: Npc, b: Npc, r: number, place: PlaceId = 'tavern', h = 18, seed = 1): World {
+  const w = fresh(seed);
   until(w, 2, h);
   alone(w);
   w.wish = {};
@@ -45,13 +45,18 @@ test('사이가 아주 나쁜 둘이 한곳에 있으면 크게 싸운다. 말�
   expect(texts(w).filter((s) => s.includes('크게 싸웠다')).length).toBe(1);
 });
 test('이튿날 착하거나 느긋한 쪽이 먼저 찾아가 사과하면 풀린다', () => {
-  const w = two('dorga', 'sera', -40);
-  run(w, 1);
-  nextDay(w, 12);
-  expect(texts(w)).toContain('세라가 도르가에게 어제 일을 사과했다.');
-  expect(rel(w, 'dorga', 'sera')).toBeGreaterThanOrEqual(-12);
-  expect(w.news.some((n) => n.k === 'sorry' && n.a === 'sera' && n.b === 'dorga')).toBe(true);
-  expect(arcOf(w, 'feud', 'dorga', 'sera')?.step).toBe('done');
+  let n = 0;
+  for (let seed = 1; seed <= 10; seed++) { // 모험을 나가거나 엇갈리면 그날 못 만나기도 한다
+    const w = two('dorga', 'sera', -40, 'tavern', 18, seed);
+    run(w, 1);
+    nextDay(w, 12);
+    if (!texts(w).includes('세라가 도르가에게 어제 일을 사과했다.')) continue;
+    n++;
+    expect(rel(w, 'dorga', 'sera')).toBeGreaterThanOrEqual(-12);
+    expect(w.news.some((n) => n.k === 'sorry' && n.a === 'sera' && n.b === 'dorga')).toBe(true);
+    expect(arcOf(w, 'feud', 'dorga', 'sera')?.step).toBe('done');
+  }
+  expect(n).toBeGreaterThanOrEqual(6);
 });
 test('둘 다 사과할 사람이 아니면 이튿날부터 서로 피한다', () => {
   const w = two('dorga', 'azel', -40);

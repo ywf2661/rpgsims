@@ -1,9 +1,11 @@
 // 마을: 풀밭과 흙길, 주점, 집들, 나무. 건물은 Medieval Village MegaKit 조각을 맞춘다
 import * as T from 'three';
-import { DOORS, GATE, PLACES, type PlaceId } from '../data/places';
+import { DOORS, GATE, LOTS, PLACES, type PlaceId } from '../data/places';
 import type { World } from '../sim/world';
 import type { Models } from './models';
+import { phase } from '../sim/town';
 import { pad } from './meadow';
+import { DEEP, LOOK, frame, goods, pile, stakes } from './shop';
 import { box, buildFurniture, canvas, color, daylight, tintGlass, woods, type Stage } from './props';
 
 const { w: W, h: H, solid, exits } = PLACES.village;
@@ -38,6 +40,7 @@ export function buildVillage(m: Models, w: World): Stage {
       [[[4, 16], [4, 17.5], [9, 17], [12, 14], [14, 10]], 1.5],
       ...DOORS.map(([x, z]): [number[][], number] => [[[x, z], [x, 6], [x - 1, 10]], 1.3]),
       [[[18, 10], [18.5, 13.5], [26, 14]], 1.4],
+      [[[10, 17], [15.6, 20.8], [26, 21.4]], 1.3], // 새 건물 앞길
     ];
     g.lineCap = g.lineJoin = 'round';
     // 테두리를 먼저 다 긋고 그 위에 길을 덮어야 갈림길이 깨끗하다
@@ -69,10 +72,10 @@ export function buildVillage(m: Models, w: World): Stage {
   // 건물. 문은 앞쪽(+z) 벽에 있다. 보이는 앞벽과 오른벽만 세운다
   const tiles = new Map<number, T.Material>();
   const houses: { g: T.Group; s: number[] }[] = [];
-  function house([x, z, a, b]: number[], i: number, door: number, to: PlaceId | null): void {
+  function house([x, z, a, b]: number[], i: number, door: number, to: PlaceId | null, style = STYLE[i % STYLE.length], open = false): T.Group {
     const g = new T.Group();
     const p = m.prop;
-    const { wall, roof, side } = STYLE[i % STYLE.length];
+    const { wall, roof, side } = style;
     const at = door + 0.5 - x; // 문 한가운데
     const row = (n: number, w: number, put: (o: T.Group, x: number) => void, isDoor: (x: number, w: number) => boolean) => {
       for (let k = 0; k < n; k++) {
@@ -107,7 +110,7 @@ export function buildVillage(m: Models, w: World): Stage {
     top.add(cover, p('Roof_Front_Brick4', 0, 0, long / 2 - 0.1, 0, [span / 4, RISE, 0.6]));
     top.position.set(a / 2, TALL, b / 2);
     if (side) top.rotation.y = Math.PI / 2;
-    g.add(top, p('Prop_Chimney2', side ? a * 0.25 : a * 0.78, TALL + 0.5, b * 0.35, 0, [0.6, 0.75, 0.6]));
+    if (!open) g.add(top, p('Prop_Chimney2', side ? a * 0.25 : a * 0.78, TALL + 0.5, b * 0.35, 0, [0.6, 0.75, 0.6])); // open: 아직 지붕을 안 올렸다
     // 문
     g.add(p('DoorFrame_Flat_WoodDark', at, 0, b + 0.02), p('Door_1_Flat', at - 0.51, 0, b + 0.06));
     box(1.05, 2.1, 0.04, at, 1.06, b, color(0x3a2418), g); // 문에 난 작은 창 뒤
@@ -121,6 +124,7 @@ export function buildVillage(m: Models, w: World): Stage {
     g.userData.exit = to ?? '';
     root.add(g);
     houses.push({ g, s: [x, z, a, b] });
+    return g;
   }
   solid.forEach((s, i) => {
     const front = (c: readonly [number, number]) => c[1] === s[1] + s[3] && c[0] >= s[0] && c[0] < s[0] + s[2];
@@ -128,6 +132,25 @@ export function buildVillage(m: Models, w: World): Stage {
     house(s, i, (e?.cell ?? DOORS.find(front)!)[0], e?.to ?? null);
   });
 
+  // 빈터와 새 건물. 짓는 만큼 모습이 바뀌면 다시 만든다
+  const lots = LOTS.map(([x, z]) => ({ x, z, key: '', g: new T.Group() }));
+  function drawLots(w: World): void {
+    lots.forEach((o, i) => {
+      const b = w.town.built[i];
+      const key = b ? `${b.k}${phase(w, b)}` : 'none';
+      if (o.key === key) return;
+      o.key = key;
+      const old = houses.findIndex((h) => h.g === o.g);
+      if (old >= 0) houses.splice(old, 1);
+      root.remove(o.g);
+      const n = b ? phase(w, b) : 0;
+      if (!b) o.g = stakes(o.x, o.z);
+      else if (!n) { o.g = frame(m); o.g.position.set(o.x, 0, o.z); }
+      else { o.g = house([o.x, o.z, 4, DEEP], 0, o.x + 2, null, LOOK[b.k], n < 2); delete o.g.userData.exit; if (n < 2) pile(m, o.g); else o.g.add(goods(m, b.k)); }
+      if (b) o.g.userData.f = w.furn.find((f) => f.kind === 'house' && f.x === o.x && f.z === o.z)?.id;
+      root.add(o.g);
+    });
+  }
   // 나무와 덤불은 마을 밖에만 둔다. 앞쪽은 시야를 가리지 않게 낮은 덤불만
   const { r, blob, tree } = woods(root, 9);
   for (let i = -3; i < W + 8; i += 2.3) { tree(i + r(), -1.8 - r()); tree(i + r() * 2, -4.6 - r() * 2); }
@@ -161,6 +184,7 @@ export function buildVillage(m: Models, w: World): Stage {
       lamp.intensity = night * 24;
       inn.intensity = night * 22;
       tintGlass(glass, w, true);
+      drawLots(w);
       // 내가 건물 뒤에 있으면 그 건물을 낮춘다
       for (const { g, s: [x, z, a, b] } of houses) {
         let hide = false;

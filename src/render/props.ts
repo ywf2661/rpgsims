@@ -67,6 +67,8 @@ export function windowAt(w: number, h: number, frame: T.Material, glass: T.Mater
 const wood = color(0x7a4a2e);
 const stone = color(0x8d8580);
 const paper = color(0xf6e7c8);
+const dark = color(0x4b2c1b);
+const thatch = color(0xc9a24f);
 export function buildFurniture(m: Models, root: T.Group, furn: Furn[], place: PlaceId): T.Mesh[] {
   const flames: T.Mesh[] = [];
   const p = m.prop;
@@ -106,6 +108,20 @@ export function buildFurniture(m: Models, root: T.Group, furn: Furn[], place: Pl
       else g.add(p('Potion_1', -0.9, 0.87, 0, 0, 1.6), p('Potion_2', -0.5, 0.87, 0.1, 0, 1.6), p('Potion_4', -0.1, 0.87, 0, 0, 1.6), p('Shield_Wooden', 0.8, 1.05, 0, 0, 0.9), p('Crate_Wooden', 1.95, 0, 0.1, 0.2, 0.7));
     },
     plot() {}, // field.ts가 자라는 만큼 그린다
+    house() {}, // village.ts가 지은 만큼 그린다
+    // 곳간: 땅에서 띄운 판자 창고
+    barn(g) {
+      for (const x of [-0.75, 0.75]) for (const z of [-0.8, 0.35]) box(0.22, 0.25, 0.22, x, 0.12, z, stone, g);
+      box(1.8, 1.35, 1.45, 0, 0.92, -0.22, wood, g);
+      for (const x of [-0.9, -0.3, 0.3, 0.9]) box(0.07, 1.35, 0.05, x, 0.92, 0.52, dark, g);
+      box(0.56, 0.95, 0.06, 0, 0.75, 0.53, dark, g);
+      box(0.08, 0.08, 0.06, 0.18, 0.75, 0.57, stone, g);
+      for (const s of [-1, 1]) { const r = box(1.2, 0.1, 1.8, s * 0.5, 1.88, -0.2, thatch, g); r.rotation.z = -s * 0.62; }
+      const gable = new T.Mesh(new T.ShapeGeometry(new T.Shape([new T.Vector2(-0.9, 0), new T.Vector2(0.9, 0), new T.Vector2(0, 0.64)])), wood);
+      gable.position.set(0, 1.58, 0.5);
+      g.add(gable);
+      g.add(p('FarmCrate_Carrot', -0.62, 0, 0.78, 0.2, 0.5), p('Barrel', 0.72, 0, 0.75, 0, 0.55));
+    },
     board(g) {
       for (const x of [-0.85, 0.85]) box(0.12, 2, 0.12, x, 1, 0, wood, g);
       box(1.8, 1.1, 0.08, 0, 1.35, 0, wood, g);

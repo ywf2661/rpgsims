@@ -84,8 +84,12 @@
       .playing.folded #view, .playing.folded #says { height: calc(100% - 52px - env(safe-area-inset-bottom)); }
       header { position: fixed; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: center; padding: 8px 8px 8px 14px; pointer-events: none; }
       header button { pointer-events: auto; background: #123a41d9; }
-      header div { display: grid; line-height: 1.35; background: #123a41d9; border-radius: 10px; padding: 4px 12px; margin-left: -6px; }
-      .lows { position: fixed; top: 64px; left: 8px; display: grid; gap: 4px; justify-items: start; }
+      header { align-items: flex-start; }
+      .now { display: grid; text-align: left; line-height: 1.35; background: #123a41d9; padding: 4px 12px 7px; margin-left: -6px; }
+      .town { font-size: 14px; color: var(--soft); }
+      .fund { height: 6px; margin-top: 2px; border-radius: 3px; background: #0d2a30; overflow: hidden; }
+      .fund i { display: block; height: 100%; background: #e9b44c; }
+      .lows { position: fixed; top: 96px; left: 8px; display: grid; gap: 4px; justify-items: start; }
       .lows span { background: var(--wine); border-radius: 8px; padding: 2px 10px; font-size: 14px; }
       .eye { position: fixed; top: 64px; right: 8px; display: grid; gap: 6px; justify-items: end; }
       .eye button { min-width: 44px; padding: 0 10px; background: #123a41d9; font-weight: 600; }
@@ -141,6 +145,8 @@
       .menu p.stack { display: grid; gap: 2px; } /* 제목이 길면 설명을 아래 줄에 */
       .menu p.mind { margin-top: -2px; } .menu p.mind small { white-space: normal; max-width: 15em; } /* 속마음 */
       .menu button { background: var(--teal); text-align: left; }
+      .menu.ledger { left: 8px; top: 8px; width: min(300px, 92vw); max-width: none; }
+      .ledger p + p { font-size: 15px; }
       .menu button:disabled { opacity: 1; color: #8fb0ae; }
       .menu.ask { left: 0; right: 0; margin-inline: auto; top: 28%; min-width: 240px; } /* 멈추고 묻는 창은 가운데 */
       @keyframes pop { from { opacity: 0; transform: scale(0.94); } }
