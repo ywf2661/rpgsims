@@ -16,6 +16,7 @@ import { CROPS } from '../data/crops';
 import { bedOf, chore, choreWhy, cost, crops, sell, worth, type Chore } from './farm';
 import { builtOf, give, giveWhy, help, label, shop, type Gift } from './town';
 import { walkable } from './path';
+import { look } from './event';
 import { POTION, POTIONS, buy, pack, packWhy, prepWhy } from './kit';
 import { DT, J, bond, gearOf, grid, hpOf, log, mate, maxHpOf, me, nameOf, rel, say, setHp, slot, type Foe, type Id, type Furn, type Pack, type Person, type World } from './world';
 
@@ -34,7 +35,8 @@ export type Order =
   | { k: 'give'; f: number; what: Gift } // 곳간에 보태기
   | { k: 'pack'; f: number } // 거둔 것으로 도시락 싸기
   | { k: 'prep'; f: number; pack: Pack } // 시장에서 던전 준비하기
-  | { k: 'soup'; to: Npc }; // 다친 동료에게 스프 가져다주기
+  | { k: 'soup'; to: Npc } // 다친 동료에게 스프 가져다주기
+  | { k: 'look' }; // 뜻밖의 일이 벌어진 곳에 가 보기
 export type Item = 'potion' | 'weapon' | 'armor';
 export type Deal = 'meal' | 'gift' | 'ask' | 'argue' | 'part' | 'soothe'; // 사람에게 하는 일
 export type Target = { p: Person } | { f: Furn } | { exit: PlaceId } | { foe: Foe };
@@ -64,6 +66,7 @@ const open = (f: Furn) => f.by.some((b) => !b || b === 'me'); // 내가 쓰던 �
 // 지금 못 하는 이유. 할 수 있으면 null
 function why(w: World, o: Order): string | null {
   const m = me(w)!;
+  if (o.k === 'look') return w.ev.on?.step === 'on' ? null : '지금 벌어진 일이 없어요.';
   if (o.k === 'go') return wild(o.to) && w.hurt ? '다친 데가 나을 때까지는 쉬어야 해요.' : null;
   if (o.k === 'fight') return w.foes.some((f) => f.id === o.foe && f.place === m.place) ? null : '이미 없어졌어요.';
   if (o.k === 'soup') { const q = w.mates[o.to]; return !q?.hurt ? '다치지 않았어요.' : q.soup === q.hurt ? '벌써 다녀왔어요.' : null; }
@@ -102,6 +105,7 @@ function why(w: World, o: Order): string | null {
 export function nameOfOrder(w: World, o: Order): string {
   if (o.k === 'fight') return `${J(FOES[w.foes.find((f) => f.id === o.foe)?.kind ?? 'slime'].name, '과', '와')} 싸우기`;
   if (o.k === 'soup') return `${nameOf(o.to)}에게 스프 가져다주기`;
+  if (o.k === 'look') return '가 보기';
   if (o.k === 'give') return o.what === 'coin' ? '곳간에 은화 보태기' : '곳간에 거둔 것 보태기';
   if (o.k === 'sell') return '거둔 것 모두 팔기';
   if (o.k === 'pack') return '도시락 싸기';
@@ -247,6 +251,7 @@ function bring(w: World, id: Npc): void {
 function begin(w: World, p: Person, o: Order): boolean {
   if (o.k === 'walk') return walkTo(w, p, [o.x, o.z]);
   if (o.k === 'go') return p.place === o.to || travel(w, p, o.to);
+  if (o.k === 'look') return look(w, p);
   if (o.k === 'soup') {
     if (p.place !== 'village' && !travel(w, p, 'village')) return false;
     p.steps.push({ k: 'do', run() { // 마을에 닿은 뒤에 동료의 집 문 앞까지 간다

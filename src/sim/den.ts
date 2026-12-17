@@ -31,11 +31,14 @@ export function options(w: World): Partial<Record<Choice, string>> {
   return { first: `${a} 편을 든다`, second: `${b} 편을 든다`, calm: '둘을 달랜다' };
 }
 // 고르는 것 아래에 작게 보일 설명
-export const hint = (w: World, c: Choice): string => (w.ask === 'build' ? SHOP[c as Build].good : '');
+export const hint = (w: World, c: Choice): string => (w.ask === 'build' ? SHOP[c as Build].good : w.ask === 'event' ? KINDS[w.ev.on!.k]?.hint(w, c) ?? '' : '');
+// 지금 고를 수 없는 까닭. 고를 수 있으면 null
+export const blocked = (w: World, c: Choice): string | null => (w.ask === 'event' ? KINDS[w.ev.on!.k]?.why(w, c) ?? null : null);
 export function title(w: World): [title: string, more: string] {
   if (w.ask === 'quarrel') { const [a, b] = w.feud!.map(nameOf); return [`${J(a, '과', '와')} ${J(b, '이', '가')} 다퉈요.`, '누구 편을 들까요?']; }
   if (w.ask === 'meet') return [`${bandName(w.band!)} 일행을 만났어요.`, '모험을 나온 마을 사람들이에요.'];
   if (w.ask === 'errand') return [`${J(nameOf(w.errand!), '이', '가')} 오늘은 빠지고 싶어 해요.`, errandWhy(w, w.errand!)];
+  if (w.ask === 'event') return KINDS[w.ev.on!.k]?.title(w) ?? ['', ''];
   if (w.ask === 'build') return ['무엇을 지을까요?', '마을 사람들이 내 의견을 듣고 싶어 해요.'];
   if (w.ask === 'share') return ['은화를 어떻게 나눌까요?', `이번에 함께 ${w.cut!.n}닢을 벌었어요.`];
   return w.ask === 'chest' ? ['보물 상자가 있어요.', '함정이 있을지도 몰라요.'] : ['던전 주인의 방이에요.', '작은 용이 지키고 있어요.'];

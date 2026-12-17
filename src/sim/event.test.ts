@@ -4,15 +4,16 @@ import type { Npc } from '../data/folk';
 import { DRAFT, type Trait } from '../data/hero';
 import type { PlaceId } from '../data/places';
 import { stop } from './act';
-import { choose, options } from './den';
+import { blocked, choose, hint, options, title } from './den';
+import { order } from './orders';
 import { KINDS, newEvents, odds, stir, type EvK, type Kind, type Mood } from './event';
-import { alone, run } from './testkit';
+import { alone, reply, run } from './testkit';
 import { createWorld, grid, hour, log, me, pk, rel, type Person, type World } from './world';
 
 const SPOT = { place: 'village' as PlaceId, x: 10.5, z: 8.5 }; // 게시판 앞
 // 가짜 사건. 고르면 일지에 「고른 것: a」, 이웃이 수습하면 「이웃이 수습했다.」
 const fake = (mood: Mood = 'bad', spot = SPOT): Kind => ({
-  mood, weight: () => 1, spot: () => ({ ...spot }),
+  mood, weight: () => 1, spot: () => ({ ...spot }), title: () => ['일이 났어요.', ''],
   choices: { a: '하나', b: '둘', c: '셋' }, why: () => null, hint: () => '', pose: () => 'use',
   act: (w, c) => log(w, `고른 것: ${c}`, ['me'], 1), auto: (w) => log(w, '이웃이 수습했다.', ['me'], 0),
 });
@@ -214,4 +215,28 @@ test('놔두면 용감한 나는 가 보고 겁 많은 나는 안 간다', () =>
     for (let n = 0; n < 600 && !w.ask; n++) run(w, 0.1);
     expect(w.ask, traits.join()).toBe(goes ? 'event' : null);
   }
+});
+test('막힌 답은 이유가 붙고 고를 수 없다. 쉬운 정도는 글로 보인다', () => {
+  const w = happening();
+  KINDS.dry = { ...fake(), title: () => ['술이 떨어졌어요.', '어떻게 할까요?'], why: (_, c) => (c === 'c' ? '은화가 모자라요.' : null), hint: (_, c) => (c === 'a' ? '힘이 세면 쉬워요.' : '') };
+  w.ask = 'event';
+  expect(title(w)).toEqual(['술이 떨어졌어요.', '어떻게 할까요?']);
+  expect([blocked(w, 'a' as never), blocked(w, 'c' as never)]).toEqual([null, '은화가 모자라요.']);
+  expect([hint(w, 'a' as never), hint(w, 'b' as never)]).toEqual(['힘이 세면 쉬워요.', '']);
+  expect(choose(w, 'c' as never)).toBe(false);
+  expect(w.ask).toBe('event');
+  reply(w); // 놔두고 돌릴 때는 고를 수 있는 것 가운데 맨 앞의 것
+  expect(w.ev.on!.pick).toBe('a');
+});
+test('가 보기를 시키면 벌어진 곳으로 걸어가 묻는다', () => {
+  const w = happening();
+  const m = me(w)!;
+  put(w, m, 'farm', 4, 4);
+  w.ev.on!.step = 'hint';
+  expect(order(w, { k: 'look' })).toBe('지금 벌어진 일이 없어요.');
+  w.ev.on!.step = 'on';
+  expect(order(w, { k: 'look' })).toBeNull();
+  for (let n = 0; n < 600 && !w.ask; n++) run(w, 0.1);
+  expect(w.ask).toBe('event');
+  expect(m.place).toBe('village');
 });

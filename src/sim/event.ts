@@ -16,9 +16,10 @@ export type Mark = { k: 'dug' | 'burnt' | 'tavern'; until: number; bed?: number;
 export type Events = { next: number; last: Partial<Record<EvK, number>>; bad: boolean; on: On | null; marks: Mark[]; feast: number };
 export const newEvents = (day: number): Events => ({ next: day * 1440 + 600, last: {}, bad: true, on: null, marks: [], feast: 0 });
 
-// choices: 고르는 것과 그 글, why: 못 고르는 이유, hint: 쉬운 정도, pose: 수습하는 몸짓, act: 내가 수습한 결과, auto: 이웃이 수습한 결과, begin: 벌어질 때
+// title: 묻는 창과 알림의 제목과 그 아래 글, choices: 고르는 것과 그 글, why: 못 고르는 이유, hint: 쉬운 정도, pose: 수습하는 몸짓, act: 내가 수습한 결과, auto: 이웃이 수습한 결과, begin: 벌어질 때
 export type Kind = {
   mood: Mood;
+  title: (w: World) => [title: string, more: string];
   weight: (w: World) => number;
   spot: (w: World) => Omit<On, 'k' | 'step' | 't'> | null;
   choices: Record<string, string>;
@@ -141,6 +142,15 @@ function gather(w: World, p: Person, on: On, anim: Anim): boolean {
   p.steps.push({ k: 'stay', anim, dur: 3, face: { x: on.x, z: on.z } });
   return true;
 }
+// 벌어진 곳으로 간다(가 보기). 다른 장소면 그곳에 닿은 뒤에 곁으로 간다
+export function look(w: World, p: Person): boolean {
+  const on = w.ev.on;
+  if (!on) return false;
+  if (p.place === on.place) return gather(w, p, on, 'idle');
+  if (!travel(w, p, on.place)) return false;
+  p.steps.push({ k: 'do', run: () => { if (w.ev.on === on) gather(w, p, on, 'idle'); } });
+  return true;
+}
 // 벌어진 곳과 같은 장소에 있는 마을 사람은 모여든다. 놔두면 용감하거나 말이 많은 나는 가 보고, 겁이 많거나 느긋한 나는 안 간다
 export function flock(w: World, p: Person): Want[] {
   const on = w.ev.on;
@@ -148,7 +158,7 @@ export function flock(w: World, p: Person): Want[] {
   if (p.id === 'me') {
     if (on.step !== 'on' || has(w, p, 'timid') || has(w, p, 'easy')) return [];
     const n = has(w, p, 'brave') || has(w, p, 'talky') ? 90 : 30;
-    return [[n, 'look', () => (p.place === on.place ? gather(w, p, on, 'idle') : travel(w, p, on.place))]];
+    return [[n, 'look', () => look(w, p)]];
   }
   if (p.place !== on.place || w.party.includes(p.id)) return [];
   const anim: Anim = helps(w, p) ? 'use' : has(w, p, 'timid') ? 'fold' : has(w, p, 'greedy') ? 'kneel' : 'idle';

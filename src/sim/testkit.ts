@@ -1,13 +1,13 @@
 // 시험에서만 쓰는 도우미
 import { asleep } from './act';
 import { KILLS } from './band';
-import { choose, options, type Choice } from './den';
+import { blocked, choose, options, type Choice } from './den';
 import { tick } from './live';
 import { hour, type Id, type Person, type World } from './world';
 
 export const run = (w: World, sec: number) => { for (let i = 0; i < Math.round(sec * 10); i++) tick(w); };
-// 멈추고 묻는 것에는 맨 앞의 것을 고른다(놔두고 오래 돌릴 때). 다른 일행을 만나면 인사만 한다
-export const reply = (w: World) => { if (w.plea) w.plea = null; if (w.ask) choose(w, w.ask === 'meet' ? 'greet' : (Object.keys(options(w))[0] as Choice)); };
+// 멈추고 묻는 것에는 고를 수 있는 것 가운데 맨 앞의 것을 고른다(놔두고 오래 돌릴 때). 다른 일행을 만나면 인사만 한다
+export const reply = (w: World) => { if (w.plea) w.plea = null; if (w.ask) choose(w, w.ask === 'meet' ? 'greet' : (Object.keys(options(w)) as Choice[]).find((c) => !blocked(w, c))!); };
 // 오늘은 다른 일행이 모험을 떠나지 않고 마주쳐도 묻지 않는다(다른 것을 볼 때)
 export const alone = (w: World) => Object.assign(w, { greet: w.day, bag: { day: w.day, n: [KILLS, KILLS, KILLS] } });
 export const until = (w: World, day: number, h: number) => { while (w.day < day || (w.day === day && hour(w) < h)) { tick(w); reply(w); } };
