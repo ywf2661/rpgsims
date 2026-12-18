@@ -18,10 +18,10 @@ export const STYLES: { name: string; wall: number; floor: number; light: number;
 ];
 
 // ── 물건 ── 이름, 값, 예쁨은 이 표만 고치면 바뀐다. 규칙은 sim/deco.ts
-// hang: 벽에 거는 것(벽걸이 종류와 벽걸이 등불). look은 뒷벽(-z)에 붙인 자리다. look: 가운데 기준 소품 자리(models.json의 props). tint: 소품 색에 곱하는 색. bed: 잠 빠르기, cook: 솥 스프 배수
+// glow: 둘레를 밝히는 빛(색, 높이). high: 천장에 매다는 것(바닥 칸을 안 막는다). hang: 벽에 거는 것(벽걸이 종류와 벽걸이 등불). look은 뒷벽(-z)에 붙인 자리다. look: 가운데 기준 소품 자리(models.json의 props). tint: 소품 색에 곱하는 색. bed: 잠 빠르기, cook: 솥 스프 배수
 export type Sort = 'bed' | 'table' | 'seat' | 'kitchen' | 'light' | 'store' | 'wall' | 'rug' | 'deco';
 export type Part = [prop: string, x: number, y: number, z: number, rot?: number, scale?: number | [number, number, number]];
-export type Item = { name: string; sort: Sort; kind: Kind; w: number; d: number; tier: number; price: number; pretty: number; look?: Part[]; tint?: number; bed?: number; cook?: number; hang?: true };
+export type Item = { name: string; sort: Sort; kind: Kind; w: number; d: number; tier: number; price: number; pretty: number; look?: Part[]; tint?: number; bed?: number; cook?: number; hang?: true; high?: true; glow?: [color: number, y: number] };
 const it = (name: string, sort: Sort, kind: Kind, w: number, d: number, tier: number, price: number, pretty: number, more: Partial<Item> = {}): Item => ({ name, sort, kind, w, d, tier, price, pretty, ...(sort === 'wall' ? { hang: true } : {}), ...more });
 const flower = (c: number): Partial<Item> => ({ look: [['Vase_4', 0, 0, 0]], tint: c }); // 꽃 색은 그리는 쪽(props.ts)이 tint로 칠한다
 export const ITEMS = {
@@ -57,13 +57,18 @@ export const ITEMS = {
   plant_yellow: it('노란 꽃 화분', 'deco', 'deco', 1, 1, 1, 15, 1, flower(0xf0c43a)),
   apples: it('사과 통', 'deco', 'deco', 1, 1, 2, 25, 2, { look: [['Barrel_Apples', 0, 0, 0, 0, 0.8]] }),
   vase: it('꽃병', 'deco', 'deco', 1, 1, 2, 30, 2, { look: [['Vase_4', 0, 0, 0, 0, 1.4]] }),
+  // ── 판타지 소품(tools/decor.py의 D_) ──
+  mushroom: it('버섯 등', 'light', 'deco', 1, 1, 2, 45, 3, { glow: [0x9dffb0, 0.6], look: [['D_Mushroom', 0, 0, 0]] }),
+  chandelier: it('수정 샹들리에', 'light', 'deco', 1, 1, 3, 220, 7, { high: true, glow: [0xc8f4ff, 2.5], look: [['D_Chandelier', 0, 0, 0]] }),
+  fireplace: it('벽난로', 'deco', 'deco', 2, 1, 3, 240, 7, { glow: [0xff8a3c, 0.5], look: [['D_Fireplace', 0, 0, 0]] }),
+  starmap: it('별 지도', 'wall', 'deco', 1, 1, 3, 90, 4, { look: [['D_StarMap', 0, 0, 0]] }),
 } satisfies Record<string, Item>;
 export type ItemId = keyof typeof ITEMS;
 export const isItem = (k: unknown): k is ItemId => typeof k === 'string' && Object.hasOwn(ITEMS, k);
 // 처음 물건 셋. places.ts의 home 가구 bed, pot, small 자리에 차례로 놓인다
 export const FIRST: ItemId[] = ['straw', 'pot', 'smalltable'];
 // 깔개와 벽에 거는 것은 바닥 칸을 막지 않는다
-export const flat = (k: ItemId) => ITEMS[k].sort === 'rug' || !!(ITEMS[k] as Item).hang;
+export const flat = (k: ItemId) => ITEMS[k].sort === 'rug' || !!(ITEMS[k] as Item).hang || !!(ITEMS[k] as Item).high;
 
 // 벽지와 바닥재. ''는 모양(STYLES)대로
 export type Paint = { name: string; tier: number; price: number; pretty: number; color?: number; hue?: number; light?: number };

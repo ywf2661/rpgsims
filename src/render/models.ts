@@ -103,6 +103,7 @@ export async function loadModels(base: string): Promise<Models> {
     maps[k] = t;
   }));
   const mats = new Map<string, T.MeshLambertMaterial>();
+  let shine: T.MeshBasicMaterial | undefined;
   const mat = (key: string, o: T.MeshLambertMaterialParameters) => mats.get(key) ?? mats.set(key, new T.MeshLambertMaterial(o)).get(key)!;
 
   const geos = new Map<string, T.BufferGeometry>();
@@ -164,9 +165,10 @@ export async function loadModels(base: string): Promise<Models> {
       const g = new T.Group();
       for (const part in d.props[name]) {
         const colored = !!d.props[name][part][3];
-        const m = new T.Mesh(propGeo(name, part), mat(part + (colored ? '+c' : ''), { map: maps[part], vertexColors: colored }));
+        const glow = part.endsWith('Glow'); // 불, 수정, 별: 그늘 없이 밝게(tools/decor.py)
+        const m = new T.Mesh(propGeo(name, part), glow ? (shine ??= new T.MeshBasicMaterial({ map: maps[part] })) : mat(part + (colored ? '+c' : ''), { map: maps[part], vertexColors: colored }));
         m.name = part;
-        m.castShadow = m.receiveShadow = true;
+        m.castShadow = m.receiveShadow = !glow;
         g.add(m);
       }
       g.position.set(x, y, z);
