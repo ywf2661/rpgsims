@@ -7,7 +7,7 @@ export type Cost = { gold: number; mats: Partial<Record<Mat, number>>; stage: nu
 export const TIERS: { name: string; w: number; h: number; cost: Cost | null }[] = [
   { name: '허름한 오두막', w: 8, h: 7, cost: null },
   { name: '나무집', w: 11, h: 9, cost: { gold: 1000, mats: { scrap: 15 }, stage: 1, hands: 2 } },
-  { name: '돌집', w: 14, h: 10, cost: { gold: 3000, mats: { scrap: 20, scale: 3 }, stage: 2, hands: 3 } },
+  { name: '돌집', w: 14, h: 10, cost: { gold: 3000, mats: { scrap: 30, scale: 8 }, stage: 2, hands: 3 } },
 ];
 // floor: 널빤지 색상(hsl의 h), light: 밝기(%), roof: 바깥 지붕 색(그림 없이 이 색만 칠한다)
 export const STYLES: { name: string; wall: number; floor: number; light: number; roof: number }[] = [
