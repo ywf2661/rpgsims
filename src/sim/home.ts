@@ -3,9 +3,10 @@ import type { Npc } from '../data/folk';
 import { TIERS } from '../data/decor';
 import { MATS, type Mat } from '../data/mats';
 import type { Cell } from './path';
-import { at, travel, walkTo } from './act';
+import { at, stop, travel, walkTo } from './act';
 import { away } from './band';
-import { J, bond, hour, living, log, names, rel, type Person, type World } from './world';
+import { PLACES } from '../data/places';
+import { J, bond, hour, living, log, names, ours, rel, type Person, type World } from './world';
 import { STAGE } from './town';
 
 export const FRIEND = 25; // 이만큼 가까워야 집 짓는 일을 도우러 온다
@@ -70,8 +71,22 @@ export function raiseHome(w: World): void {
   const ids = builders(w);
   w.home.tier++;
   w.home.build = 0;
+  settle(w);
   const ps = ids.map((id) => w.people.find((p) => p.id === id)!).filter(Boolean);
   if (ps.length) log(w, `${J(names(ps), '이', '가')} 집 짓는 걸 도와줬다.`, ['me', ...ids], 1);
   for (const id of ids) bond(w, 'me', id, 3);
   log(w, `집을 ${J(TIERS[w.home.tier - 1].name, '으로', '로')} 늘렸다.`, ['me'], 1);
+}
+
+// ── 침대 자리 ──
+export const UPBED: Cell = [6, 0]; // 돌집에서 침대를 놓는 2층 침실 자리
+const DOWN = PLACES.home.furn.find(([k]) => k === 'bed')!;
+// 침대는 돌집이면 2층 침실에, 그 밖에는 1층에 둔다. 누워 있던 사람은 일으킨다
+export function settle(w: World): void {
+  const b = w.furn.find((f) => f.kind === 'bed' && ours(f.place));
+  if (!b) return;
+  const [place, x, z] = w.home.tier >= 3 ? (['upstairs', ...UPBED] as const) : (['home', DOWN[1], DOWN[2]] as const);
+  if (b.place === place) return;
+  for (const id of b.by) { const q = id && w.people.find((p) => p.id === id); if (q) stop(w, q); }
+  Object.assign(b, { place, x, z });
 }

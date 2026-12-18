@@ -4,7 +4,7 @@ import { CROPS } from './data/crops';
 import { FOES } from './data/foes';
 import { MATS } from './data/mats';
 import { TIERS } from './data/decor';
-import { raiseHome } from './sim/home';
+import { raiseHome, settle } from './sim/home';
 import { JOBS, STATS, isHero, type Job } from './data/hero';
 import { fixLook } from './data/looks';
 import { PLACES, type PlaceId } from './data/places';
@@ -166,6 +166,7 @@ export function decode(raw: string): World | null {
   }
   if (people.length !== living(w).length + 1 || people.some((p) => p.id !== 'me' && !living(w).includes(p.id))) return null; // 사는 사람과 나, 빠짐없이
   w.people = people;
+  settle(w); // 돌집이면 침대는 2층에
   raiseHome(w); // 집 짓는 날이 지나간 저장
   if (d.farm === undefined) log(w, '마을 서쪽에 내 밭이 생겼다.', ['me'], 1); // 밭이 없던 때의 저장
   if (d.town === undefined) log(w, '게시판 옆에 함께 쓰는 곳간이 생겼다.', ['me'], 1);

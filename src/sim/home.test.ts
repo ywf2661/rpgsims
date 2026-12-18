@@ -3,19 +3,21 @@ import { DRAFT, type Hero } from '../data/hero';
 import { PLACES } from '../data/places';
 import { MATS } from '../data/mats';
 import { TIERS } from '../data/decor';
-import { BUILD, builders, canCommission, commission, lacks, raiseHome } from './home';
+import { BUILD, UPBED, builders, canCommission, commission, lacks, raiseHome, settle } from './home';
 import { decode, encode } from '../save';
-import { alone, until, watch } from './testkit';
+import { alone, run, until, watch } from './testkit';
+import { asleep, travel } from './act';
+import { atlas } from './orders';
 import { createWorld, grid, me, pk, rel, sizeOf, type World } from './world';
 
 const hero: Hero = { ...DRAFT, name: '나린', traits: ['kind', 'talky'], stats: { ...DRAFT.stats, cha: 8 } };
 const world = (seed = 1): World => { const w = createWorld(seed, hero); w.ev.next = 1e8; return w; };
-const cell = (w: World, x: number, z: number) => grid(w, 'home').blocked[z * 14 + x];
+const cell = (w: World, x: number, z: number) => grid(w, 'home').blocked[z * PLACES.home.w + x];
 
 test('오두막에서는 8×7 밖의 칸을 걸을 수 없다', () => {
   const w = world();
   const g = grid(w, 'home');
-  expect([g.w, g.h]).toEqual([14, 10]);
+  expect([g.w, g.h]).toEqual([16, 11]);
   expect(cell(w, 8, 6)).toBe(1);
   expect(cell(w, 2, 7)).toBe(1);
   expect(cell(w, 7, 6)).toBe(0);
@@ -25,10 +27,51 @@ test('오두막에서는 8×7 밖의 칸을 걸을 수 없다', () => {
 test('단계가 오르면 그만큼 걸을 수 있고 가구 자리는 그대로다', () => {
   const w = world();
   w.home.tier = 3;
-  expect(sizeOf(w, 'home')).toEqual([14, 10]);
+  expect(sizeOf(w, 'home')).toEqual([16, 11]);
   expect(cell(w, 8, 6)).toBe(0);
-  expect(cell(w, 13, 9)).toBe(0);
+  expect(cell(w, 15, 10)).toBe(0);
   expect(w.furn.filter((f) => f.place === 'home').map((f) => [f.kind, f.x, f.z])).toEqual(PLACES.home.furn.map(([k, x, z]) => [k, x, z]));
+});
+
+test('돌집에는 다락으로 오르는 계단이 뒤 벽에 있어 그 칸을 걸을 수 없다', () => {
+  const w = world();
+  w.home.tier = 2;
+  expect([9, 10].map((x) => cell(w, x, 0))).toEqual([0, 0]);
+  w.home.tier = 3;
+  expect([9, 10, 11, 12, 13].map((x) => cell(w, x, 0))).toEqual([0, 1, 1, 1, 0]); // 9는 계단 밑(2층으로 가는 칸)
+  expect(cell(w, 11, 1)).toBe(0);
+});
+
+// 나무집을 돌집으로 늘린 사흘째 낮
+const stone = (w: World) => { Object.assign(w, { t: 2 * 1440 + 13 * 60, day: 3 }); w.home = { tier: 2, build: 3 }; raiseHome(w); return w; };
+const bedOf = (w: World) => w.furn.find((f) => f.kind === 'bed' && (f.place === 'home' || f.place === 'upstairs'))!;
+test('돌집이 되면 침대가 2층 침실로 옮겨 가고, 저장을 열어도 그대로다', () => {
+  const w = stone(world());
+  expect(w.home.tier).toBe(3);
+  expect([bedOf(w).place, bedOf(w).x, bedOf(w).z]).toEqual(['upstairs', ...UPBED]);
+  expect(cell(w, 0, 0)).toBe(0); // 침대가 있던 칸이 비었다
+  const b = decode(encode(w))!;
+  expect([bedOf(b).place, bedOf(b).x, bedOf(b).z]).toEqual(['upstairs', ...UPBED]);
+  expect(atlas(b).some((a) => a.to === 'upstairs')).toBe(false); // 지도에는 없다
+});
+test('2층 침실은 돌집에서만 계단으로 오른다', () => {
+  const w = world();
+  const m = me(w)!;
+  Object.assign(m, { place: 'home', x: 4.5, z: 3.5, steps: [] });
+  w.home.tier = 2;
+  expect(travel(w, m, 'upstairs')).toBe(false);
+  w.home.tier = 3;
+  expect(travel(w, m, 'upstairs')).toBe(true);
+  for (let i = 0; i < 600 && m.place !== 'upstairs'; i++) run(w, 0.1);
+  expect(m.place).toBe('upstairs');
+});
+test('돌집에서는 밤에 2층 침실에 올라가 자고, 아침이면 내려와 나간다', () => {
+  const w = alone(stone(world()));
+  const m = me(w)!;
+  until(w, 4, 2);
+  expect([m.place, asleep(m)]).toEqual(['upstairs', true]);
+  until(w, 4, 11);
+  expect(['home', 'upstairs']).not.toContain(m.place);
 });
 
 // 나무집을 맡길 수 있게 다 갖춘다
@@ -143,7 +186,12 @@ test('집을 늘려도 28일 동안 갇히거나 멈추는 사람이 없다', ()
   for (const [seed, tier] of [[1, 2], [2, 3], [3, 3]]) {
     const w = world(seed);
     w.home.tier = tier;
-    expect(watch(w, 28).stuck, `${seed}`).toBeLessThan(30);
+    settle(w);
+    let up = 0;
+    const r = watch(w, 28, undefined, () => { if (me(w)?.place === 'upstairs') up++; });
+    expect(r.stuck, `${seed}`).toBeLessThan(30);
+    expect(r.low, `${seed}`).toBeLessThan(0.05);
+    expect(up > 0, `${seed}`).toBe(tier === 3); // 돌집이면 2층 침실을 쓴다
     expect(me(w)).toBeDefined();
   }
 });

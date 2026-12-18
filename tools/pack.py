@@ -51,6 +51,8 @@ else:
 want = 'Table_Large Chair_1 Stool Bench Bed_Twin1 Bed_Twin2 Cabinet Cauldron Barrel Barrel_Holder Barrel_Apples Workbench Dummy WeaponStand Chest_Wood CandleStick_Triple CandleStick Mug Table_Plate Banner_1 Banner_2 Shelf_Small_Bottles Book_Stack_1 Potion_1 Potion_2 Potion_4 Bottle_1 Pot_1 Crate_Wooden Vase_4 Lantern_Wall Peg_Rack Shield_Wooden Scroll_1 Chalice FarmCrate_Carrot Bookcase_2'.split()
 if VILLAGE:
     want = 'Wall_Plaster_Straight Wall_Plaster_WoodGrid Wall_Plaster_Window_Wide_Flat Wall_UnevenBrick_Straight Wall_UnevenBrick_Window_Wide_Flat Corner_ExteriorWide_Wood DoorFrame_Flat_WoodDark Door_1_Flat WindowShutters_Wide_Flat_Open Window_Wide_Flat1 Roof_RoundTiles_4x4 Roof_RoundTiles_4x6 Roof_Front_Brick4 Prop_Chimney2 Prop_Crate Prop_Wagon Prop_WoodenFence_Extension1 Prop_WoodenFence_Single'.split()
+    # 내 집 단계마다 다른 모양: 둥근 문과 창, 닫힌 덧문, 2층 돌출, 발코니, 다락 창, 널빤지 지붕, 계단(4m를 넘는 조각은 못 묶는다)
+    want += 'Wall_Plaster_Door_Round Wall_UnevenBrick_Door_Round Door_1_Round Wall_Plaster_Window_Wide_Round Wall_UnevenBrick_Window_Wide_Round Window_Wide_Round1 WindowShutters_Wide_Flat_Closed Overhang_Plaster_Long Overhang_Plaster_Short Overhang_Plaster_Corner Balcony_Simple_Straight Balcony_Cross_Straight Roof_Dormer_RoundTile Roof_Wooden_2x1 Roof_Wooden_2x1_Middle Prop_Chimney Prop_Support Stairs_Exterior_Straight Corner_ExteriorWide_Brick Prop_ExteriorBorder_Straight1 Floor_WoodDark'.split()
     for t in ('Plaster', 'WoodTrim', 'RockTrim', 'UnevenBrick', 'Brick', 'RoundTiles'): out['tex'][t] = img(f'{KIT}/Textures/T_{t}_BaseColor.png', 512)
 F = {p.replace('\\', '/').split('/')[-1][:-5]: p for p in glob.glob(glob.escape(KIT) + '/**/*.gltf', recursive=True)}
 if not VILLAGE and KIT.endswith('.json'): want = []

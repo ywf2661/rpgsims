@@ -3,7 +3,7 @@ import { PLACES, type PlaceId } from '../data/places';
 import { me, type Id, type Person, type World } from '../sim/world';
 
 const ZOOM = 3; // 가장 먼 크기에서 가장 가까운 크기까지
-export const indoor = (p: PlaceId) => p === 'home' || p === 'tavern';
+export const indoor = (p: PlaceId) => p === 'home' || p === 'upstairs' || p === 'tavern';
 export type Dims = [w: number, h: number]; // 지금 쓰는 크기(world.ts의 sizeOf). 내 집은 단계마다 다르다
 const dimsOf = (p: PlaceId): Dims => [PLACES[p].w, PLACES[p].h];
 // 그 방이 한눈에 들어오는 폭(칸)

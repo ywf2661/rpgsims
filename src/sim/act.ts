@@ -30,12 +30,12 @@ export function go(w: World, p: Person, f: Furn, i: number, act: Act): boolean {
   return true;
 }
 // from에서 to로 가는 길에 차례로 나갈 문들(지도를 넓게 훑는다)
-function route(from: PlaceId, to: PlaceId): Exit[] | null {
+function route(w: World, from: PlaceId, to: PlaceId): Exit[] | null {
   const back: Partial<Record<PlaceId, [PlaceId, Exit]>> = {};
   const q = [from];
   while (q.length) {
     const at = q.shift()!;
-    for (const e of PLACES[at].exits) if (e.to !== from && !back[e.to]) { back[e.to] = [at, e]; q.push(e.to); }
+    for (const e of PLACES[at].exits) if (e.to !== from && !back[e.to] && (e.tier ?? 0) <= w.home.tier) { back[e.to] = [at, e]; q.push(e.to); }
   }
   if (from !== to && !back[to]) return null;
   const legs: Exit[] = [];
@@ -47,7 +47,7 @@ function route(from: PlaceId, to: PlaceId): Exit[] | null {
 export function travel(w: World, p: Person, to: PlaceId): boolean {
   let [from, cell] = [p.place, at(p)];
   const legs: Person['steps'] = [];
-  for (const e of route(from, to) ?? []) {
+  for (const e of route(w, from, to) ?? []) {
     const path = findPath(grid(w, from), cell, e.cell);
     const was = from;
     if (!path) return false;

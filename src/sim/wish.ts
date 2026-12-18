@@ -5,7 +5,7 @@ import { asleep, find, go, stop, travel, walkTo } from './act';
 import { approach, busy, canWork, chat, metLately, work } from './live';
 import { note } from './news';
 import { offToday } from './errand';
-import { J, gearOf, has, homeOf, hour, living, log, mate, nameOf, rel, rnd, type Id, type Person, type World } from './world';
+import { J, gearOf, has, homeOf, hour, living, log, mate, nameOf, ours, rel, rnd, type Id, type Person, type World } from './world';
 
 export type WishK = 'buy' | 'slay' | 'friend' | 'mend';
 // to: 친해지거나 화해할 사람, n: 모은 은화, day: 품은 날, tried: 대왕슬라임에게 덤빈 날, help: 내가 도왔다
@@ -69,7 +69,7 @@ export function drive(w: World, p: Person): Want[] {
   }
   if (h.k === 'slay') return [];
   const q = w.people.find((x) => x.id === h.to)!;
-  if (q.hidden || asleep(q) || wild(q.place) || q.place === 'home') return [];
+  if (q.hidden || asleep(q) || wild(q.place) || ours(q.place)) return [];
   if (q.place !== p.place) return [[22, '', () => travel(w, p, q.place)]];
   if (busy(q) || metLately(w, p, q)) return [];
   return [[50, 'chat', () => approach(w, p, q, () => chat(w, p, q, h.k === 'mend' ? 10 : 6))]]; // 화해하려면 먼저 숙이고 들어간다

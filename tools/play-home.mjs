@@ -1,4 +1,4 @@
-// 내 집을 찍는다: 모양 셋 × 단계 셋의 방 안, 마을에서 본 바깥 집, 집 안에서 단계가 오를 때
+// 내 집을 찍는다: 모양 셋 × 단계 셋의 방 안, 마을에서 본 바깥 집, 돌집의 2층 침실, 집 안에서 단계가 오를 때
 // node --experimental-websocket tools/play.mjs 390 844 tools/play-home.mjs h-   (넓은 화면은 1280 800 … hw-)
 // 둘째 값: rooms(방과 바깥만), ui(만들기와 내 정보만). 없으면 다
 export default async ({ go, shot, ev, until, press, wait, arg }) => {
@@ -17,11 +17,12 @@ export default async ({ go, shot, ev, until, press, wait, arg }) => {
 
   if (only !== 'ui') {
     for (const house of [0, 1, 2]) for (const tier of [1, 2, 3]) {
-      await ev(`__w.hero.house=${house};__w.home.tier=${tier}`);
+      await ev(`(async()=>{const H=await import('/src/sim/home.ts');__w.hero.house=${house};__w.home.tier=${tier};H.settle(__w)})()`); await wait(300);
       await put('home', 3.5, 3.5); await wait(1500);
       await shot(`${at}room-${house}-${tier}`);
       await put('village', 4.5, 19.5); await wait(1500);
       await shot(`${at}out-${house}-${tier}`);
+      if (tier === 3) { await put('upstairs', 3.5, 3.5); await wait(1500); await shot(`${at}up-${house}`); }
     }
     // 집 안에 있는 동안 단계가 오른다
     await ev(`__w.hero.house=0;__w.home.tier=1`); await put('home', 3.5, 3.5); await wait(1500);

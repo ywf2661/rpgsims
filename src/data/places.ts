@@ -5,8 +5,8 @@ import { HOMES } from './homes';
 
 export type HouseId = 'house1' | 'house2' | 'house3'; // 원래 여섯의 집. 둘씩 산다
 export const HOUSES: HouseId[] = ['house1', 'house2', 'house3'];
-export type PlaceId = 'home' | 'tavern' | 'village' | 'farm' | 'meadow' | 'cave1' | 'cave2' | HouseId;
-export type Exit = { to: PlaceId; cell: Cell; arrive: Cell }; // cell에서 나가면 to의 arrive에 선다. 바깥에서는 첫 길이 들어온 길이다
+export type PlaceId = 'home' | 'upstairs' | 'tavern' | 'village' | 'farm' | 'meadow' | 'cave1' | 'cave2' | HouseId;
+export type Exit = { to: PlaceId; cell: Cell; arrive: Cell; tier?: number }; // cell에서 나가면 to의 arrive에 선다. 바깥에서는 첫 길이 들어온 길이다. tier: 내 집이 이 단계가 되어야 열린다
 type Place = {
   name: string; w: number; h: number;
   solid: [x: number, z: number, w: number, d: number][]; // 건물
@@ -22,9 +22,15 @@ const house = (h: HouseId, solid: Place['solid']): Place => ({
 });
 export const PLACES: Record<PlaceId, Place> = {
   home: {
-    name: '내 집', w: 14, h: 10, solid: [], // 가장 큰 집의 크기. 지금 단계 밖은 막는다(world.ts의 sizeOf)
-    exits: [{ to: 'village', cell: [3, 0], arrive: [4, 16] }],
+    name: '내 집', w: 16, h: 11, solid: [], // 가장 큰 집의 크기. 지금 단계 밖은 막는다(world.ts의 sizeOf)
+    exits: [{ to: 'village', cell: [3, 0], arrive: [4, 16] }, { to: 'upstairs', cell: [9, 0], arrive: [1, 0], tier: 3 }], // 돌집이면 계단 밑에서 2층으로
     furn: [['bed', 0, 0, 0], ['pot', 5, 0, 0], ['small', 4, 4, 0]],
+  },
+  // 돌집의 2층 침실. 계단 구멍(1,0)으로 오르내린다. 침대는 돌집이 되면 1층에서 옮겨 온다(home.ts의 settle)
+  upstairs: {
+    name: '2층 침실', w: 9, h: 7, solid: [],
+    exits: [{ to: 'home', cell: [1, 0], arrive: [9, 0] }],
+    furn: [],
   },
   tavern: {
     name: '주점', w: 12, h: 9, solid: [],
@@ -65,7 +71,7 @@ export const PLACES: Record<PlaceId, Place> = {
 };
 export type Wild = 'meadow' | 'cave1' | 'cave2';
 export const isHouse = (p: PlaceId | null): p is HouseId => HOUSES.includes(p as HouseId);
-export const indoor = (p: PlaceId | null) => p === 'home' || p === 'tavern' || isHouse(p); // 인형의 집으로 그리는 실내
+export const indoor = (p: PlaceId | null) => p === 'home' || p === 'upstairs' || p === 'tavern' || isHouse(p); // 인형의 집으로 그리는 실내
 export const wild = (p: PlaceId | null): p is Wild => p === 'meadow' || p === 'cave1' || p === 'cave2'; // 괴물이 사는 바깥
 export const CHEST: { place: 'cave1'; cell: Cell; stand: Cell } = { place: 'cave1', cell: [14, 15], stand: [14, 14] }; // stand: 여는 사람이 서는 칸
 export const LOTS: Cell[] = [[17, 18], [23, 18]]; // 새 건물이 들어설 빈터. 4×3칸이다

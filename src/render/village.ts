@@ -98,11 +98,10 @@ export function buildVillage(m: Models, w: World): Stage {
       if ('color' in mt && 'color' in c) (c.color as T.Color).copy(mt.color as T.Color);
     }
   }
-  // style.flat: 기와 그림 없이 색만 칠한다(내 집. 그림의 갈색과 곱하면 초록·파랑이 안 나온다)
-  function house([x, z, a, b]: number[], i: number, door: number, to: PlaceId | null, style: { wall: string; roof: number; side: boolean; flat?: boolean } = STYLE[i % STYLE.length], open = false): T.Group {
+  function house([x, z, a, b]: number[], i: number, door: number, to: PlaceId | null, style: { wall: string; roof: number; side: boolean } = STYLE[i % STYLE.length], open = false): T.Group {
     const g = new T.Group();
     const p = m.prop;
-    const { wall, roof, side, flat } = style;
+    const { wall, roof, side } = style;
     const at = door + 0.5 - x; // 문 한가운데
     const row = (n: number, w: number, put: (o: T.Group, x: number) => void, isDoor: (x: number, w: number) => boolean) => {
       for (let k = 0; k < n; k++) {
@@ -131,7 +130,6 @@ export function buildVillage(m: Models, w: World): Stage {
       if (!(o instanceof T.Mesh) || o.name !== 'RoundTiles') return;
       const own = tiles.get(roof) ?? (o.material as T.MeshLambertMaterial).clone();
       (own as T.MeshLambertMaterial).color.set(roof);
-      if (flat) (own as T.MeshLambertMaterial).map = null;
       tiles.set(roof, own);
       o.material = own;
     });
@@ -154,6 +152,26 @@ export function buildVillage(m: Models, w: World): Stage {
     houses.push({ g, s: [x, z, a, b] });
     return g;
   }
+  // 기와 그림의 밝기만 남긴 것. 고른 색을 곱해도 무늬가 살고 색이 탁해지지 않는다
+  let grayed: T.Texture | null = null;
+  function gray(src: T.Texture): T.Texture {
+    if (grayed) return grayed;
+    const im = src.image as HTMLImageElement;
+    const c = document.createElement('canvas');
+    [c.width, c.height] = [im.width, im.height];
+    const g = c.getContext('2d')!;
+    g.drawImage(im, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height);
+    const lum = (i: number) => 0.3 * d.data[i] + 0.59 * d.data[i + 1] + 0.11 * d.data[i + 2];
+    let sum = 0;
+    for (let i = 0; i < d.data.length; i += 4) sum += lum(i);
+    const k = (255 * 0.9) / (sum / (d.data.length / 4)); // 평균 밝기를 0.9쯤으로
+    for (let i = 0; i < d.data.length; i += 4) d.data[i] = d.data[i + 1] = d.data[i + 2] = Math.min(255, lum(i) * k);
+    g.putImageData(d, 0, 0);
+    grayed = new T.CanvasTexture(c);
+    Object.assign(grayed, { colorSpace: src.colorSpace, flipY: src.flipY, wrapS: src.wrapS, wrapT: src.wrapT, anisotropy: src.anisotropy });
+    return grayed;
+  }
   // 내 집: 지붕 색은 고른 모양, 단계마다 단장한다. 단계나 모양이 바뀌면 다시 세운다
   const mine = { key: '', g: null as T.Group | null, s: [] as number[], i: 0, door: 0 };
   function myHouse(w: World): void {
@@ -162,27 +180,127 @@ export function buildVillage(m: Models, w: World): Stage {
     if (mine.g) { root.remove(mine.g); houses.splice(houses.findIndex((h) => h.g === mine.g), 1); }
     mine.key = key;
     const tier = w.home.tier;
-    const g = house(mine.s, mine.i, mine.door, 'home', { wall: tier === 3 ? 'UnevenBrick' : 'Plaster', roof: STYLES[w.hero?.house ?? 0].roof, side: true, flat: true });
-    mine.g = g;
-    const [a, b] = [mine.s[2], mine.s[3]];
-    const at = mine.door + 0.5 - mine.s[0];
+    const roof = STYLES[w.hero?.house ?? 0].roof;
+    const g = new T.Group();
     const p = m.prop;
-    if (tier === 1) { // 덧댄 널빤지와 기대 놓은 상자
-      const plank = color(0xc9a06a);
-      box(0.95, 0.42, 0.06, at + 1.45, 1.3, b + 0.14, plank, g).rotation.z = 0.12;
-      box(0.7, 0.3, 0.06, at - 1.2, 0.8, b + 0.14, plank, g).rotation.z = -0.08;
+    const [x, z, a, b] = mine.s;
+    const at = mine.door + 0.5 - x; // 문 한가운데
+    const timber = color(0x5d3a26);
+    // 벽 한 줄(앞과 오른쪽). y에서 높이 h, n칸으로 나누고 칸마다 무엇을 세울지 고른다
+    type Cell = 'door' | 'win' | 'plain';
+    const row = (side: 'front' | 'right', y: number, h: number, out: number, n: number, kind: (c: number, wd: number) => Cell, piece: Record<Cell, string>, extra: (o: T.Group, c: Cell, s: [number, number, number]) => void) => {
+      const len = side === 'front' ? a + out : b + out;
+      for (let k = 0; k < n; k++) {
+        const c = ((k + 0.5) * len) / n;
+        const o = new T.Group();
+        const s: [number, number, number] = [len / n / 2, h / 3.12, 1];
+        const what = kind(c, len / n);
+        o.add(p(piece[what], 0, 0, 0, 0, s));
+        extra(o, what, s);
+        if (side === 'front') o.position.set(c, y, b - 0.1 + out);
+        else { o.position.set(a - 0.1 + out, y, b + out - c); o.rotation.y = Math.PI / 2; }
+        g.add(o);
+      }
+    };
+    const pane = (o: T.Group, s: number[], y = 1.75) => { const q = new T.Mesh(new T.PlaneGeometry(1.5 * s[0], 1.5 * s[1]), glass); q.position.set(0, y * s[1], -0.16); o.add(q); };
+    // 기와 지붕. 용마루가 좌우로 뻗는다
+    // 기와에 고른 색을 입힌다(지붕과 다락 창)
+    const tint = (piece: T.Object3D) => {
+      piece.traverse((o) => {
+        if (!(o instanceof T.Mesh) || o.name !== 'RoundTiles') return;
+        let own = tiles.get(-roof - 1) as T.MeshLambertMaterial | undefined;
+        if (!own) {
+          own = (o.material as T.MeshLambertMaterial).clone();
+          own.map = gray(own.map!);
+          own.color.set(roof);
+          tiles.set(-roof - 1, own);
+        }
+        o.material = own;
+      });
+      return piece;
+    };
+    const tiled = (y: number, span: number, long: number, rise: number) => {
+      const top = new T.Group();
+      const cover = tint(p('Roof_RoundTiles_4x6', 0, 0, 0, 0, [span / 4, rise, long / 6]));
+      top.add(cover, p('Roof_Front_Brick4', 0, 0, long / 2 - 0.1, 0, [span / 4, rise, 0.6]));
+      top.position.set(a / 2, y, b / 2);
+      top.rotation.y = Math.PI / 2;
+      g.add(top);
+      return top;
+    };
+    const door = (c: number, wd: number): Cell => (Math.abs(c - at) < wd / 2 ? 'door' : 'win');
+    if (tier === 1) {
+      // 오두막: 낮은 벽, 닫힌 덧문, 널빤지 지붕, 굴뚝 없음
+      const h = 2.0;
+      const win = (o: T.Group, c: Cell, s: [number, number, number]) => { if (c === 'win') { o.add(p('Window_Wide_Flat1', 0, 0, -0.02, 0, s), p('WindowShutters_Wide_Flat_Closed', 0, 0, 0, 0, s)); pane(o, s); } };
+      row('front', 0, h, 0, 3, door, { door: 'Wall_Plaster_Straight', win: 'Wall_Plaster_Window_Wide_Flat', plain: 'Wall_Plaster_Straight' }, win);
+      row('right', 0, h, 0, 2, (c) => (c < b / 2 ? 'win' : 'plain'), { door: '', win: 'Wall_Plaster_Window_Wide_Flat', plain: 'Wall_Plaster_Straight' }, win);
+      for (const [cx, cz] of [[0.12, b - 0.12], [a - 0.12, b - 0.12], [a - 0.12, 0.12]]) g.add(p('Corner_ExteriorWide_Wood', cx, 0, cz, 0, [1, h / 3, 1]));
+      // 널빤지를 얹은 낮은 박공 지붕
+      g.add(p('Roof_Wooden_2x1', -0.2, h - 0.05, b / 2, Math.PI / 2, [(b + 0.7) / 2.26, 0.8, (a + 0.4) / 1.56])); // 박공 하나짜리 조각을 돌려 집 전체를 덮는다
+      // 덧댄 널빤지와 기대 놓은 상자
+      const patch = color(0xc9a06a);
+      box(0.95, 0.42, 0.06, at + 1.45, 1.05, b + 0.14, patch, g).rotation.z = 0.12;
+      box(0.7, 0.3, 0.06, at - 1.2, 0.6, b + 0.14, patch, g).rotation.z = -0.08;
       g.add(p('Prop_Crate', a - 0.55, 0, b + 0.4, 0.3, 0.6));
-    }
-    if (tier >= 2) g.add(p('Vase_4', at - 0.95, 0, b + 0.35, 0, 1.1), p('Vase_4', at + 0.95, 0, b + 0.35, 0.6, 1.1)); // 문 옆 화분
-    if (tier === 3) { // 낮은 울타리와 꽃밭. 문 앞은 비운다
+      g.add(p('DoorFrame_Flat_WoodDark', at, 0, b + 0.02, 0, [1, 0.8, 1]), p('Door_1_Flat', at - 0.51, 0, b + 0.06, 0, [1, 0.8, 1]));
+      box(1.05, 1.7, 0.04, at, 0.86, b, color(0x3a2418), g);
+    } else if (tier === 2) {
+      // 나무집: 높은 벽, 열린 덧문과 창 아래 꽃상자, 둥근 문, 다락 창이 난 기와 지붕, 굴뚝
+      const h = 2.7;
+      const bloom = [0xf28cab, 0xfff1a8, 0xffffff].map(color);
+      const win = (o: T.Group, c: Cell, s: [number, number, number]) => {
+        if (c !== 'win') return;
+        o.add(p('Window_Wide_Flat1', 0, 0, -0.02, 0, s), p('WindowShutters_Wide_Flat_Open', 0, 0, 0, 0, s));
+        pane(o, s);
+        box(1.2 * s[0], 0.16, 0.22, 0, 1.0 * s[1], 0.2, timber, o);
+        for (let k = 0; k < 4; k++) box(0.14, 0.14, 0.14, (k - 1.5) * 0.28 * s[0], 1.0 * s[1] + 0.14, 0.2, bloom[k % 3], o);
+      };
+      row('front', 0, h, 0, 3, door, { door: 'Wall_Plaster_Door_Round', win: 'Wall_Plaster_Window_Wide_Flat', plain: 'Wall_Plaster_Straight' }, win);
+      row('right', 0, h, 0, 2, () => 'win', { door: '', win: 'Wall_Plaster_Window_Wide_Flat', plain: '' }, win);
+      for (const [cx, cz] of [[0.12, b - 0.12], [a - 0.12, b - 0.12], [a - 0.12, 0.12]]) g.add(p('Corner_ExteriorWide_Wood', cx, 0, cz, 0, [1, h / 3, 1]));
+      tiled(h, b, a, RISE);
+      g.add(tint(p('Roof_Dormer_RoundTile', a / 2 + 0.2, h + 0.1, b / 2 + 0.1, -Math.PI / 2, [0.85, 0.75, 0.85])));
+      g.add(p('Prop_Chimney2', a * 0.2, h + 0.5, b * 0.35, 0, [0.6, 0.75, 0.6]));
+      g.add(p('Door_1_Round', at - 0.48, 0, b - 0.12, 0, [0.85, 0.87, 1]));
+      box(1.0, 2.0, 0.04, at, 1.0, b - 0.2, color(0x3a2418), g);
+      g.add(p('Vase_4', at - 1.0, 0, b + 0.35, 0, 1.1), p('Vase_4', at + 1.0, 0, b + 0.35, 0.6, 1.1));
+    } else {
+      // 돌집: 돌로 쌓은 1층 위에 앞으로 내민 회벽 2층과 발코니, 둥근 창, 벽돌 굴뚝, 울타리와 꽃밭
+      const h = 2.6, h2 = 2.3, out = 0.4, slab = 0.2;
+      const win = (o: T.Group, c: Cell, s: [number, number, number]) => { if (c === 'win') { o.add(p('Window_Wide_Round1', 0, 0, -0.02, 0, s)); pane(o, s, 1.85); } };
+      row('front', 0, h, 0, 3, door, { door: 'Wall_UnevenBrick_Door_Round', win: 'Wall_UnevenBrick_Window_Wide_Round', plain: 'Wall_UnevenBrick_Straight' }, win);
+      row('right', 0, h, 0, 2, () => 'win', { door: '', win: 'Wall_UnevenBrick_Window_Wide_Round', plain: '' }, win);
+      for (const [cx, cz] of [[0.12, b - 0.12], [a - 0.12, b - 0.12], [a - 0.12, 0.12]]) g.add(p('Corner_ExteriorWide_Brick', cx, 0, cz, cx < 1 ? Math.PI / 2 : cz < 1 ? -Math.PI / 2 : 0, [1, h / 3, 1]));
+      // 2층 바닥과 내민 들보
+      box(a + out, slab, b + out, (a + out) / 2, h + slab / 2, (b + out) / 2, timber, g);
+      for (let k = 0; k <= 5; k++) box(0.14, 0.14, out + 0.2, ((a + out) * k) / 5, h - 0.05, b + out / 2 - 0.05, timber, g);
+      const win2 = (o: T.Group, c: Cell, s: [number, number, number]) => { if (c === 'win') { o.add(p('Window_Wide_Flat1', 0, 0, -0.02, 0, s), p('WindowShutters_Wide_Flat_Open', 0, 0, 0, 0, s)); pane(o, s); } };
+      row('front', h + slab, h2, out, 3, () => 'win', { door: '', win: 'Wall_Plaster_Window_Wide_Flat', plain: '' }, win2);
+      row('right', h + slab, h2, out, 2, (c) => (c < 1.5 ? 'plain' : 'win'), { door: '', win: 'Wall_Plaster_Window_Wide_Flat', plain: 'Wall_Plaster_WoodGrid' }, win2);
+      for (const [cx, cz] of [[0.12, b + out - 0.12], [a + out - 0.12, b + out - 0.12], [a + out - 0.12, 0.12]]) g.add(p('Corner_ExteriorWide_Wood', cx, h + slab, cz, 0, [1, h2 / 3, 1]));
+      // 문 위 발코니
+      box(2.2, 0.12, 0.7, at + out / 2, h + slab - 0.06, b + out + 0.3, timber, g);
+      g.add(p('Balcony_Simple_Straight', at + out / 2, h + slab, b + out - 0.35, 0, [1.1, 0.9, 1]));
+      tiled(h + slab + h2, b + out, a + out, RISE).position.set((a + out) / 2, h + slab + h2, (b + out) / 2);
+      g.add(p('Prop_Chimney', a * 0.2, h + slab + h2 + 0.3, b * 0.35, 0, [0.6, 0.85, 0.6]));
+      g.add(p('Door_1_Round', at - 0.48, 0, b - 0.12, 0, [0.85, 0.83, 1]));
+      box(1.0, 2.0, 0.04, at, 1.0, b - 0.2, color(0x3a2418), g);
+      g.add(p('Vase_4', at - 1.0, 0, b + 0.35, 0, 1.1), p('Vase_4', at + 1.0, 0, b + 0.35, 0.6, 1.1));
+      // 낮은 울타리와 꽃밭. 문 앞은 비운다
       const wood = color(0x6b4a2e);
       const bloom = [0xf28cab, 0xfff1a8, 0xffffff, 0xd78cf2].map(color);
       for (const [x0, x1] of [[-0.2, at - 0.8], [at + 0.8, a + 0.2]]) {
-        for (let x = x0; x <= x1 + 0.01; x += (x1 - x0) / Math.max(1, Math.round((x1 - x0) / 0.7))) box(0.08, 0.5, 0.08, x, 0.25, b + 0.75, wood, g);
+        for (let xx = x0; xx <= x1 + 0.01; xx += (x1 - x0) / Math.max(1, Math.round((x1 - x0) / 0.7))) box(0.08, 0.5, 0.08, xx, 0.25, b + 0.75, wood, g);
         for (const y of [0.2, 0.4]) box(x1 - x0, 0.05, 0.04, (x0 + x1) / 2, y, b + 0.75, wood, g);
         for (let k = 0; k < 7; k++) box(0.12, 0.12, 0.12, x0 + 0.15 + ((x1 - x0 - 0.3) * k) / 6, 0.12, b + 0.4 + (k % 2) * 0.12, bloom[k % 4], g);
       }
     }
+    g.position.set(x, 0, z);
+    g.userData.exit = 'home';
+    root.add(g);
+    houses.push({ g, s: mine.s });
+    mine.g = g;
   }
   solid.forEach((s, i) => {
     const front = (c: readonly [number, number]) => c[1] === s[1] + s[3] && c[0] >= s[0] && c[0] < s[0] + s[2];

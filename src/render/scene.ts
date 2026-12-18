@@ -448,10 +448,10 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
     draw(w: World, dt: number, run: boolean): void {
       const my = me(w) ?? null;
       const to = my?.place ?? 'village';
-      if (to === 'home' && stages.home && stages.home.key !== homeKey(w)) { // 집을 늘렸거나 모양을 바꿨다
-        sc.remove(stages.home.root); // ponytail: 가구 모델과 함께 쓰는 재질이라 dispose하지 않는다. 늘리기는 판에 두 번뿐
-        delete stages.home;
-        if (place === 'home') place = null;
+      if ((to === 'home' || to === 'upstairs') && stages[to] && stages[to].key !== homeKey(w)) { // 집을 늘렸거나 모양을 바꿨다
+        sc.remove(stages[to].root); // ponytail: 가구 모델과 함께 쓰는 재질이라 dispose하지 않는다. 늘리기는 판에 두 번뿐
+        delete stages[to];
+        if (place === to) place = null;
       }
       if (to !== place) enter(to, w);
       dims = sizeOf(w, to);

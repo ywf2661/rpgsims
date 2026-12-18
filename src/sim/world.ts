@@ -268,6 +268,9 @@ export function slot(f: Furn, i: number): { x: number; z: number; dir: number; c
   return { x: cx + a[0], z: cz + a[1], dir: dir * 2 * Math.PI + (f.r * Math.PI) / 2, cell: [Math.floor(cx + b[0]), Math.floor(cz + b[1])] };
 }
 // 지금 쓰는 크기. 내 집은 단계만큼
+// 내가 자는 곳: 돌집이면 2층 침실. 내 집의 두 층
+export const bedroom = (w: World): PlaceId => (w.home.tier >= 3 ? 'upstairs' : 'home');
+export const ours = (p: PlaceId) => p === 'home' || p === 'upstairs';
 export const sizeOf = (w: World, p: PlaceId): [number, number] => (p === 'home' ? [TIERS[w.home.tier - 1].w, TIERS[w.home.tier - 1].h] : [PLACES[p].w, PLACES[p].h]);
 export function grid(w: World, place: PlaceId): Grid {
   const P = PLACES[place];
@@ -276,6 +279,7 @@ export function grid(w: World, place: PlaceId): Grid {
   const [sw, sh] = sizeOf(w, place);
   if (sw < P.w || sh < P.h) { block(sw, 0, P.w - sw, P.h); block(0, sh, sw, P.h - sh); }
   for (const s of P.solid) block(...s);
+  if (place === 'home') for (const s of TIERS[w.home.tier - 1].solid ?? []) block(...s);
   for (const f of w.furn) if (f.place === place) block(f.x, f.z, ...size(f));
   return { w: P.w, h: P.h, blocked };
 }
