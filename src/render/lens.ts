@@ -34,6 +34,13 @@ export function lens() {
       const { base, far, near } = widths(p, vw, vh, dims);
       k = base / Math.max(near, Math.min(far, wide(p, vw, vh, dims) / by));
     },
+    // 방 한가운데에서 방 전체가 들어오게(꾸미기)
+    room(p: PlaceId, vw: number, vh: number, [w, h] = dimsOf(p)): void {
+      const { base, far } = widths(p, vw, vh, [w, h]);
+      who = null;
+      free = { x: w / 2, z: h / 2 };
+      k = base / far;
+    },
     // from: 지금 화면 한가운데. 이미 밀고 있으면 민 자리에서 잇는다
     pan(from: Spot, dx: number, dz: number, p: PlaceId, [w, h] = dimsOf(p)): void {
       const c = free ?? from;

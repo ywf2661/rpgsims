@@ -1,13 +1,15 @@
 // 상자, 시간별 색, 가구. 실내와 마을이 같이 쓴다
 import * as T from 'three';
 import type { Kind } from '../data/furniture';
+import { ITEMS, type Item } from '../data/decor';
+import { homeItems } from '../sim/home';
 import type { PlaceId } from '../data/places';
 import { center, hour, type Furn, type World } from '../sim/world';
 import type { Models } from './models';
 
 export type Stage = { root: T.Group; key?: string; update(w: World, me: { x: number; z: number } | null, dt: number): void }; // key: 이것이 바뀌면 다시 만든다(내 집)
 // 내 집의 단계와 모양. 바뀌면 방과 바깥 집을 다시 만든다
-export const homeKey = (w: World) => `${w.home.tier}:${w.hero?.house ?? 0}`;
+export const homeKey = (w: World) => `${w.home.tier}:${w.hero?.house ?? 0}:${w.home.wall}:${w.home.floor}:${JSON.stringify(homeItems(w))}`;
 export const color = (c: number) => new T.MeshLambertMaterial({ color: c });
 export function box(w: number, h: number, d: number, x: number, y: number, z: number, m: T.Material, p: T.Object3D): T.Mesh {
   const b = new T.Mesh(new T.BoxGeometry(w, h, d), m);
@@ -111,6 +113,7 @@ export function buildFurniture(m: Models, root: T.Group, furn: Furn[], place: Pl
     },
     plot() {}, // field.ts가 자라는 만큼 그린다
     house() {}, // village.ts가 지은 만큼 그린다
+    deco() {}, // 물건 그림(ITEMS의 look)은 아래에서
     // 곳간: 땅에서 띄운 판자 창고
     barn(g) {
       for (const x of [-0.75, 0.75]) for (const z of [-0.8, 0.35]) box(0.22, 0.25, 0.22, x, 0.12, z, stone, g);
@@ -131,10 +134,39 @@ export function buildFurniture(m: Models, root: T.Group, furn: Furn[], place: Pl
       for (const [x, y, r] of [[-0.55, 1.5, 0.05], [0, 1.3, -0.06], [0.5, 1.5, 0.08], [0.45, 1.05, -0.04]]) { const n = box(0.36, 0.42, 0.02, x, y, 0.06, paper, g); n.rotation.z = r; n.castShadow = false; }
     },
   };
+  // ── 내 집 물건 ── 표(ITEMS)의 look을 놓는다. 그 밖은 종류의 그림에 덧붙인다
+  const EXTRA: Record<string, (g: T.Group) => void> = {
+    canopy(g) { // 기둥 넷과 천 덮개
+      for (const x of [-0.9, 0.9]) for (const z of [-1.4, 1.4]) box(0.09, 2.1, 0.09, x, 1.05, z, dark, g);
+      box(1.95, 0.06, 2.95, 0, 2.12, 0, color(0xb04a4a), g);
+      for (const x of [-0.95, 0.95]) box(0.04, 0.45, 2.95, x, 1.88, 0, color(0xb04a4a), g);
+    },
+    carved: (g) => g.add(p('CandleStick', -0.6, 0.82, -0.1), p('CandleStick', 0.6, 0.82, 0.1)),
+    hearth(g) { // 돌을 높이 쌓고 장작 상자
+      for (let i = 0; i < 9; i++) { const a = (i / 9) * Math.PI * 2; box(0.34, 0.26, 0.26, Math.sin(a) * 0.72, 0.42, Math.cos(a) * 0.72, stone, g).rotation.y = a + 0.3; }
+      g.add(p('Crate_Wooden', 0.75, 0, -0.75, 0.3, 0.45));
+    },
+    kitchen: (g) => g.add(p('Shelf_Small_Bottles', 0, 1.3, -0.95, 0, 0.9), p('Pot_1', -0.75, 0, 0.7, 0.4, 1.1), p('Barrel', 0.8, 0, -0.75, 0, 0.5)),
+  };
+  function item(g: T.Group, f: Furn): void {
+    const k = f.item!;
+    const it: Item = ITEMS[k];
+    if (it.sort === 'rug') return rug(g, it.w, it.d, it.tint ?? 0x996644, k === 'bigrug');
+    if (!it.look || it.kind === 'pot') BUILD[f.kind](g, f);
+    for (const [n, x, y, z, r, s] of it.look ?? []) g.add(p(n, x, y, z, r, s));
+    EXTRA[k]?.(g);
+    if (k.startsWith('plant_')) { // 잎과 꽃
+      const leaf = new T.Mesh(new T.ConeGeometry(0.2, 0.45, 7), color(0x4f8a3a));
+      leaf.position.y = 0.75;
+      g.add(leaf);
+      for (let i = 0; i < 3; i++) { const b = new T.Mesh(new T.SphereGeometry(0.07, 8, 6), color(it.tint!)); b.position.set(Math.sin(i * 2.1) * 0.12, 0.9 + i * 0.05, Math.cos(i * 2.1) * 0.12); g.add(b); }
+    } else if (it.tint) g.traverse((o) => { if (o instanceof T.Mesh && !(o.material instanceof T.MeshBasicMaterial)) { o.material = (o.material as T.MeshLambertMaterial).clone(); (o.material as T.MeshLambertMaterial).color.multiply(new T.Color(it.tint)); } });
+  }
   for (const f of furn) {
     if (f.place !== place) continue;
     const g = new T.Group();
-    BUILD[f.kind](g, f);
+    if (f.item) item(g, f);
+    else BUILD[f.kind](g, f);
     const [x, z] = center(f);
     g.position.set(x, 0, z);
     g.rotation.y = (f.r * Math.PI) / 2;
@@ -142,5 +174,26 @@ export function buildFurniture(m: Models, root: T.Group, furn: Furn[], place: Pl
     root.add(g);
   }
   return flames;
+}
+// 깔개: 얇은 판에 줄무늬, 큰 것은 원판에 테두리
+function rug(g: T.Group, w: number, d: number, c: number, round: boolean): void {
+  const base = new T.Color(c);
+  const hex = (k: number) => `#${base.clone().multiplyScalar(k).getHexString()}`;
+  const map = canvas(128, 128, (x) => {
+    x.fillStyle = hex(1);
+    x.fillRect(0, 0, 128, 128);
+    x.strokeStyle = hex(0.6);
+    x.lineWidth = 6;
+    if (round) { for (const r of [58, 44]) { x.beginPath(); x.arc(64, 64, r, 0, Math.PI * 2); x.stroke(); } return; }
+    x.strokeRect(8, 8, 112, 112);
+    x.fillStyle = hex(1.25);
+    for (const y of [36, 60, 84]) x.fillRect(16, y, 96, 8);
+  });
+  const m = new T.MeshLambertMaterial({ map });
+  const mesh = new T.Mesh(round ? new T.CircleGeometry(Math.min(w, d) / 2 - 0.1, 32) : new T.PlaneGeometry(w - 0.2, d - 0.2), m);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.y = 0.015;
+  mesh.receiveShadow = true;
+  g.add(mesh);
 }
 export const flicker = (flames: T.Mesh[]) => flames.forEach((f, i) => f.scale.set(1, 0.8 + Math.sin(performance.now() / 110 + i * 2) * 0.3, 1));

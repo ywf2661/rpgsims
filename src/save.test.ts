@@ -6,6 +6,8 @@ import { order } from './sim/orders';
 import { run, until } from './sim/testkit';
 import { newEvents } from './sim/event';
 import { createWorld, grid, me, type World } from './sim/world';
+import { furnish, homeItems } from './sim/home';
+import { FIRST } from './data/decor';
 
 const hero: Hero = { ...DRAFT, name: '<b>나', traits: ['kind', 'talky'], silver: 40 };
 const some = (): World => { const w = createWorld(4, hero); until(w, 3, 12); return w; };
@@ -168,13 +170,48 @@ test('재료는 저장되고, 표에 없는 재료는 버리고, 범위 밖은 �
 
 test('집 단계와 모양이 저장되고, 없는 예전 저장은 오두막과 첫 모양이다', () => {
   const w = some();
-  w.home = { tier: 2, build: 0 };
+  Object.assign(w.home, { tier: 2, build: 0 });
   w.hero!.house = 2;
   const b = decode(encode(w))!;
-  expect([b.home, b.hero!.house]).toEqual([{ tier: 2, build: 0 }, 2]);
+  expect([b.home, b.hero!.house]).toMatchObject([{ tier: 2, build: 0 }, 2]);
   const old = decode(bent((d) => { delete d.home; delete d.hero.house; }))!;
-  expect([old.home, old.hero!.house]).toEqual([{ tier: 1, build: 0 }, 0]);
+  expect([old.home, old.hero!.house]).toMatchObject([{ tier: 1, build: 0 }, 0]);
   expect(decode(bent((d) => { d.home = { tier: 4, build: 0 }; }))).toBeNull();
   expect(decode(bent((d) => { d.home = { tier: 1, build: d.day + 2 }; }))).toBeNull();
   expect(decode(bent((d) => { d.home = { tier: 1, build: 0, x: 1 }; }))).toBeNull();
+});
+
+const fresh = (): World => createWorld(4, hero);
+test('예전 저장(집에 tier와 build만)이 열리고 가구 셋이 원래 자리에 있다', () => {
+  const d = JSON.parse(encode(fresh())); d.home = { tier: 1, build: 0 };
+  const v = decode(JSON.stringify(d))!;
+  expect(v.home).toMatchObject({ bag: {}, wall: '', floor: '' });
+  expect(v.furn.filter((f) => f.place === 'home').map((f) => [f.item, f.x, f.z])).toEqual([['straw', 0, 0], ['pot', 5, 0], ['smalltable', 4, 4]]);
+});
+test('놓은 물건, 창고, 벽지가 저장을 오간다', () => {
+  const w = fresh(); w.home.tier = 2; w.home.bag = { crate: 2 }; w.home.wall = 'sage';
+  furnish(w, [...homeItems(w), { k: 'chest', place: 'home', x: 8, z: 6, r: 1 }]);
+  const v = decode(encode(w))!;
+  expect(homeItems(v)).toEqual(homeItems(w));
+  expect(v.home.bag).toEqual({ crate: 2 });
+  expect(v.home.wall).toBe('sage');
+});
+test('표에 없는 물건이 든 저장이 열리고 그 물건만 빠진다', () => {
+  const d = JSON.parse(encode(fresh()));
+  d.home.items.push({ k: 'dragon', place: 'home', x: 6, z: 5, r: 0 }); d.home.bag = { dragon: 1, crate: 1 };
+  const v = decode(JSON.stringify(d))!;
+  expect(homeItems(v).map((i) => i.k)).toEqual(FIRST);
+  expect(v.home.bag).toEqual({ crate: 1 });
+});
+test('침대가 빠진 배치는 처음 셋으로 돌아가고 나머지는 창고로 간다', () => {
+  const d = JSON.parse(encode(fresh()));
+  d.home.items = [{ k: 'pot', place: 'home', x: 5, z: 0, r: 0 }, { k: 'crate', place: 'home', x: 6, z: 5, r: 0 }];
+  const v = decode(JSON.stringify(d))!;
+  expect(homeItems(v).map((i) => i.k)).toEqual(FIRST);
+  expect(v.home.bag).toEqual({ pot: 1, crate: 1 });
+});
+test('방 밖 자리의 물건이 든 저장은 거절된다', () => {
+  const d = JSON.parse(encode(fresh()));
+  d.home.items.push({ k: 'crate', place: 'home', x: 16, z: 5, r: 0 });
+  expect(decode(JSON.stringify(d))).toBeNull();
 });

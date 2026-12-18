@@ -18,6 +18,8 @@ import { stock } from './kit';
 import { broach, excuse, offToday } from './errand';
 import { daily, growTown, toil } from './town';
 import { hammer, raiseHome } from './home';
+import { bedRate, cookRate, cozyTier } from './deco';
+import { COZY } from '../data/decor';
 import { flock, stir } from './event';
 import { evening } from './mishap';
 import { brawl, crew, mend } from './fight';
@@ -54,7 +56,8 @@ export function ticksFor(acc: number, dt: number, speed: number): [n: number, ac
   return [n, Math.max(0, acc)];
 }
 export { away } from './band';
-const wakeAt = (w: World, p: Person) => (has(w, p, 'easy') ? 8.5 : 7);
+// 나는 침대가 좋을수록 일찍 일어난다(7시 → 6시 반 → 6시)
+const wakeAt = (w: World, p: Person) => (has(w, p, 'easy') ? 8.5 : 7) - (p.id === 'me' ? (bedRate(w) - 1) * 2 : 0);
 const bedAt = (w: World, p: Person) => (has(w, p, 'timid') ? 20 : NIGHT) // 집에 들어갈 때;
 const cue = (w: World, p: Person, c: Cue) => say(p, pick(w, CUE[p.id][c]));
 
@@ -303,14 +306,15 @@ export function serve(w: World, p: Person, auto: boolean, f?: Furn): boolean {
         w.gold -= MEAL;
         if (auto) w.spent += MEAL;
       }
-      dine(w, p, inn ? 68 : 50);
+      if (inn) dine(w, p, 68);
+      else { const c = ours(p.place) ? cookRate(w) : 1; dine(w, p, 50 * c, c); } // 내 부엌이 좋을수록 배부르고 더 낫는다
     },
   });
 }
 const heal = (w: World, n: number) => { w.hp = Math.min(maxHp(w), w.hp + n); };
 // 그릇을 들고 식탁을 고른다. 자리가 없으면 서서 먹는다
-export function dine(w: World, p: Person, n: number): void {
-  const full = () => { p.food = Math.min(100, p.food + n); p.bowl = false; if (p.id === 'me') heal(w, maxHp(w) / 4); else if (w.mates[p.id]) setHp(w, p.id, hpOf(w, p.id) + maxHpOf(w, p.id) / 4); };
+export function dine(w: World, p: Person, n: number, cure = 1): void {
+  const full = () => { p.food = Math.min(100, p.food + n); p.bowl = false; if (p.id === 'me') heal(w, (maxHp(w) / 4) * cure); else if (w.mates[p.id]) setHp(w, p.id, hpOf(w, p.id) + (maxHpOf(w, p.id) / 4) * cure); };
   p.bowl = true;
   const s = seat(w, p, true);
   if (s && go(w, p, ...s, { anim: 'sit', eat: true, dur: 11, hold: 'bowl', done: full })) { p.seat = slot(...s); return; }
@@ -454,6 +458,12 @@ function bring(w: World, q: Person, m: Person): void {
   note(w, 'soup', q.id, { b: 'me' });
 }
 
+// 내 집에서 아침에 일어났다. 아늑하면 그날 욕구가 덜 준다
+function wakeHome(w: World): void {
+  w.home.rested = w.day;
+  const t = cozyTier(w);
+  if (t) log(w, `${COZY[t].name}에서 개운하게 일어났다.`, ['me']);
+}
 export function tick(w: World): void {
   if (w.plea || w.ask) return; // 답할 때까지 멈춘다
   const min = DT * pace(w);
@@ -478,13 +488,14 @@ export function tick(w: World): void {
     if (p.hidden) { comeOut(w, p); continue; }
     if (p !== my && min > DT * 3 && houseOf(p.id) && !asleep(p) && !wild(p.place) && (hour(w) >= bedAt(w, p) || hour(w) < wakeAt(w, p))) tuck(w, p);
     const bed = asleep(p);
-    const fade = (k: Need, n: number) => { p[k] = Math.max(0, Math.min(100, p[k] - min * n * (n > 0 && p.id === 'me' ? DRAIN[w.hero!.needs[k]] : 1))); };
+    const snug = p === my && w.home.rested === w.day ? COZY[cozyTier(w)].drain : 1; // 내 집에서 개운하게 일어난 날
+    const fade = (k: Need, n: number) => { p[k] = Math.max(0, Math.min(100, p[k] - min * n * (n > 0 && p.id === 'me' ? DRAIN[w.hero!.needs[k]] * (k === 'social' ? 1 : snug) : 1))); };
     fade('food', bed ? 0.014 : 0.07);
     fade('social', bed ? 0.016 : 0.08);
-    fade('sleep', bed ? -0.25 : 0.065);
+    fade('sleep', bed ? -0.25 * (p === my && ours(p.place) ? bedRate(w) : 1) : 0.065);
     if (bed && p === my) heal(w, min * maxHp(w) * 0.0025);
     const s = p.steps[0];
-    if (bed && s && 'bed' in s && s.dur === Infinity && hour(w) >= wakeAt(w, p) && (p === my ? p.sleep >= 100 && hour(w) < NIGHT : hour(w) < bedAt(w, p))) { s.left = 0; cue(w, p, 'morning'); }
+    if (bed && s && 'bed' in s && s.dur === Infinity && hour(w) >= wakeAt(w, p) && (p === my ? p.sleep >= 100 && hour(w) < NIGHT : hour(w) < bedAt(w, p))) { s.left = 0; cue(w, p, 'morning'); if (p === my && ours(p.place)) wakeHome(w); }
     if (bed && p === my && s && 'bed' in s && s.dur !== Infinity && w.hp >= maxHp(w)) s.left = 0; // 다 나으면 쉬다가 일어난다
     if (p === my && brawl(w, p)) continue;
     if (p !== my && w.fight?.side[p.id] && p.place === my?.place) continue; // 싸우는 동료는 brawl이 움직인다

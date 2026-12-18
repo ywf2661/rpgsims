@@ -2,11 +2,13 @@ import { expect, test } from 'vitest';
 import { DRAFT, type Hero } from '../data/hero';
 import { PLACES } from '../data/places';
 import { MATS } from '../data/mats';
-import { TIERS } from '../data/decor';
-import { BUILD, UPBED, builders, canCommission, commission, lacks, raiseHome, settle } from './home';
+import { ITEMS, TIERS, type ItemId } from '../data/decor';
+import { add, begin, finish, move } from './deco';
+import { BUILD, UPBED, builders, canCommission, commission, furnish, homeItems, lacks, raiseHome, settle } from './home';
 import { decode, encode } from '../save';
 import { alone, run, until, watch } from './testkit';
 import { asleep, travel } from './act';
+import { findPath } from './path';
 import { atlas } from './orders';
 import { createWorld, grid, me, pk, rel, sizeOf, type World } from './world';
 
@@ -43,7 +45,7 @@ test('돌집에는 다락으로 오르는 계단이 뒤 벽에 있어 그 칸을
 });
 
 // 나무집을 돌집으로 늘린 사흘째 낮
-const stone = (w: World) => { Object.assign(w, { t: 2 * 1440 + 13 * 60, day: 3 }); w.home = { tier: 2, build: 3 }; raiseHome(w); return w; };
+const stone = (w: World) => { Object.assign(w, { t: 2 * 1440 + 13 * 60, day: 3 }); Object.assign(w.home, { tier: 2, build: 3 }); raiseHome(w); return w; };
 const bedOf = (w: World) => w.furn.find((f) => f.kind === 'bed' && (f.place === 'home' || f.place === 'upstairs'))!;
 test('돌집이 되면 침대가 2층 침실로 옮겨 가고, 저장을 열어도 그대로다', () => {
   const w = stone(world());
@@ -178,7 +180,7 @@ test('아무도 못 와도 집은 넓어진다', () => {
 test('짓는 날이 지난 저장은 열자마자 넓어진다', () => {
   const w = world();
   until(w, 3, 7);
-  w.home = { tier: 1, build: 2 };
+  Object.assign(w.home, { tier: 1, build: 2 });
   const b = decode(encode(w))!;
   expect([b.home.tier, b.home.build]).toEqual([2, 0]);
 });
@@ -194,4 +196,39 @@ test('집을 늘려도 28일 동안 갇히거나 멈추는 사람이 없다', ()
     expect(up > 0, `${seed}`).toBe(tier === 3); // 돌집이면 2층 침실을 쓴다
     expect(me(w)).toBeDefined();
   }
+});
+test('돌집이 되면 계단 칸의 물건과 남는 침대는 창고로 간다', () => {
+  const w = world(); w.home.tier = 2;
+  furnish(w, [...homeItems(w), { k: 'crate', place: 'home', x: 10, z: 0, r: 0 }, { k: 'woodbed', place: 'home', x: 8, z: 3, r: 0 }]);
+  w.home.tier = 3; settle(w);
+  expect(w.furn.filter((f) => f.kind === 'bed' && f.item).map((f) => f.place)).toEqual(['upstairs']);
+  expect(w.home.bag).toEqual({ crate: 1, woodbed: 1 });
+});
+test('무작위로 물건을 놓고 28일 돌려도 갇히거나 멈추는 사람이 없다', () => {
+  const w = world(7); w.home.tier = 3; settle(w); w.gold = 1e6;
+  let s = 7; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const ids = Object.keys(ITEMS) as ItemId[]; const d = begin(w);
+  for (let i = 0; i < 40; i++) { const f = add(w, d, ids[Math.floor(r() * ids.length)], r() < 0.7 ? 'home' : 'upstairs'); if (typeof f !== 'string') move(w, f, Math.floor(r() * 16), Math.floor(r() * 11), Math.floor(r() * 4)); }
+  expect(finish(w, d)).toBeNull();
+  expect(w.furn.filter((f) => f.item).length).toBeGreaterThan(20);
+  const { low, stuck } = watch(w, 28);
+  expect(stuck).toBeLessThan(30); expect(low).toBeLessThan(0.05);
+});
+const up = (items: (w: World) => ReturnType<typeof homeItems>) => { const w = world(); w.home.tier = 2; furnish(w, items(w)); w.home.tier = 3; settle(w); return w; };
+const swap = (w: World, k: ItemId, x: number, z: number) => homeItems(w).map((i) => (i.k === k ? { ...i, x, z } : i));
+test('계단 칸에 있던 침대도 돌집이 되면 2층으로 간다', () => {
+  const w = up((w) => swap(w, 'straw', 9, 0));
+  expect(w.furn.filter((f) => f.kind === 'bed' && f.item).map((f) => f.place)).toEqual(['upstairs']);
+});
+test('계단 칸에 있던 부엌은 1층의 다른 자리로 옮겨 간다', () => {
+  const w = up((w) => swap(w, 'pot', 9, 0));
+  const pots = w.furn.filter((f) => f.item === 'pot');
+  expect(pots.map((f) => f.place)).toEqual(['home']);
+  expect(pots[0].x < 8 || pots[0].z > 1).toBe(true);
+  expect(w.home.bag.pot ?? 0).toBe(0);
+});
+test('돌집이 되면 계단 문과 그 앞 칸을 막던 물건은 창고로 가서 2층에 오를 수 있다', () => {
+  const w = up((w) => [...homeItems(w), { k: 'chest', place: 'home', x: 8, z: 0, r: 0 }, { k: 'crate', place: 'home', x: 9, z: 1, r: 0 }]);
+  expect(w.home.bag).toEqual({ chest: 1, crate: 1 });
+  expect(findPath(grid(w, 'home'), [3, 0], [9, 0])).not.toBeNull();
 });
