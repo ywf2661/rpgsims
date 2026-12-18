@@ -6,7 +6,7 @@ import { FRIEND_REPLY, SAD_SCENES, SCENE, SCENES, TRAIT_SCENE, type Scene } from
 import { EVK } from './event';
 import { HUNGRY, TIRED } from './live';
 import { LINES, voiceOf } from './news';
-import { fact, has, hour, houseOf, pick, rnd, type Person, type World } from './world';
+import { fact, has, hour, houseOf, openShop, pick, rnd, type Person, type World } from './world';
 
 // 흔한 상황(곳, 때, 몸)은 사람마다 하루 한 번, 이만큼의 확률로 끼어든다. 늘 끼어들면 자기 말보다 많아진다
 export const COMMON = 1 / 3;
@@ -25,7 +25,7 @@ export function scenes(w: World, p: Person, q: Person): Scene[] {
     fixed: today(w, 'fixed'), built: today(w, 'built'), grew: today(w, 'grew'), wide: today(w, 'wide'), came: today(w, 'came') && w.came[p.id as Npc] !== w.day,
     moved: today(w, 'moved') && !today(w, `moved:${p.id}`),
     guest: isHouse(p.place) && houseOf(w, p.id) !== p.place,
-    field: p.place === 'farm', meal: p.place === 'tavern', out: wild(p.place),
+    field: p.place === 'farm', meal: p.place === 'tavern' || p.place === openShop(w, 'bakery'), out: wild(p.place),
     morning: h < 10, dusk: h >= 17 && h < 20, late: h >= 21,
     hungry: p.food < HUNGRY, sleepy: p.sleep < TIRED,
   };

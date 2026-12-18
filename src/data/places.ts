@@ -8,7 +8,9 @@ export const HOUSES: HouseId[] = ['house1', 'house2', 'house3'];
 export type NestId = 'nest1' | 'nest2' | 'nest3' | 'nest4' | 'nest5'; // 새 사람의 집. 집터(SITES)마다 하나
 export const NESTS: NestId[] = ['nest1', 'nest2', 'nest3', 'nest4', 'nest5'];
 export type Dwelling = HouseId | NestId; // 마을 사람이 들어가 사는 집
-export type PlaceId = 'home' | 'upstairs' | 'tavern' | 'village' | 'farm' | 'meadow' | 'cave1' | 'cave2' | Dwelling;
+export type ShopId = 'shop1' | 'shop2'; // 가게 안. 빈터(LOTS)마다 하나이고, 무엇이 있는지는 지은 가게(shops.ts)가 정한다
+export const SHOPS: ShopId[] = ['shop1', 'shop2'];
+export type PlaceId = 'home' | 'upstairs' | 'tavern' | 'village' | 'farm' | 'meadow' | 'cave1' | 'cave2' | Dwelling | ShopId;
 export type Exit = { to: PlaceId; cell: Cell; arrive: Cell; tier?: number }; // cell에서 나가면 to의 arrive에 선다. 바깥에서는 첫 길이 들어온 길이다. tier: 내 집이 이 단계가 되어야 열린다
 type Place = {
   name: string; w: number; h: number;
@@ -39,6 +41,10 @@ export const WIDE: Wide[] = [
 export const SITES: Cell[] = WIDE.flatMap((r) => r.sites); // 집터 다섯. 차례가 곧 새 집(NESTS)이다
 export const siteDoor = (i: number): Cell => [SITES[i][0] + 2, SITES[i][1] + 3]; // 집 앞 가운데
 // 새 사람의 집 안. 혼자 산다. 꾸밈은 사는 사람의 것(homes.ts의 NEST_HOMES)
+export const LOTS: Cell[] = [[17, 18], [23, 18]]; // 새 건물이 들어설 빈터. 4×3칸이다
+export const lotDoor = (i: number): Cell => [LOTS[i][0] + 2, LOTS[i][1] + 3]; // 가게 앞 가운데
+// 가게 안. 가구는 가게를 고를 때 들인다(town.ts의 raise)
+const shop = (i: number): Place => ({ name: '가게', w: 10, h: 8, solid: [], exits: [{ to: 'village', cell: [5, 0], arrive: lotDoor(i) }], furn: [] });
 const nest = (i: number): Place => ({
   name: '새 집', w: 10, h: 8, solid: [],
   exits: [{ to: 'village', cell: [5, 0], arrive: siteDoor(i) }],
@@ -64,7 +70,7 @@ export const PLACES: Record<PlaceId, Place> = {
   },
   village: {
     name: '마을', w: 40, h: 31, solid: [[2, 1, 7, 4], [11, 1, 4, 3], [17, 1, 4, 3], [22, 1, 4, 3], [2, 12, 5, 4]],
-    exits: [{ to: 'tavern', cell: [5, 5], arrive: [10, 0] }, { to: 'home', cell: [4, 16], arrive: [3, 0] }, { to: 'meadow', cell: [39, 10], arrive: [0, 10] }, { to: 'farm', cell: [0, 10], arrive: [15, 6] }, ...HOUSES.map((to, i): Exit => ({ to, cell: DOORS[i], arrive: [5, 0] })), ...NESTS.map((to, i): Exit => ({ to, cell: siteDoor(i), arrive: [5, 0] }))], // 새 집 문은 이사한 뒤에 열린다(act.ts의 route)
+    exits: [{ to: 'tavern', cell: [5, 5], arrive: [10, 0] }, { to: 'home', cell: [4, 16], arrive: [3, 0] }, { to: 'meadow', cell: [39, 10], arrive: [0, 10] }, { to: 'farm', cell: [0, 10], arrive: [15, 6] }, ...HOUSES.map((to, i): Exit => ({ to, cell: DOORS[i], arrive: [5, 0] })), ...NESTS.map((to, i): Exit => ({ to, cell: siteDoor(i), arrive: [5, 0] })), ...SHOPS.map((to, i): Exit => ({ to, cell: lotDoor(i), arrive: [5, 0] }))], // 새 집과 가게 문은 이사하거나 문을 연 뒤에 열린다(world.ts의 shut)
     furn: [['barn', 7, 6, 0], ['board', 9, 7, 0], ['stall', 15, 7, 0], ['stall', 20, 7, 0], ['bench', 13, 12, 0], ['bench', 13, 15, 2], ['dummy', 21, 13, 0], ['dummy', 24, 13, 0]],
   },
   // 뙈기 셋. 무엇이 자라는지는 w.farm에 있다
@@ -94,13 +100,14 @@ export const PLACES: Record<PlaceId, Place> = {
   house2: house('house2', [[0, 5, 1, 2], [9, 5, 1, 2]]),
   house3: house('house3', [[7, 0, 1, 1], [0, 4, 1, 1], [0, 6, 1, 1]]),
   nest1: nest(0), nest2: nest(1), nest3: nest(2), nest4: nest(3), nest5: nest(4),
+  shop1: shop(0), shop2: shop(1),
 };
 export type Wild = 'meadow' | 'cave1' | 'cave2';
 export const isNest = (p: PlaceId | null): p is NestId => NESTS.includes(p as NestId);
 export const isHouse = (p: PlaceId | null): p is Dwelling => HOUSES.includes(p as HouseId) || isNest(p);
-export const indoor = (p: PlaceId | null) => p === 'home' || p === 'upstairs' || p === 'tavern' || isHouse(p); // 인형의 집으로 그리는 실내
+export const isShop = (p: PlaceId | null): p is ShopId => SHOPS.includes(p as ShopId);
+export const indoor = (p: PlaceId | null) => p === 'home' || p === 'upstairs' || p === 'tavern' || isHouse(p) || isShop(p); // 인형의 집으로 그리는 실내
 export const wild = (p: PlaceId | null): p is Wild => p === 'meadow' || p === 'cave1' || p === 'cave2'; // 괴물이 사는 바깥
 export const CHEST: { place: 'cave1'; cell: Cell; stand: Cell } = { place: 'cave1', cell: [14, 15], stand: [14, 14] }; // stand: 여는 사람이 서는 칸
-export const LOTS: Cell[] = [[17, 18], [23, 18]]; // 새 건물이 들어설 빈터. 4×3칸이다
 export const GATE: Cell = [39, 10]; // 모험을 떠나고 돌아오는 길. 숲이 막혀 있어도 오솔길(TRAIL)로 닿는다
 

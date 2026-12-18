@@ -6,14 +6,15 @@ import { JOBS, type Hero, type Job, type Stat, type Trait } from '../data/hero';
 import { DEN, FOES, type FoeKind } from '../data/foes';
 import type { Mat } from '../data/mats';
 import { FIRST, ITEMS, TIERS, flat, type ItemId } from '../data/decor';
-import { DOORS, GATE, HOUSES, NESTS, PLACES, ROOM, TRAIL, WIDE, isNest, type Dwelling, type PlaceId, type Wild } from '../data/places';
+import { DOORS, GATE, HOUSES, NESTS, PLACES, ROOM, TRAIL, WIDE, isNest, isShop, SHOPS, type Dwelling, type PlaceId, type ShopId, type Wild } from '../data/places';
 import { HOMES, NEST_HOMES, PLAIN, type Home, type NestLook } from '../data/homes';
 import { QUIT, SULK } from '../data/lines';
 import type { Order } from './orders';
 import type { Wish } from './wish';
 import type { Arc } from './arc';
 import { newFarm, type Farm } from './farm';
-import { newTown, type Town } from './town';
+import { SHOP, newTown, type Build, type Built, type Town } from './town';
+import { SHOP_ROOMS } from '../data/shops';
 import { newEvents, type Events } from './event';
 import type { Cell, Grid } from './path';
 
@@ -131,9 +132,21 @@ export const houseOf = (w: World, id: Id): Dwelling | null => {
 export const ownerOf = (w: World, h: Dwelling): Npc | null => (Object.keys(w.nest) as Npc[]).find((id) => w.nest[id]!.in && NESTS[w.nest[id]!.site] === h) ?? null;
 // 그 집에 사는 사람(모험을 떠난 사람은 뺀다)
 export const residents = (w: World, h: Dwelling): Person[] => w.people.filter((p) => p.id !== 'me' && houseOf(w, p.id) === h && p.hidden !== 'away');
-// 밤에 들어가는 마을의 문. 집이 없는 새 사람은 주점 다락방(주점 문으로 들어간다)
-// ponytail: 다락방은 몇 명이든 들어간다. 여관 안이 생기면 거기로 나눈다
-export const homeOf = (w: World, id: Npc): Cell => { const h = houseOf(w, id); return h ? PLACES[h].exits[0].arrive : PLACES.village.exits.find((e) => e.to === 'tavern')!.cell; };
+// ── 가게 ──
+export const shopAt = (w: World, s: ShopId): Built | undefined => w.town.built[SHOPS.indexOf(s)];
+// 불에 그을린 빈터(town.ts의 burnt와 같다. 여기서는 event.ts를 부르지 않는다)
+const charred = (w: World, i: number) => w.ev.marks.some((m) => m.k === 'burnt' && m.until > w.t && m.lot === i);
+// 문을 열었고 그을리지 않은 그 가게의 안. 없으면 null
+export const openShop = (w: World, k: Build): ShopId | null => { const i = w.town.built.findIndex((b, n) => b.k === k && b.open && !charred(w, n)); return i < 0 ? null : SHOPS[i]; };
+// 닫힌 문: 사는 사람이 없는 새 집, 문을 열지 않았거나 그을린 가게
+export const shut = (w: World, to: PlaceId): boolean => (isNest(to) && !ownerOf(w, to)) || (isShop(to) && !(shopAt(w, to)?.open && !charred(w, SHOPS.indexOf(to))));
+// 집 없는 새 사람이 묵는 여관. 없으면 null(다락방)
+export const lodge = (w: World, id: Id): ShopId | null => (id !== 'me' && COMERS.includes(id as Npc) && !houseOf(w, id) ? openShop(w, 'inn') : null);
+// 밤에 들어가 침대에서 자는 곳
+export const bedIn = (w: World, id: Id): PlaceId | null => houseOf(w, id) ?? lodge(w, id);
+// 밤에 들어가는 마을의 문. 집도 여관도 없는 새 사람은 주점 다락방(주점 문으로 들어간다)
+// ponytail: 다락방은 몇 명이든 들어간다
+export const homeOf = (w: World, id: Npc): Cell => { const h = bedIn(w, id); return h ? PLACES[h].exits[0].arrive : PLACES.village.exits.find((e) => e.to === 'tavern')!.cell; };
 // 집 안의 꾸밈과 취미 자리. 새 집은 사는 사람의 것
 const nestLook = (w: World, h: Dwelling): NestLook => { const id = ownerOf(w, h); return (id && NEST_HOMES[id]) || PLAIN; };
 export function homeIn(w: World, h: Dwelling): Home & { solid?: NestLook['solid']; out?: NestLook['out'] } {
@@ -143,7 +156,7 @@ export function homeIn(w: World, h: Dwelling): Home & { solid?: NestLook['solid'
   return { ...n, name: placeName(w, h), spots: id ? { [id]: n.spot } : {} };
 }
 // 화면에 쓰는 장소 이름. 새 집은 「브람의 집」
-export const placeName = (w: World, p: PlaceId): string => { const id = isNest(p) && ownerOf(w, p); return id ? `${CAST[id].name}의 집` : PLACES[p].name; };
+export const placeName = (w: World, p: PlaceId): string => { const id = isNest(p) && ownerOf(w, p); const b = isShop(p) && shopAt(w, p); return id ? `${CAST[id].name}의 집` : b ? SHOP[b.k].name : PLACES[p].name; };
 // 첫날 저녁 무렵에 시작한다
 export function createWorld(seed = 7, hero: Hero | null = null): World {
   const w = bare(seed);
@@ -305,6 +318,8 @@ export function grid(w: World, place: PlaceId): Grid {
   const [sw, sh] = sizeOf(w, place);
   if (sw < P.w || sh < P.h) { block(sw, 0, P.w - sw, P.h); block(0, sh, sw, P.h - sh); }
   if (isNest(place)) for (const r of nestLook(w, place).solid) block(...r); // 사는 사람의 꾸밈
+  const b = isShop(place) && shopAt(w, place);
+  if (b) for (const r of SHOP_ROOMS[b.k].solid) block(...r); // 가게의 꾸밈
   if (place === 'village') {
     if (sw <= TRAIL[0]) blocked.fill(0, TRAIL[1] * P.w + TRAIL[0], TRAIL[1] * P.w + TRAIL[0] + TRAIL[2]); // 숲 사이 오솔길
     for (const r of WIDE.slice(0, opened(w))) block(...r.spot);
