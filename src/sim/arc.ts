@@ -2,8 +2,8 @@
 // 크게 싸움(feud): 싸운다 → 이튿날 착하거나 느긋한 쪽이 사과하거나, 아니면 서로 피한다. 내가 달랠 수도 있다
 // 붙어 다님(pal): 서로 곁에 가고, 한 사람이 다치면 다른 사람이 국을 들고 간다
 import type { Npc } from '../data/folk';
-import { PLACES, wild } from '../data/places';
-import { beside, stop, travel, walkTo } from './act';
+import { PLACES, isHouse, wild } from '../data/places';
+import { asleep, beside, stop, travel, walkTo } from './act';
 import { approach, busy, goHide } from './live';
 import { note, voiceOf, type Voice } from './news';
 import { J, bond, has, homeOf, hour, living, log, mate, nameOf, rel, rnd, say, type Id, type Person, type World } from './world';
@@ -141,7 +141,7 @@ export function pull(w: World, p: Person): Want[] {
   for (const x of w.arcs) {
     if (x.a !== id && x.b !== id) continue;
     const q = by(w, other(x, id));
-    if (q.hidden || wild(q.place)) continue;
+    if (q.hidden || asleep(q) || wild(q.place)) continue; // 자는 사람은 찾아가지 않는다
     const same = q.place === p.place;
     if (x.k === 'feud' && x.step === 'sorry' && (has(w, p, 'kind') || has(w, p, 'easy'))) {
       if (!same) want.push([40, '', () => travel(w, p, q.place)]);
@@ -149,7 +149,7 @@ export function pull(w: World, p: Person): Want[] {
     }
     if (x.k === 'feud' && x.step === 'shun' && same && dist(p, q) < SHY) want.push([70, '', () => shun(w, p, q)]);
     if (x.k === 'pal' && x.step !== 'done' && rel(w, x.a, x.b) >= KEEP) {
-      if (!same) want.push([55 + rnd(w) * 15, '', () => travel(w, p, q.place)]);
+      if (!same && !isHouse(q.place)) want.push([55 + rnd(w) * 15, '', () => travel(w, p, q.place)]); // 남의 집까지 쫓아가지는 않는다
       else if (dist(p, q) > 3 && !(q.last === 'pal' && q.steps[0]?.k === 'walk')) want.push( // 저쪽이 오고 있으면 기다린다
         [60 + rnd(w) * 15 + (dist(p, q) > 10 ? 20 : 0), 'pal', () => { const path = beside(w, p, q); if (!path) return false; p.steps.push({ k: 'walk', path }, { k: 'stay', anim: 'idle', dur: 1 }); return true; }]);
       else if (dist(p, q) <= 3 && q.steps[0]?.k === 'use') want.push([55 + rnd(w) * 10, 'pal', () => { p.steps.push({ k: 'stay', anim: 'idle', dur: 5, face: q }); return true; }]); // 저쪽이 무얼 하는 동안 곁에서 기다린다

@@ -209,7 +209,7 @@ test('상자를 연 날과 던전에 있는 것은 저장된다', () => {
 test('놔두면 동료와 함께일 때 던전에도 가고, 혼자서는 안 간다', () => {
   const visits = (mates: Npc[]) => {
     let n = 0;
-    for (let s = 1; s <= 4; s++) {
+    for (let s = 1; s <= 8; s++) { // 판마다 0~4번으로 들쭉날쭉해서 여덟 판을 합쳐 본다
       const w = createWorld(s, hero(['brave', 'hot']));
       w.lv = 3;
       w.party = mates;
@@ -227,7 +227,7 @@ test('놔두면 동료와 함께일 때 던전에도 가고, 혼자서는 안 �
     return n;
   };
   expect(visits([])).toBe(0);
-  expect(visits(['dorga', 'rowen'])).toBeGreaterThanOrEqual(3);
+  expect(visits(['dorga', 'rowen'])).toBeGreaterThanOrEqual(6);
 }, 60000);
 
 // ── 나들이에서 돌아오면 일지를 묶는다 ──

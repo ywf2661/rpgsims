@@ -3,7 +3,7 @@ import { CAST, type Npc } from '../data/folk';
 import type { Kind } from '../data/furniture';
 import type { Goal, Need } from '../data/hero';
 import { CUE, MINE, SOUP, TALK, THANK, type Cue } from '../data/lines';
-import { CHEST, GATE, PLACES, wild } from '../data/places';
+import { CHEST, GATE, PLACES, isHouse, wild } from '../data/places';
 import { meet, venture } from './band';
 import { note, topic } from './news';
 import { scene } from './scene';
@@ -21,7 +21,7 @@ import { evening } from './mishap';
 import { brawl, crew, mend } from './fight';
 import { next } from './orders';
 import { asleep, at, beside, find, go, near, seat, step, stop, travel, walkTo } from './act';
-import { DT, J, bond, dawn, has, homeOf, hour, log, maxHp, me, nameOf, of, pick, pk, rel, rnd, say, setHp, hpOf, maxHpOf, sheet, slot, spawn, stat, type Foe, type Furn, type Person, type Tone, type World } from './world';
+import { DT, J, bond, dawn, has, homeOf, houseOf, hour, log, maxHp, me, nameOf, of, pick, pk, rel, rnd, say, setHp, hpOf, maxHpOf, sheet, slot, spawn, stat, type Act, type Foe, type Furn, type Person, type Tone, type World } from './world';
 
 export const HUNGRY = 62; // 이 아래로 내려가면 먹을 생각을 한다
 export const TIRED = 25; // 이 아래로 내려가면 낮에도 집에 가서 눈을 붙인다
@@ -42,7 +42,7 @@ const DRAIN = { [-1]: 0.7, 0: 1, 1: 1.4 }; // 욕구가 주는 빠르기
 export function pace(w: World): number {
   if (w.call) return 3; // 누가 국을 들고 오는 동안은 천천히
   const m = me(w);
-  return (m ? asleep(m) : w.people.every((p) => p.hidden === 'home')) ? 36 : 3;
+  return (m ? asleep(m) : w.people.every((p) => p.hidden === 'home' || asleep(p))) ? 36 : 3;
 }
 // 지난 시간(초)만큼 돌릴 틱 수. 탭을 오래 떠났다 와도 밀린 시간이 몰아치지 않게 0.1초까지만 센다
 export function ticksFor(acc: number, dt: number, speed: number): [n: number, acc: number] {
@@ -61,7 +61,7 @@ type Want = [score: number, name: string, act: () => boolean];
 function decide(w: World, p: Person): void {
   const h = hour(w);
   if (h >= bedAt(w, p) || h < wakeAt(w, p)) {
-    if (p.id !== 'me') { goHide(w, p, 'home'); return; }
+    if (p.id !== 'me') { if (!bedtime(w, p)) p.steps.push({ k: 'stay', anim: 'idle', dur: 2 }); return; }
     if (p.place !== 'home') { travel(w, p, 'home'); return; }
     if ((h >= NIGHT || h < wakeAt(w, p)) && sleep(w, p)) return;
   }
@@ -89,7 +89,7 @@ function wants(w: World, p: Person): Want[] {
   if (p.id === 'me' && w.hp < maxHp(w) / 3 && p.sleep < 90) want.push([60, '', () => (p.place === 'home' ? sleep(w, p) : travel(w, p, 'home'))]);
   if (hungry) want.push([(100 - p.food) * 1.25, '', () => eat(w, p)]);
   if (p.id === 'me' && w.hurt && w.hp < maxHp(w)) want.push([70, '', () => (p.place === 'home' ? rest(w, p) : travel(w, p, 'home'))]); // 다치면 체력이 다 찰 때까지 집에서 쉰다
-  else if (p.place === 'home' && h < bedAt(w, p) && !hungry) want.push([50, '', () => travel(w, p, 'village')]);
+  else if ((p.place === 'home' || isHouse(p.place)) && h < bedAt(w, p) && !hungry) want.push([50, '', () => travel(w, p, 'village')]);
   if (p.place === 'tavern' && h < 17 && !hungry) want.push([50, '', () => travel(w, p, 'village')]);
   if (p.place === 'village') {
     if (h >= 17) want.push([45 + rnd(w) * 20, '', () => travel(w, p, 'tavern')]);
@@ -132,6 +132,8 @@ function follow(w: World, p: Person): boolean {
 function strayed(w: World, p: Person): boolean {
   const m = me(w)!;
   const s = p.steps[0];
+  const h = hour(w);
+  if (h >= bedAt(w, p) || h < wakeAt(w, p)) return false; // 잘 때는 따라오지 않고 집에 간다
   if (!s || p.steps.some((x) => x.k === 'do') || (s.k === 'use' && s.eat) || p.bowl) return false;
   if (p.place !== camp(m)) return !needy(p, camp(m));
   return p.place === m.place && s.k !== 'walk' && !m.on && Math.hypot(p.x - m.x, p.z - m.z) > CLOSE + 1.5;
@@ -197,6 +199,31 @@ export function work(w: World, p: Person, f?: Furn): boolean {
   });
 }
 
+// 잘 때가 된 마을 사람: 집이 있으면 들어가서 자기 침대에 눕는다. 자고 나면 동료는 다 낫는다. 집이 없는 새 사람은 다락방으로 사라진다
+export function bedtime(w: World, p: Person): boolean {
+  const h = houseOf(p.id);
+  if (!h) { goHide(w, p, 'home'); return true; }
+  if (p.place !== h) return travel(w, p, h);
+  const s = find(w, h, 'bed')[0];
+  if (!s) return false;
+  const act: Act = { anim: 'lay', dur: Infinity, bed: true, done() {
+    Object.assign(p, { food: 100, sleep: 100, social: 70 }); // 아침을 먹고 개운하게 일어난다(숨어서 자던 때와 같다)
+    if (pace(w) > 3) { const [x, z] = PLACES[h].exits[0].arrive; Object.assign(p, { place: 'village', x: x + 0.5, z: z + 0.5 }); } // 아무도 못 보면 바로 문밖에 선다(tuck의 반대)
+    const o = p.id === 'me' ? undefined : w.mates[p.id];
+    if (o && !o.hurt) setHp(w, p.id, maxHpOf(w, p.id));
+  } };
+  if (pace(w) > 3) { s[0].by[s[1]] = p.id; p.steps.push({ k: 'use', f: s[0], i: s[1], ...act }); return true; } // 아래 tuck
+  return go(w, p, ...s, act);
+}
+// 내가 자는 동안(시간이 36배로 간다)은 아무도 못 보니, 잘 때가 된 사람은 걷지 않고 바로 자기 침대에 눕는다
+// 걸으면 마을을 건너는 데 게임 시간으로 몇 시간이 걸려 새벽까지 길에 있다
+function tuck(w: World, p: Person): void {
+  const h = houseOf(p.id)!;
+  stop(w, p);
+  const [x, z] = PLACES[h].exits[0].cell;
+  Object.assign(p, { place: h, x: x + 0.5, z: z + 0.5 });
+  bedtime(w, p);
+}
 export function sleep(w: World, p: Person): boolean {
   const s = find(w, p.place, 'bed')[0];
   return !!s && go(w, p, ...s, { anim: 'lay', dur: Infinity, bed: true });
@@ -279,7 +306,7 @@ function comeOut(w: World, p: Person): void {
 export const busy = (q: Person) => !!q.steps[0] && 'mins' in q.steps[0] && !!q.steps[0].mins;
 export const metLately = (w: World, p: Person, q: Person) => w.t - (w.met[pk(p.id, q.id)] ?? -Infinity) < CHAT_GAP;
 function visit(w: World, p: Person): boolean {
-  const qs = near(w, p, 12).filter((q) => !busy(q) && !metLately(w, p, q) && rel(w, p.id, q.id) > -30);
+  const qs = near(w, p, 12).filter((q) => !busy(q) && !asleep(q) && !metLately(w, p, q) && rel(w, p.id, q.id) > -30);
   if (!qs.length) return false;
   const q = pick(w, qs);
   return approach(w, p, q, () => (p.id === 'me' ? greet(w, p, q) : chat(w, p, q, warmth(w, p))));
@@ -400,6 +427,7 @@ export function tick(w: World): void {
     }
     p.talkT -= DT;
     if (p.hidden) { comeOut(w, p); continue; }
+    if (p !== my && min > DT * 3 && houseOf(p.id) && !asleep(p) && !wild(p.place) && (hour(w) >= bedAt(w, p) || hour(w) < wakeAt(w, p))) tuck(w, p);
     const bed = asleep(p);
     const fade = (k: Need, n: number) => { p[k] = Math.max(0, Math.min(100, p[k] - min * n * (n > 0 && p.id === 'me' ? DRAIN[w.hero!.needs[k]] : 1))); };
     fade('food', bed ? 0.014 : 0.07);
@@ -407,7 +435,7 @@ export function tick(w: World): void {
     fade('sleep', bed ? -0.25 : 0.065);
     if (bed && p === my) heal(w, min * maxHp(w) * 0.0025);
     const s = p.steps[0];
-    if (bed && s && 'bed' in s && s.dur === Infinity && p.sleep >= 100 && hour(w) >= wakeAt(w, p) && hour(w) < NIGHT) { s.left = 0; cue(w, p, 'morning'); }
+    if (bed && s && 'bed' in s && s.dur === Infinity && hour(w) >= wakeAt(w, p) && (p === my ? p.sleep >= 100 && hour(w) < NIGHT : hour(w) < bedAt(w, p))) { s.left = 0; cue(w, p, 'morning'); }
     if (bed && p === my && s && 'bed' in s && s.dur !== Infinity && w.hp >= maxHp(w)) s.left = 0; // 다 나으면 쉬다가 일어난다
     if (p === my && brawl(w, p)) continue;
     if (p !== my && w.fight?.side[p.id] && p.place === my?.place) continue; // 싸우는 동료는 brawl이 움직인다

@@ -4,7 +4,7 @@ import { FOLK, type Npc } from '../data/folk';
 import { DRAFT, type Hero } from '../data/hero';
 import type { PlaceId } from '../data/places';
 import { decode, encode } from '../save';
-import { stop } from './act';
+import { asleep, stop } from './act';
 import { settle } from './deal';
 import { sit } from './live';
 import { cancel, order } from './orders';
@@ -53,7 +53,7 @@ test('기분: 낮에 나쁜 사람과 좋은 사람이 저마다 20~35%다', () 
     watch(w, 14, undefined, () => {
       if (k++ % 50 || hour(w) < 8 || hour(w) > 22) return;
       for (const p of w.people) {
-        if (p.id === 'me' || p.hidden) continue;
+        if (p.id === 'me' || p.hidden || asleep(p)) continue;
         const v = mood(w, p.id as Npc).v;
         n.all++;
         if (v < 0) n.bad++;
