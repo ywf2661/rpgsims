@@ -3,8 +3,8 @@ import { ALL, COMERS, type Npc } from './data/folk';
 import { CROPS } from './data/crops';
 import { FOES } from './data/foes';
 import { MATS } from './data/mats';
-import { TIERS } from './data/decor';
-import { raiseHome, settle } from './sim/home';
+import { FLOORS, ITEMS, TIERS, WALLS, isItem } from './data/decor';
+import { furnish, homeItems, raiseHome, settle, type Placed } from './sim/home';
 import { JOBS, STATS, isHero, type Job } from './data/hero';
 import { fixLook } from './data/looks';
 import { PLACES, type PlaceId } from './data/places';
@@ -27,12 +27,15 @@ const IDS: Id[] = [...ALL, 'me'];
 export function encode(w: World): string {
   return JSON.stringify({
     v: VERSION, seed: w.seed, t: w.t, day: w.day, hero: w.hero, closet: w.closet, gold: w.gold, spent: w.spent, rel: w.rel, log: w.log, told: w.told, met: w.met,
-    hp: w.hp, lv: w.lv, xp: w.xp, up: w.up, hurt: w.hurt, slain: w.slain, dawn: w.dawn, trip: w.trip, gear: w.gear, potion: w.potion, worn: w.worn, delve: w.delve, lunch: w.lunch, pack: w.pack, party: w.party, gift: w.gift, asked: w.asked, mates: w.mates, loot: w.loot, soup: w.soup, been: w.been, farm: w.farm, town: w.town, ev: w.ev, news: w.news, wish: w.wish, wished: w.wished, arcs: w.arcs, came: w.came, home: { tier: w.home.tier, build: w.home.build }, mats: w.mats,
+    hp: w.hp, lv: w.lv, xp: w.xp, up: w.up, hurt: w.hurt, slain: w.slain, dawn: w.dawn, trip: w.trip, gear: w.gear, potion: w.potion, worn: w.worn, delve: w.delve, lunch: w.lunch, pack: w.pack, party: w.party, gift: w.gift, asked: w.asked, mates: w.mates, loot: w.loot, soup: w.soup, been: w.been, farm: w.farm, town: w.town, ev: w.ev, news: w.news, wish: w.wish, wished: w.wished, arcs: w.arcs, came: w.came, home: { ...w.home, items: homeItems(w) }, mats: w.mats,
     people: w.people.map(({ id, place, x, z, hidden, food, sleep, social, jobs, treat }) => ({ id, place, x, z, hidden, food, sleep, social, jobs, treat })),
   });
 }
 
 type Raw = Record<string, unknown>;
+const HOME = ['tier', 'build', 'items', 'bag', 'wall', 'floor', 'rested'];
+// 창고에 둘 수 있는 것: 표에 있는 물건, 산 벽지와 바닥재
+const stocked = (k: string) => isItem(k) || (k.startsWith('wall:') && Object.hasOwn(WALLS, k.slice(5))) || (k.startsWith('floor:') && Object.hasOwn(FLOORS, k.slice(6)));
 const obj = (v: unknown): v is Raw => typeof v === 'object' && v !== null && !Array.isArray(v);
 const num = (v: unknown, lo: number, hi: number): v is number => typeof v === 'number' && v >= lo && v <= hi;
 const int = (v: unknown, lo: number, hi: number): v is number => num(v, lo, hi) && Number.isInteger(v);
@@ -119,9 +122,12 @@ export function decode(raw: string): World | null {
   const { came = {} } = d;
   if (!all(came, (k, v) => COMERS.includes(k as Npc) && int(v, 1, day))) return null;
 
-  // 내 집 단계가 생기기 전의 저장에는 없는 값
+  // 내 집 단계가 생기기 전의 저장에는 없는 값. 꾸미기가 생기기 전에는 tier와 build뿐이다
   const { home = { tier: 1, build: 0 } } = d;
-  if (!obj(home) || Object.keys(home).length !== 2 || !int(home.tier, 1, TIERS.length) || !int(home.build, 0, day + 1)) return null;
+  if (!obj(home) || !Object.keys(home).every((k) => HOME.includes(k)) || !int(home.tier, 1, TIERS.length) || !int(home.build, 0, day + 1)) return null;
+  const { items, bag = {}, wall = '', floor = '', rested = 0 } = home;
+  if (!obj(bag) || !Object.values(bag).every((v) => int(v, 0, 999)) || typeof wall !== 'string' || typeof floor !== 'string' || !int(rested, 0, day)) return null;
+  if (items !== undefined && (!Array.isArray(items) || !items.every((i) => obj(i) && (i.place === 'home' || i.place === 'upstairs') && int(i.r, 0, 3) && int(i.x, 0, PLACES[i.place].w - 1) && int(i.z, 0, PLACES[i.place].h - 1)))) return null;
 
   // 재료가 생기기 전의 저장에는 없는 값. 표에서 빠진 재료는 버린다
   const { mats = {} } = d;
@@ -149,7 +155,7 @@ export function decode(raw: string): World | null {
   const w = createWorld(1, d.hero);
   // 옷장이 생기기 전의 저장에는 없다. 모르는 옷은 버리고, 내 직업 옷과 입은 옷은 늘 있다
   w.closet = [...new Set([d.hero.job, ...(Array.isArray(d.closet) ? d.closet : []).filter((j): j is Job => Object.hasOwn(JOBS, String(j))), d.hero.outfit])];
-  Object.assign(w, { seed: d.seed, t, day, gold: d.gold, spent: d.spent, rel: d.rel, log: d.log as Log[], told: d.told, met: d.met, lv, xp, up, hurt, slain, trip, gear, potion, worn, delve, lunch, pack, party, gift, asked, mates, loot, soup, been: [...new Set([...been, 'farm'])], farm: farm as Farm, town: town as Town, ev: { ...ev, on }, news: news as News[], wish: wish as Partial<Record<Npc, Wish>>, wished: wished as Partial<Record<Npc, number>>, arcs: arcs as Arc[], came: came as Partial<Record<Npc, number>>, home: { bag: {}, wall: '', floor: '', rested: 0, ...home } as World['home'], mats: Object.fromEntries(Object.entries(mats).filter(([k]) => Object.hasOwn(MATS, k))) });
+  Object.assign(w, { seed: d.seed, t, day, gold: d.gold, spent: d.spent, rel: d.rel, log: d.log as Log[], told: d.told, met: d.met, lv, xp, up, hurt, slain, trip, gear, potion, worn, delve, lunch, pack, party, gift, asked, mates, loot, soup, been: [...new Set([...been, 'farm'])], farm: farm as Farm, town: town as Town, ev: { ...ev, on }, news: news as News[], wish: wish as Partial<Record<Npc, Wish>>, wished: wished as Partial<Record<Npc, number>>, arcs: arcs as Arc[], came: came as Partial<Record<Npc, number>>, home: { tier: home.tier, build: home.build, bag: Object.fromEntries(Object.entries(bag).filter(([k]) => stocked(k))) as Record<string, number>, wall: Object.hasOwn(WALLS, wall) ? wall : '', floor: Object.hasOwn(FLOORS, floor) ? floor : '', rested }, mats: Object.fromEntries(Object.entries(mats).filter(([k]) => Object.hasOwn(MATS, k))) });
   w.dawn = sun ?? dawn(w);
   if (hp !== undefined && !num(hp, 0, maxHp(w))) return null;
   w.hp = hp ?? maxHp(w);
@@ -166,6 +172,11 @@ export function decode(raw: string): World | null {
   }
   if (people.length !== living(w).length + 1 || people.some((p) => p.id !== 'me' && !living(w).includes(p.id))) return null; // 사는 사람과 나, 빠짐없이
   w.people = people;
+  if (items) { // 표에서 빠진 물건은 버린다. 침대나 부엌이 없으면 처음 셋으로 두고 나머지는 창고에
+    let keep = (items as Placed[]).filter((i) => isItem(i.k));
+    if (!keep.some((i) => ITEMS[i.k].sort === 'bed') || !keep.some((i) => ITEMS[i.k].sort === 'kitchen')) { for (const i of keep) w.home.bag[i.k] = (w.home.bag[i.k] ?? 0) + 1; keep = homeItems(w); }
+    furnish(w, keep);
+  }
   settle(w); // 돌집이면 침대는 2층에
   raiseHome(w); // 집 짓는 날이 지나간 저장
   if (d.farm === undefined) log(w, '마을 서쪽에 내 밭이 생겼다.', ['me'], 1); // 밭이 없던 때의 저장

@@ -3,7 +3,7 @@ import { DRAFT, type Hero } from '../data/hero';
 import { PLACES } from '../data/places';
 import { MATS } from '../data/mats';
 import { TIERS } from '../data/decor';
-import { BUILD, UPBED, builders, canCommission, commission, lacks, raiseHome, settle } from './home';
+import { BUILD, UPBED, builders, canCommission, commission, furnish, homeItems, lacks, raiseHome, settle } from './home';
 import { decode, encode } from '../save';
 import { alone, run, until, watch } from './testkit';
 import { asleep, travel } from './act';
@@ -194,4 +194,11 @@ test('집을 늘려도 28일 동안 갇히거나 멈추는 사람이 없다', ()
     expect(up > 0, `${seed}`).toBe(tier === 3); // 돌집이면 2층 침실을 쓴다
     expect(me(w)).toBeDefined();
   }
+});
+test('돌집이 되면 계단 칸의 물건과 남는 침대는 창고로 간다', () => {
+  const w = world(); w.home.tier = 2;
+  furnish(w, [...homeItems(w), { k: 'crate', place: 'home', x: 10, z: 0, r: 0 }, { k: 'woodbed', place: 'home', x: 8, z: 3, r: 0 }]);
+  w.home.tier = 3; settle(w);
+  expect(w.furn.filter((f) => f.kind === 'bed' && f.item).map((f) => f.place)).toEqual(['upstairs']);
+  expect(w.home.bag).toEqual({ crate: 1, woodbed: 1 });
 });
