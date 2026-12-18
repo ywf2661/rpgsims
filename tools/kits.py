@@ -13,9 +13,9 @@ d = json.load(open(OUT, encoding='utf8'))
 HEADS = d['heads']  # 옷마다 머리 상자(머리카락까지). 모자는 이것에 맞춰 얹는다
 
 PAL = ['#5a3a22', '#38241a', '#4a4e55', '#4f3a28', '#2a1e16', '#8a6a44', '#7a8088', '#1e1e22',  # 화면이 사람을 1.75배 밝게 그려서 어둡게 둔다
-       '#ffffff', '#aca69a', '#6a1e1a', '#2c4a26', '#46682a', '#8a7442', '#4e3c2c', '#7a6a58', '#7a5a22', '#26345e', '#5e5650', '#3a2c4a']
+       '#ffffff', '#aca69a', '#6a1e1a', '#2c4a26', '#46682a', '#8a7442', '#4e3c2c', '#7a6a58', '#7a5a22', '#26345e', '#5e5650', '#3a2c4a', '#c8c8c8']
 C = {k: i for i, k in enumerate(['leather', 'dark', 'iron', 'wood', 'beard', 'tan', 'steel', 'black',  # 가죽, 짙은 가죽, 쇠, 나무, 수염, 밝은 가죽, 밝은 쇠, 검은 쇠
-                                 'skin', 'cream', 'red', 'green', 'leaf', 'straw', 'fur', 'pale', 'brass', 'blue', 'grey', 'plum'])}  # skin은 흰 칸(화면이 피부색을 곱한다), 흰 천, 빨강, 초록, 잎, 짚, 털, 옅은 털, 놋쇠, 파랑, 회색, 자주
+                                 'skin', 'cream', 'red', 'green', 'leaf', 'straw', 'fur', 'pale', 'brass', 'blue', 'grey', 'plum', 'hair'])}  # skin은 흰 칸(화면이 피부색을 곱한다), 흰 천, 빨강, 초록, 잎, 짚, 털, 옅은 털, 놋쇠, 파랑, 회색, 자주, hair는 옅은 회색 칸(화면이 머리색을 곱한다)
 CELL = 32
 
 def png(path_rows, w, h):  # 팔레트 그림(RGB)을 PNG 바이트로
@@ -82,6 +82,64 @@ def skirt_w(p):  # 위는 엉덩이, 아래로 갈수록 두 허벅지에 반씩
     t = max(0, min(1, (1.30 - p.z) / 0.55))
     return {'Hips': 1 - t, 'UpperLeg.L': t / 2, 'UpperLeg.R': t / 2}
 
+# ── 수염: 원래 머리 부품의 턱수염은 빼고(trim) 사람마다 다른 모양을 단다. 흰 칸이라 화면이 머리색을 곱한다 ──
+# 수도승 머리 부품의 좌표로 그리고 옷의 머리 상자에 맞춰 옮긴다(skinGeo가 머리 부품을 옮기는 것과 같다)
+def fit(model):
+    (a0, a1), (b0, b1) = HEADS['Monk'], HEADS[model]
+    return lambda p: tuple((p[i] - a0[i]) * (b1[i] - b0[i]) / (a1[i] - a0[i]) + b0[i] for i in range(3))
+
+def jaw(P, top, bot, th, n=8, cy=-0.02, rx=0.33, ry=0.31):  # 턱을 두르는 수염. top·bot: 앞일수록 1인 s에 따른 위아래 높이
+    T = []
+    for k in range(n):
+        ts = [math.radians(200 + 140 * (k + e) / n) for e in (0, 1)]
+        ring_ = lambda t, r: (math.cos(t) * (rx + r), cy + math.sin(t) * (ry + r))
+        q = []
+        for z in (bot, top):
+            for (t, r) in ((ts[0], 0), (ts[1], 0), (ts[1], th), (ts[0], th)):
+                x, y = ring_(t, r); q.append(P((x, y, z(-math.sin(t)))))
+        T += prism(q, C['hair'], hd)
+    return T
+
+def spike(P, a, aw, ad, b, bw, bd):  # a에서 b로 가늘어지는 수염 가닥(가로 aw·bw, 앞뒤 ad·bd)
+    pts = [(c[0] + sx * w / 2, c[1] + sy * dd / 2, c[2]) for c, w, dd in ((a, aw, ad), (b, bw, bd)) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    return prism([P(q) for q in pts], C['hair'], hd)
+
+def bram_beard():  # 드워프 대장장이: 넓고 두툼한 수염에 땋은 가닥 둘
+    P = fit('Cleric')
+    F = jaw(P, lambda s: 2.62 - 0.36 * s, lambda s: 2.30 - 0.40 * s, 0.09)
+    F += spike(P, (0, -0.24, 2.22), 0.52, 0.26, (0, -0.26, 1.86), 0.36, 0.18)  # 앞자락
+    F += spike(P, (0, -0.39, 2.30), 0.46, 0.08, (0, -0.37, 2.20), 0.52, 0.10)  # 콧수염
+    for x in (-0.11, 0.11): F += spike(P, (x, -0.36, 1.90), 0.12, 0.10, (x * 0.9, -0.34, 1.40), 0.07, 0.07)  # 땋은 가닥
+    return F
+def bram_rings():  # 땋은 가닥의 쇠고리(머리색이 아니라 쇠 색)
+    P = fit('Cleric')
+    return sum((ring(P((x * 0.95, -0.35, z)), (0, 0, 1), 0.085, 0.085, 0.07, C['steel'], hd, n=6) for x in (-0.11, 0.11) for z in (1.72, 1.52)), [])
+
+def god_beard():  # 늙은 용병: 두 갈래로 길게 늘어진 수염과 처진 콧수염
+    P = fit('Warrior')
+    F = jaw(P, lambda s: 2.58 - 0.32 * s, lambda s: 2.28 - 0.18 * s, 0.06)
+    for x in (-1, 1):
+        F += spike(P, (x * 0.10, -0.26, 2.14), 0.22, 0.20, (x * 0.20, -0.30, 1.50), 0.04, 0.04)  # 두 갈래
+        F += spike(P, (x * 0.08, -0.38, 2.30), 0.18, 0.08, (x * 0.27, -0.34, 2.06), 0.05, 0.05)  # 처진 콧수염
+    return F
+
+def osk_beard():  # 늙은 요리사: 짧게 다듬은 둥근 턱수염과 크게 말린 콧수염
+    P = fit('Monk')
+    F = jaw(P, lambda s: 2.42 - 0.20 * s, lambda s: 2.26 - 0.16 * s, 0.05)
+    F += spike(P, (0, -0.30, 2.12), 0.30, 0.16, (0, -0.31, 2.02), 0.14, 0.10)  # 둥근 턱
+    for x in (-1, 1):
+        F += spike(P, (x * 0.05, -0.40, 2.31), 0.14, 0.12, (x * 0.24, -0.38, 2.24), 0.10, 0.10)  # 콧수염
+        F += spike(P, (x * 0.24, -0.38, 2.24), 0.10, 0.10, (x * 0.34, -0.34, 2.32), 0.04, 0.05)  # 말려 올라간 끝
+    return F
+
+def bern_beard():  # 길 위의 수행자: 덥수룩하게 짧은 수염
+    P = fit('Monk')
+    F = jaw(P, lambda s: 2.50 - 0.26 * s, lambda s: 2.34 - 0.16 * s, 0.03, n=10)
+    for k, x in enumerate((-0.24, -0.12, 0.0, 0.12, 0.24)):  # 삐죽한 아랫단
+        F += spike(P, (x, -0.33 + abs(x) * 0.5, 2.20 + abs(x) * 0.3), 0.10, 0.05, (x * 1.1, -0.33 + abs(x) * 0.5, 2.10 + abs(x) * 0.3 - 0.03 * (k % 2)), 0.02, 0.02)
+    F += spike(P, (0, -0.38, 2.29), 0.34, 0.05, (0, -0.37, 2.24), 0.38, 0.05)  # 짧은 콧수염
+    return F
+
 # ── 브람: 떠돌던 대장장이. 가죽 앞치마, 망치, 수염 ──
 def bram():
     B = []
@@ -104,7 +162,7 @@ def bram():
     K += bar(hi - ax * 0.13 - across * 0.24, hi - ax * 0.13 + across * 0.16, 0.26, 0.20, C['iron'], one('Torso'), side=tuple(ax))
     K += bar(hi - ax * 0.13 - across * 0.27, hi - ax * 0.13 - across * 0.24, 0.27, 0.21, C['steel'], one('Torso'), side=tuple(ax))
     K += bar((0.36, 0.0, 1.35), (-0.36, 0.30, 2.05), 0.06, 0.03, C['dark'], one('Torso'))  # 멜빵(가슴을 가로지른다)
-    return {'B': B, 'W': W, 'K': K}
+    return {'B': B + bram_rings(), 'W': W, 'K': K, 'F': bram_beard()}
 
 GX, GY, GZ = (arm.matrix_world @ arm.data.bones['Weapon.R'].head_local)  # 쥔 손. 쉬는 자세에서 쥔 도구는 앞(-y)으로 뻗는다
 hand = one('Weapon.R')
@@ -147,7 +205,7 @@ def osk():
     K = []  # 손에 쥔 국자
     K += box(GX - 0.03, GX + 0.03, GY - 0.78, GY + 0.12, GZ - 0.025, GZ + 0.025, C['wood'], hand)
     K += ring((GX, GY - 0.92, GZ - 0.14), (0, 0, 1), 0.09, 0.17, 0.14, C['steel'], hand, n=8)
-    return {'B': B, 'K': K}
+    return {'B': B, 'K': K, 'F': osk_beard()}
 
 # ── 테오: 기사가 되고 싶은 젊은이. 낡은 투구, 등에 나무 방패 ──
 def teo():
@@ -199,7 +257,7 @@ def god():
     K += prism([tuple(p) for p in (hi - ax * 0.24 + out * 0.04 - Vector((0, 0.03, 0)), hi - ax * 0.24 + out * 0.04 + Vector((0, 0.03, 0)), hi + out * 0.04 + Vector((0, 0.03, 0)), hi + out * 0.04 - Vector((0, 0.03, 0)),
                                          hi - ax * 0.36 + out * 0.32 - Vector((0, 0.012, 0)), hi - ax * 0.36 + out * 0.32 + Vector((0, 0.012, 0)), hi + ax * 0.10 + out * 0.32 + Vector((0, 0.012, 0)), hi + ax * 0.10 + out * 0.32 - Vector((0, 0.012, 0)))], C['steel'], one('Torso'))
     K += strap((-0.36, 0.0, 1.35), (0.36, 0.30, 2.05))
-    return {'B': B, 'W': A, 'K': K}
+    return {'B': B, 'W': A, 'K': K, 'F': god_beard()}
 
 # ── 모라: 떠돌이 장사꾼. 넓은 모자, 큰 등짐 ──
 def mora():
@@ -260,7 +318,7 @@ def bern():
     g, ax = Vector((GX, GY, GZ)), Vector((0.85, -0.5, 0)).normalized()  # 서 있을 때 거의 곧게 서도록 팔 쪽으로 눕힌다
     K += bar(g - ax * 0.9, g + ax * 1.0, 0.07, 0.07, C['wood'], hand)
     K += ring(g + ax * 1.0, ax, 0.05, 0.03, 0.10, C['dark'], hand, n=6)
-    return {'B': B, 'K': K}
+    return {'B': B, 'K': K, 'F': bern_beard()}
 
 KITS = {'bram': bram(), 'elf': elf(), 'rina': rina(), 'osk': osk(), 'teo': teo(), 'nia': nia(), 'god': god(), 'mora': mora(), 'isol': isol(), 'kail': kail(), 'bern': bern()}
 
@@ -277,8 +335,8 @@ def pack(tris):
 
 d['kits'] = {k: {t: pack(v) for t, v in parts.items()} for k, parts in KITS.items()}
 
-def beadless(model):  # 새 사람의 수도승 옷: 목에 건 염주(머리뼈에만 붙은 작은 덩어리들)를 뺀 삼각형 번호
-    raw = lambda k, t: array.array(t, base64.b64decode(d['chars'][model]['B'][k]))
+def trim(model, tag, drop, count):  # 새 사람에게서 뺄 덩어리(drop이 참인 것)를 뺀 삼각형 번호. 덩어리: 이어진 점들
+    raw = lambda k, t: array.array(t, base64.b64decode(d['chars'][model][tag][k]))
     P, Jn, Wt, I = raw(0, 'h'), raw(3, 'B'), raw(4, 'B'), raw(5, 'H')
     n = len(P) // 3; up = list(range(n)); seen = {}
     def root(x):
@@ -289,15 +347,16 @@ def beadless(model):  # 새 사람의 수도승 옷: 목에 건 염주(머리뼈
         if k in seen: up[root(v)] = root(seen[k])
         else: seen[k] = v
     for t in range(0, len(I), 3): up[root(I[t + 1])] = root(I[t]); up[root(I[t + 2])] = root(I[t])
-    size, head, low = {}, {}, {}
+    lump = {}  # 뿌리 → [점 수, 머리뼈에만 붙었나, 가장 낮은 z, 가장 높은 z]
     for v in range(n):
-        r = root(v); size[r] = size.get(r, 0) + 1
-        head[r] = head.get(r, True) and Jn[v * 4] == J['Head'] and Wt[v * 4] > 250
-        low[r] = low.get(r, True) and P[v * 3 + 2] < 2.2 * 8000
-    bead = {r for r in size if size[r] < 300 and head[r] and low[r]}
-    assert len(bead) == 10, len(bead)  # 염주 알 열
-    return b64(array.array('H', [x for t in range(0, len(I), 3) if root(I[t]) not in bead for x in I[t:t + 3]]))
-d['beadless'] = {'Monk': beadless('Monk')}
+        z = P[v * 3 + 2] / 8000; c = lump.setdefault(root(v), [0, True, z, z])
+        c[0] += 1; c[1] = c[1] and Jn[v * 4] == J['Head'] and Wt[v * 4] > 250; c[2] = min(c[2], z); c[3] = max(c[3], z)
+    gone = {r for r, c in lump.items() if drop(*c)}
+    assert len(gone) == count, (model, tag, len(gone))
+    return b64(array.array('H', [x for t in range(0, len(I), 3) if root(I[t]) not in gone for x in I[t:t + 3]]))
+beads = lambda size, head, lo, hi: size < 300 and head and hi < 2.2  # 목에 건 염주 알 열
+beard = lambda size, head, lo, hi: size >= 60 and lo < 2.45 and hi < 2.75  # 턱과 구레나룻(눈썹, 코, 머리카락은 남긴다)
+d['trim'] = {'MonkB': trim('Monk', 'B', beads, 10), 'MonkH': trim('Monk', 'H', beard, 28), 'WizardH': trim('Wizard', 'H', beard, 18)}  # 새 사람의 수도승 옷, 새 사람의 수염(꾸러미의 F로 바꾼다)
 rgb = [tuple(int(h[i:i + 2], 16) for i in (1, 3, 5)) for h in PAL]
 rows = [[c for x in range(len(PAL) * CELL) for c in rgb[x // CELL]] for _ in range(CELL // 2)]
 d['tex']['kit'] = 'data:image/png;base64,' + base64.b64encode(png(rows, len(PAL) * CELL, CELL // 2)).decode()
