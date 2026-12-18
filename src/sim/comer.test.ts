@@ -141,14 +141,13 @@ test('브람은 모험을 떠나지 않고, 무기나 대왕슬라임을 바라�
   expect(dealWhy(w, me(w)!, bram(w)!, 'ask')).toBe('마을 일을 하는 사람이라 함께 다니지 않아요.');
 });
 
-test('대장간은 원래 도르가가 맡고, 브람이 살면 브람이 맡아 거기서 일한다', () => {
+test('대장간은 원래 도르가가 맡고, 브람이 살면 브람이 맡아 대장간 안에서 일한다', () => {
   expect(keeper(createWorld(3, hero), 'smithy')).toBe('dorga');
   const w = lived();
   expect(keeper(w, 'smithy')).toBe('bram');
   w.ev.next = 1e8; // 불이 나서 이웃이 고치러 오는 날이 끼지 않게
   smithy(w);
-  const site = w.furn.find((f) => f.kind === 'house')!;
-  const at = (id: string) => w.people.filter((p) => p.id === id && !p.hidden && p.place === 'village' && p.anim === 'use' && Math.hypot(p.x - site.x - 2, p.z - site.z - 2) < 4).length;
+  const at = (id: string) => w.people.filter((p) => p.id === id && !p.hidden && p.place === 'shop1' && p.anim === 'use').length;
   let [b, d] = [0, 0];
   watch(w, w.day + 4, undefined, () => { b += at('bram'); d += at('dorga'); });
   expect(b).toBeGreaterThan(300);

@@ -158,8 +158,7 @@ test('준비 값은 도시락 6닢, 물약 15닢, 닳은 한 칸에 단계마다
   const w = town(22, true);
   expect(fixCost(w)).toBe(24);
   expect(bill(w, { lunch: 3, potion: 1, fix: true })).toEqual({ lunch: 18, potion: 15, fix: 24, sum: 57 });
-  w.town.built.push({ k: 'smithy', at: 0, open: true });
-  expect(fixCost(w)).toBe(12);
+  expect(fixCost(w, true)).toBe(12); // 대장간 안에서 고치면 절반
 });
 test('준비할 수 없는 까닭', () => {
   const w = town(23);

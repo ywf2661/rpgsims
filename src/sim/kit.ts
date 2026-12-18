@@ -1,7 +1,6 @@
 // 던전 준비: 장비 닳기, 물약, 도시락, 준비해서 사기
 import { CROPS } from '../data/crops';
 import { crops } from './farm';
-import { shop } from './town';
 import { pop } from './fight';
 import { go } from './act';
 import { DEN_LV, HUNGRY } from './live';
@@ -69,10 +68,19 @@ export function pack(w: World): void {
 // ── 준비해서 사기 ──
 const FIX = 4; // 닳은 한 칸을 고치는 값(단계마다)
 const crew = (w: World): Id[] => ['me', ...w.party];
-// 나와 동료의 닳은 장비를 모두 고치는 값. 대장간이 있으면 절반
-export function fixCost(w: World): number {
+// 나와 동료의 닳은 장비를 모두 고치는 값. half: 대장간 안에서 고치면 절반
+export function fixCost(w: World, half = false): number {
   const n = crew(w).reduce((a, id) => a + KS.reduce((b, k) => b + wornOf(w, id, k) * FIX * gearOf(w, id, k), 0), 0);
-  return shop(w, 'smithy') ? Math.ceil(n / 2) : n;
+  return half ? Math.ceil(n / 2) : n;
+}
+const mendAll = (w: World) => { for (const id of crew(w)) if (id === 'me') w.worn = { weapon: 0, armor: 0 }; else mate(w, id).worn = { weapon: 0, armor: 0 }; };
+// 대장간에서 나와 동료의 장비를 절반 값에 고친다
+export const mendWhy = (w: World): string | null => (!fixCost(w, true) ? '고칠 장비가 없어요.' : w.gold < fixCost(w, true) ? '은화가 모자라요.' : null);
+export function mend(w: World): void {
+  if (mendWhy(w)) return;
+  w.gold -= fixCost(w, true);
+  mendAll(w);
+  log(w, '대장간에서 장비를 고쳤다.', ['me'], 1);
 }
 export function bill(w: World, p: Pack): { lunch: number; potion: number; fix: number; sum: number } {
   const [lunch, potion, fix] = [p.lunch * LUNCH, p.potion * POTION, p.fix ? fixCost(w) : 0];
@@ -95,7 +103,7 @@ export function buy(w: World, p: Pack): void {
   w.gold -= bill(w, p).sum;
   w.lunch += p.lunch;
   w.potion += p.potion;
-  if (p.fix) for (const id of crew(w)) if (id === 'me') w.worn = { weapon: 0, armor: 0 }; else mate(w, id).worn = { weapon: 0, armor: 0 };
+  if (p.fix) mendAll(w);
   w.pack = { ...p };
   const items = [...(p.lunch ? [`도시락 ${COUNT[p.lunch - 1]} 개`] : []), ...(p.potion ? [`물약 ${COUNT[p.potion - 1]} 병`] : [])];
   log(w, items.length ? `시장에서 ${J(both(items), '을', '를')} 샀다.${p.fix ? ' 장비도 고쳤다.' : ''}` : '시장에서 장비를 고쳤다.', ['me'], 1);

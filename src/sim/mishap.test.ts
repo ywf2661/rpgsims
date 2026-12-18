@@ -252,9 +252,8 @@ test('불: 그을린 동안 좋은 점이 없고 메뉴에 이유가 보인다. 
   expect(shop(w, 'bakery')).toBe(false);
   expect(label(w, house(w))).toEqual(['빵집', '그을려서 쓸 수 없어요.']);
   w.farm.bag.wheat = 3;
-  const menu = choices(w, { f: house(w) });
-  expect(menu.length).toBeGreaterThan(0);
-  for (const c of menu) expect(c.why).toBe('그을려서 쓸 수 없어요.');
+  const menu = choices(w, { exit: 'shop1' }); // 가게 안에 들어갈 수 없다
+  expect(menu.map((c) => c.why)).toEqual(['그을려서 들어갈 수 없어요.']);
   w.t = burnt(w)!.until;
   run(w, 0.1);
   expect(shop(w, 'bakery')).toBe(true);

@@ -116,7 +116,7 @@ test('짓는 데 이틀 걸리고, 거들면 더 빨리 끝나고, 다 지으면
   expect(w.log.map((l) => l.text)).toContain('빵집이 문을 열었다. 로웬이 일을 맡았다.');
   expect(status(w).site).toBe('');
 });
-test('이웃들이 짓는 곳에서 망치질을 하고, 다 지으면 맡은 사람이 그 앞에서 일한다', () => {
+test('이웃들이 짓는 곳에서 망치질을 하고, 다 지으면 맡은 사람이 그 안에서 일한다', () => {
   const w = fresh(3);
   w.ev.next = 1e8; // 불이 나서 쉬는 날이 끼지 않게
   add(w, NEED[0]);
@@ -126,28 +126,32 @@ test('이웃들이 짓는 곳에서 망치질을 하고, 다 지으면 맡은 �
   const near = (id?: string) => w.people.filter((p) => p.id !== 'me' && (!id || p.id === id) && !p.hidden && p.place === 'village' && p.anim === 'use' && Math.hypot(p.x - site.x - 2, p.z - site.z - 2) < 4).length;
   let [hammer, shop] = [0, 0];
   watch(w, 2, undefined, () => { hammer += near(); });
-  watch(w, 8, undefined, () => { if (w.town.built[0].open) shop += near('miren'); });
+  watch(w, 8, undefined, () => { if (w.town.built[0].open) shop += w.people.filter((p) => p.id === 'miren' && p.place === 'shop1' && p.anim === 'use').length; });
   expect(hammer).toBeGreaterThan(100);
   expect(shop).toBeGreaterThan(300);
 });
 
 // ── 좋은 점 ──
-test('빵집이 있으면 밀과 호박이 4분의 1 비싸지고 곳간에도 더 보태진다', () => {
+test('빵집이 있으면 빵집 안에서 밀과 호박을 4분의 1 비싸게 팔고, 곳간에도 더 보태진다', () => {
   const w = fresh();
   build(w, 'bakery');
   stand(w);
   w.farm.bag = { carrot: 1, wheat: 2, pumpkin: 0 };
-  const shop = w.furn.find((f) => f.kind === 'house')!;
-  expect(choices(w, { f: shop }).map((c) => c.text)).toEqual(['구경하기', '거둔 것 모두 팔기 · 133닢']); // 20 + 2 × 56.25
+  expect(choices(w, { f: w.furn.find((f) => f.kind === 'stall')! }).map((c) => c.text)).toContain('거둔 것 모두 팔기 · 110닢'); // 노점은 그대로
+  Object.assign(me(w)!, { place: 'shop1', x: 5.5, z: 2.5 });
+  const shop = w.furn.find((f) => f.place === 'shop1' && f.kind === 'counter')!;
+  expect(choices(w, { f: shop }).map((c) => c.text)).toEqual(['빵 사 먹기 · 3닢', '거둔 것 모두 팔기 · 133닢']); // 20 + 2 × 56.25
+  stand(w);
   const was = w.town.good;
   expect(work(w, { k: 'give', f: barn(w).id, what: 'crop' })).toBeNull();
   expect(w.town.good - was).toBe(41); // 6 + 2 × 17.5
 });
-test('대장간이 있으면 무기와 갑옷이 5분의 1 싸고, 대장간에서도 산다', () => {
+test('대장간이 있으면 대장간 안에서 무기와 갑옷을 5분의 1 싸게 산다', () => {
   const w = fresh();
   build(w, 'smithy');
   stand(w);
-  const shop = w.furn.find((f) => f.kind === 'house')!;
+  Object.assign(me(w)!, { place: 'shop1', x: 5.5, z: 2.5 });
+  const shop = w.furn.find((f) => f.place === 'shop1' && f.kind === 'rack')!;
   expect(choices(w, { f: shop }).map((c) => c.text)).toEqual(['구경하기', '새 무기 사기 · 48닢', '새 갑옷 사기 · 48닢']);
   expect(work(w, { k: 'buy', f: shop.id, item: 'weapon' })).toBeNull();
   expect([w.gold, w.gear.weapon]).toEqual([152, 1]);

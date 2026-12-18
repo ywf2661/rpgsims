@@ -1,6 +1,6 @@
 // 마을: 풀밭과 흙길, 주점, 집들, 나무. 건물은 Medieval Village MegaKit 조각을 맞춘다
 import * as T from 'three';
-import { DOORS, GATE, LOTS, NESTS, PLACES, SITES, type PlaceId } from '../data/places';
+import { DOORS, GATE, LOTS, NESTS, PLACES, SHOPS, SITES, type PlaceId } from '../data/places';
 import { NEST_HOMES, PLAIN } from '../data/homes';
 import type { Npc } from '../data/folk';
 import { nestPhase, sitesOpen } from '../sim/nest';
@@ -321,7 +321,7 @@ export function buildVillage(m: Models, w: World): Stage {
   function drawLots(w: World): void {
     lots.forEach((o, i) => {
       const b = w.town.built[i];
-      const key = b ? `${b.k}${phase(w, b)}` : 'none';
+      const key = b ? `${b.k}${phase(w, b)}${b.open}` : 'none';
       if (o.key === key) return;
       o.key = key;
       const old = houses.findIndex((h) => h.g === o.g);
@@ -331,7 +331,8 @@ export function buildVillage(m: Models, w: World): Stage {
       if (!b) o.g = stakes(o.x, o.z);
       else if (!n) { o.g = frame(m); o.g.position.set(o.x, 0, o.z); }
       else { o.g = house([o.x, o.z, 4, DEEP], 0, o.x + 2, null, LOOK[b.k], n < 2); delete o.g.userData.exit; if (n < 2) pile(m, o.g); else o.g.add(goods(m, b.k)); }
-      if (b) o.g.userData.f = w.furn.find((f) => f.kind === 'house' && f.x === o.x && f.z === o.z)?.id;
+      if (b?.open) o.g.userData.exit = SHOPS[i]; // 문을 연 가게는 누르면 들어간다
+      else if (b) o.g.userData.f = w.furn.find((f) => f.kind === 'house' && f.x === o.x && f.z === o.z)?.id; // 짓는 동안은 거들기
       root.add(o.g);
     });
   }

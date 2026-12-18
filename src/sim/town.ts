@@ -2,13 +2,15 @@
 import { CROPS } from '../data/crops';
 import { CAST, COMERS, type Npc } from '../data/folk';
 import { HOPE, RAISE } from '../data/lines';
-import { DOORS, LOTS, WIDE, type Wide } from '../data/places';
+import { DOORS, LOTS, SHOPS, WIDE, type Wide } from '../data/places';
+import { SHOP_ROOMS } from '../data/shops';
+import { KINDS } from '../data/furniture';
 import { at, find, go, stop, travel, walkTo } from './act';
 import { crops, list } from './farm';
 import { marked } from './event';
 import { nestLabel } from './nest';
 import { FIRE } from '../data/events';
-import { J, fact, has, hour, living, log, me, nameOf, opened, opensAt, pick, rnd, say, type Furn, type Person, type World } from './world';
+import { J, fact, has, hour, living, log, me, nameOf, openShop, opened, opensAt, pick, rnd, say, shut, type Furn, type Person, type World } from './world';
 
 export type Build = 'bakery' | 'smithy' | 'inn';
 export type Built = { k: Build; at: number; open: boolean }; // at: 짓기 시작한 때(t), open: 다 지어 문을 열었다
@@ -36,7 +38,7 @@ const PLAZA = [10, 9]; // 모이는 곳. 게시판 앞
 // 불에 그을린 건물(뜻밖의 일)
 export const burnt = (w: World, i: number) => marked(w, 'burnt', (m) => m.lot === i);
 export const scorched = (w: World, f: Furn) => f.kind === 'house' && burnt(w, LOTS.findIndex(([x, z]) => x === f.x && z === f.z));
-export const shop = (w: World, k: Build) => w.town.built.some((b, i) => b.k === k && b.open && !burnt(w, i));
+export const shop = (w: World, k: Build) => !!openShop(w, k);
 // 가게를 맡는 사람: 그 가게 일을 하는 새 사람이 살면 그 사람, 아니면 원래 사람
 export const keeper = (w: World, k: Build): Npc => living(w).find((id) => COMERS.includes(id) && CAST[id].shop === k) ?? SHOP[k].who;
 export const builtOf = (w: World, f: Furn): Built | undefined => w.town.built[LOTS.findIndex(([x, z]) => x === f.x && z === f.z)];
@@ -89,6 +91,7 @@ export function raise(w: World): void {
     const [x, z] = LOTS[i];
     if (w.furn.some((f) => f.kind === 'house' && f.x === x && f.z === z)) return;
     w.furn.push({ id: 900 + i, place: 'village', kind: 'house', x, z, r: 0, by: [null, null] });
+    SHOP_ROOMS[w.town.built[i].k].furn.forEach(([kind, fx, fz, r], j) => w.furn.push({ id: 1000 + 10 * i + j, place: SHOPS[i], kind, x: fx, z: fz, r, by: KINDS[kind].slots.map(() => null) })); // 가게 안
     for (const p of w.people) {
       const [a, b] = at(p);
       if (p.place !== 'village' || a < x || a > x + 3 || b < z || b > z + 2) continue;
@@ -155,17 +158,28 @@ export function toil(w: World, p: Person): Want[] {
   if (meeting(w)) want.push([65, '', () => (p.place === 'village' ? huddle(w, p) : travel(w, p, 'village'))]);
   const r = clearing(w);
   if (r && p.id !== 'me' && p.place === 'village' && h >= OPEN && h < 18 && w.days[`chop:${p.id}`] !== w.day) want.push([55, 'chop', () => chop(w, p, r)]);
+  if (p.id !== 'me' && h >= OPEN && h < SHUT) want.push(...keep(w, p));
   if (p.id === 'me' || p.place !== 'village' || h < 8 || h >= SHUT) return want;
   for (const f of w.furn.filter((q) => q.kind === 'house')) {
     const b = builtOf(w, f)!;
-    const i = b.open ? (keeper(w, b.k) === p.id && !f.by[0] && !scorched(w, f) ? 0 : -1) : f.by.indexOf(null);
-    if (i >= 0) want.push([b.open ? 36 + rnd(w) * 16 : 28 + rnd(w) * 14 + (has(w, p, 'kind') ? 8 : 0), b.open ? '' : 'build', () => go(w, p, f, i, { anim: 'use', dur: b.open ? 14 : 8 })]);
+    const i = b.open ? -1 : f.by.indexOf(null);
+    if (i >= 0) want.push([28 + rnd(w) * 14 + (has(w, p, 'kind') ? 8 : 0), 'build', () => go(w, p, f, i, { anim: 'use', dur: 8 })]);
   }
   // 맡을 가게가 아직 없는 일꾼은 집집을 돌며 무릎 꿇고 고친다
   // ponytail: 광장의 모루 같은 자기 자리는 없다. 소품이 생기면 그 앞에서 일하게 한다
   const c = CAST[p.id as Npc];
   if (c.worker && !w.town.built.some((b) => b.open && b.k === c.shop)) want.push([34 + rnd(w) * 16, 'fix', () => mend(w, p)]);
   return want;
+}
+// 일꾼은 문을 연 자기 가게에 들어가 자기 자리(SHOP_ROOMS의 work)에서 일한다. 안에 있으면 웬만해서는 머문다
+function keep(w: World, p: Person): Want[] {
+  const i = w.town.built.findIndex((b) => b.open && keeper(w, b.k) === p.id);
+  const s = SHOPS[i];
+  if (i < 0 || shut(w, s)) return [];
+  const f = w.furn.find((q) => q.place === s && q.kind === SHOP_ROOMS[w.town.built[i].k].work);
+  if (!f || (f.by[0] && f.by[0] !== p.id)) return [];
+  if (p.place === s) return [[40 + rnd(w) * 16, '', () => go(w, p, f, 0, { anim: 'use', dur: 20 })]]; // 가게를 나가는 마음(45)과 엇비슷해 가끔 나와서 쉰다
+  return [[46 + rnd(w) * 16, '', () => travel(w, p, s) && !!p.steps.push({ k: 'do', run: () => void go(w, p, f, 0, { anim: 'use', dur: 20 }) })]];
 }
 // 오늘 고른 건물 몫의 숲. 다음 날 아침에 열린다
 function clearing(w: World): Wide | null {

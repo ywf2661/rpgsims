@@ -1,7 +1,9 @@
 import { settle } from './home';
 import { TIERS } from '../data/decor';
 import { expect, test } from 'vitest';
-import { DOORS, GATE, HOUSES, NESTS, PLACES, SITES, TRAIL, WIDE, isNest, siteDoor } from '../data/places';
+import { SHOP_ROOMS } from '../data/shops';
+import { raise } from './town';
+import { DOORS, GATE, HOUSES, NESTS, PLACES, SITES, TRAIL, WIDE, isNest, lotDoor, siteDoor } from '../data/places';
 import { HOMES, NEST_HOMES, PLAIN } from '../data/homes';
 import { KINDS } from '../data/furniture';
 import { beside, near, step, travel } from './act';
@@ -35,6 +37,20 @@ test('숲이 다 걷히고 집터마다 집이 서면 새 집 문과 쉼터에 �
     const b = grid(bare(), 'nest1');
     for (const [x, z, a, d] of look!.solid) for (let i = 0; i < a; i++) for (let j = 0; j < d; j++) b.blocked[(z + j) * b.w + x + i] = 1;
     for (const c of [look!.spot.cell, ...bare().furn.filter((f) => f.place === 'nest1').flatMap((f) => f.by.map((_, i) => slot(f, i).cell))]) expect(findPath(b, PLACES.nest1.exits[0].cell, c), `nest ${c}`).not.toBeNull();
+  }
+});
+test('가게 안은 어느 가게든 가구 자리마다 걸어갈 수 있고 겹치지 않는다', () => {
+  for (const k of ['bakery', 'smithy', 'inn'] as const) {
+    const w = bare();
+    w.town.stage = 1;
+    w.town.built = [{ k, at: -1e4, open: true }];
+    raise(w);
+    const g = grid(w, 'shop1');
+    const here = w.furn.filter((f) => f.place === 'shop1');
+    expect(here.length, k).toBe(SHOP_ROOMS[k].furn.length);
+    expect(g.blocked.reduce((a, b) => a + b, 0), k).toBe(here.reduce((n, f) => n + size(f)[0] * size(f)[1], 0) + SHOP_ROOMS[k].solid.reduce((n, [, , a, b]) => n + a * b, 0));
+    for (const c of here.flatMap((f) => f.by.map((_, i) => slot(f, i).cell))) expect(findPath(g, PLACES.shop1.exits[0].cell, c), `${k} ${c}`).not.toBeNull();
+    expect(findPath(grid(w, 'village'), GATE, lotDoor(0))).not.toBeNull();
   }
 });
 test('집마다 침대 둘, 솥 하나, 둘 넘게 앉는 식탁이 있고 마을 문으로 이어진다', () => {

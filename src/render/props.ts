@@ -3,7 +3,7 @@ import * as T from 'three';
 import type { Kind } from '../data/furniture';
 import { ITEMS, type Item } from '../data/decor';
 import { homeItems } from '../sim/home';
-import type { PlaceId } from '../data/places';
+import { isShop, type PlaceId } from '../data/places';
 import { center, hour, type Furn, type World } from '../sim/world';
 import type { Models } from './models';
 
@@ -73,6 +73,16 @@ const stone = color(0x8d8580);
 const paper = color(0xf6e7c8);
 const dark = color(0x4b2c1b);
 const thatch = color(0xc9a24f);
+const iron = color(0x3c4046);
+const crust = color(0xc98a45);
+// 빵 한 덩이
+export function loaf(g: T.Group, x: number, y: number, z: number): void {
+  const b = new T.Mesh(new T.SphereGeometry(0.16, 10, 8), crust);
+  b.scale.set(1.3, 0.62, 0.9);
+  b.position.set(x, y, z);
+  b.castShadow = true;
+  g.add(b);
+}
 export function buildFurniture(m: Models, root: T.Group, furn: Furn[], place: PlaceId): T.Mesh[] {
   const flames: T.Mesh[] = [];
   const p = m.prop;
@@ -100,9 +110,46 @@ export function buildFurniture(m: Models, root: T.Group, furn: Furn[], place: Pl
     keg: (g) => g.add(p('Barrel_Holder', 0, 0, -0.05, 0, 1.2), p('Mug', 0.75, 0, 0.25)),
     dummy: (g) => g.add(p('Dummy')),
     bench: (g) => g.add(p('Bench')),
-    counter(g) {
+    counter(g, f) {
       table(g);
+      if (isShop(f.place)) { for (let i = 0; i < 6; i++) loaf(g, -1.1 + i * 0.42, 0.95, (i % 2) * 0.18 - 0.08); g.add(p('Table_Plate', 0.9, 0.87, 0.1)); return; } // 빵집 계산대: 빵
       g.add(p('Pot_1', -1, 0.87, 0, 0.4, 1.1), p('Mug', -0.4, 0.87, 0.1), p('Mug', -0.15, 0.87, -0.1, 1), p('Table_Plate', 0.35, 0.87, 0), p('Bottle_1', 0.9, 0.87, -0.1), p('Chalice', 1.15, 0.87, 0.1));
+    },
+    // 빵집 화덕: 돌 둥지와 불구멍
+    oven(g) {
+      box(1.8, 0.5, 1.6, 0, 0.25, -0.1, stone, g);
+      const dome = new T.Mesh(new T.SphereGeometry(0.85, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), stone);
+      dome.position.set(0, 0.5, -0.1);
+      dome.castShadow = true;
+      g.add(dome);
+      box(0.5, 0.36, 0.1, 0, 0.72, 0.72, color(0x2a1a12), g).castShadow = false;
+      for (let i = 0; i < 3; i++) {
+        const fl = new T.Mesh(new T.ConeGeometry(0.1, 0.3, 6), new T.MeshBasicMaterial({ color: i % 2 ? 0xffc23d : 0xff7326 }));
+        fl.position.set(-0.13 + i * 0.13, 0.65, 0.7);
+        g.add(fl);
+        flames.push(fl);
+      }
+      loaf(g, 0.55, 1.05, 0.2);
+    },
+    // 대장간 모루: 나무 그루터기에 쇠 모루, 곁에 망치
+    anvil(g) {
+      const stump = new T.Mesh(new T.CylinderGeometry(0.32, 0.36, 0.5, 10), wood);
+      stump.position.set(0, 0.25, 0);
+      stump.castShadow = true;
+      g.add(stump);
+      box(0.8, 0.18, 0.32, 0, 0.6, 0, iron, g);
+      box(0.4, 0.14, 0.22, 0, 0.45, 0, iron, g);
+      box(0.06, 0.06, 0.45, 0.65, 0.53, 0.1, wood, g).rotation.y = 0.4;
+      box(0.16, 0.12, 0.12, 0.72, 0.56, -0.08, iron, g);
+    },
+    // 대장간 무기 걸이: 사고 고치는 곳
+    rack(g) {
+      g.add(p('WeaponStand', -0.75, 0, -0.1, 0), p('WeaponStand', 0.75, 0, -0.1, 0));
+      box(0.9, 0.06, 0.5, 0, 0.05, 0.2, wood, g);
+    },
+    // 여관 계산대
+    desk(g) {
+      g.add(p('Table_Large', 0, 0, 0, 0, [0.66, 1.05, 0.8]), p('Book_Stack_1', -0.4, 0.87, 0, 0.3), p('CandleStick', 0.45, 0.87, 0));
     },
     stall(g, f) {
       table(g);

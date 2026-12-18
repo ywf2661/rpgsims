@@ -1,10 +1,11 @@
 // 실내(내 집, 주점, 마을 사람의 집): 두 벽과 바닥만 있는 인형의 집. 마을 사람의 집 꾸밈은 homes.ts
 import * as T from 'three';
-import { PLACES, isHouse, type Dwelling } from '../data/places';
-import { center, homeIn, ours, sizeOf, type World } from '../sim/world';
+import { PLACES, isHouse, isShop, type Dwelling, type ShopId } from '../data/places';
+import { SHOP_ROOMS } from '../data/shops';
+import { center, homeIn, ours, shopAt, sizeOf, type World } from '../sim/world';
 import { FLOORS, STYLES, WALLS } from '../data/decor';
 import type { Models } from './models';
-import { box, buildFurniture, canvas, color, daylight, flicker, homeKey, tintGlass, windowAt, type Stage } from './props';
+import { box, buildFurniture, canvas, color, daylight, flicker, homeKey, loaf, tintGlass, windowAt, type Stage } from './props';
 
 const TALL = 3.1; // 벽 높이
 const HIGH = [2.4, 3.1, 4.2]; // 내 집 벽 높이: 오두막은 낮고, 돌집은 다락이 들어갈 만큼 높다
@@ -15,11 +16,11 @@ const TAVERN = { wall: 0xf0cdae, floor: 22, light: 41, windows: [[2.5, 0], [7.2,
 const PANES = [{ windows: [1, 6.2], side: [4.6] }, { windows: [1, 6.2, 9.2], side: [4.6, 7.4] }, { windows: [1, 6.5, 14.5], side: [4.6, 8.6] }];
 const UPSTAIRS = { windows: [[3.8, 0], [7, 0]], side: [3.8] }; // 2층 침실의 창
 
-export function buildRoom(m: Models, w: World, place: 'home' | 'upstairs' | 'tavern' | Dwelling): Stage {
+export function buildRoom(m: Models, w: World, place: 'home' | 'upstairs' | 'tavern' | Dwelling | ShopId): Stage {
   const { exits: [exit] } = PLACES[place];
   const [W, H] = sizeOf(w, place);
   const pane = PANES[w.home.tier - 1];
-  const inn = isHouse(place) ? homeIn(w, place) : null;
+  const inn = isHouse(place) ? homeIn(w, place) : isShop(place) ? SHOP_ROOMS[shopAt(w, place)!.k] : null; // 집과 가게는 꾸밈 표대로
   const base = inn ? { ...inn, light: 41, windows: inn.windows.map((x) => [x, 0]) } : place === 'tavern' ? TAVERN : place === 'upstairs' ? { ...STYLES[w.hero?.house ?? 0], ...UPSTAIRS } : { ...STYLES[w.hero?.house ?? 0], windows: pane.windows.map((x) => [x, 0]), side: pane.side };
   // 내 집은 바른 벽지와 깐 바닥재가 모양의 색을 덮는다
   const [wp, fp] = ours(place) ? [WALLS[w.home.wall], FLOORS[w.home.floor]] : [undefined, undefined];
@@ -127,6 +128,7 @@ export function buildRoom(m: Models, w: World, place: 'home' | 'upstairs' | 'tav
   } else if (inn) {
     const cloth = color(0x7f8a5a);
     for (const [name, x, y, z, r, s] of inn.deco) {
+      if (name === 'bread') { loaf(root, x, y, z); loaf(root, x + 0.3, y, z + 0.1); continue; }
       if (name !== 'mat') { root.add(p(name, x, y, z, r, s)); continue; }
       box(0.95, 0.05, 0.95, x, 0.026, z, cloth, root).castShadow = false; // 깔개
     }

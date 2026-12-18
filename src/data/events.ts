@@ -66,7 +66,7 @@ export const FIRE = {
   title: (b: string) => `${b}에 불이 났어요!`, more: (a: string) => `${a} 안에서 일하고 있었대요.`,
   choices: { water: '물을 나른다', save: '사람부터 구한다', hire: '은화로 일손을 산다' },
   water: '체력이 좋으면 쉬워요. 곁에 친구가 있으면 더 쉬워요.', save: (a: string) => `${a} 사이가 깊어져요.`, hire: '은화 30닢으로 이웃들 손을 빌려요.',
-  gold: '은화가 모자라요.', burnt: '그을려서 쓸 수 없어요.',
+  gold: '은화가 모자라요.', burnt: '그을려서 쓸 수 없어요.', shut: '그을려서 들어갈 수 없어요.',
 };
 export const SLIME = {
   title: '슬라임이 밭을 먹고 있어요.', more: (crop: string) => `${crop} 밭이 위험해요.`,
