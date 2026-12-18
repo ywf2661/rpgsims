@@ -33,11 +33,13 @@ export default async ({ go, shot, ev, until, press, wait, arg }) => {
     await put('village', 12.5, 12.5);
     await press('내 정보'); await wait(500);
     await press('나무집으로 늘리기'); await wait(400);
-    await ev(`document.querySelector('.info').scrollIntoView({block:'end'})`); await wait(300);
+    await ev(`document.querySelector('.home').scrollIntoView({block:'start'})`); await wait(300);
     await shot(at + 'info-short');
     await ev(`(async()=>{const W=await import('/src/sim/world.ts');__w.town.stage=1;__w.gold=1200;__w.mats={scrap:17,scale:1};for(const [id,v] of [['dorga',30],['sera',40]])__w.rel[W.pk('me',id)]=v})()`); await wait(800);
+    await ev(`document.querySelector('.home').scrollIntoView({block:'start'})`); await wait(300);
     await shot(at + 'info-ready');
     await press('맡기기'); await wait(600);
+    await ev(`document.querySelector('.home').scrollIntoView({block:'start'})`); await wait(300);
     await shot(at + 'info-ordered');
   }
 };

@@ -52,7 +52,7 @@ export function createHero(root: HTMLElement, view: View, news = ''): Promise<He
       job: () => [
         el('div', { className: 'grid' }, ...keys(JOBS).map((job) => option(job, h.job === job, { job, outfit: job, hair: job }, false, el('b', {}, JOBS[job].name), el('small', {}, `주로 쓰는 스탯: ${STATS[JOBS[job].stat]}`)))),
       ],
-      look: () => lookPanel(h, view, set, [h.job]),
+      look: () => lookPanel(h, view, set, [h.job], true),
       trait: () => [
         el('p', { className: 'hint' }, '두 가지를 골라요. 서로 반대인 성격은 함께 고를 수 없어요.'),
         el('div', { className: 'grid' }, ...keys(TRAITS).map((t) => {

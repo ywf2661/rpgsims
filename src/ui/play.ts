@@ -18,6 +18,9 @@ import { crops } from '../sim/farm';
 import { tick, ticksFor } from '../sim/live';
 import { rumors } from '../sim/news';
 import { label, status } from '../sim/town';
+import { canCommission, commission, friendsOf, lacks } from '../sim/home';
+import { TIERS } from '../data/decor';
+import { MATS, type Mat } from '../data/mats';
 import { mind } from '../sim/wish';
 import { mood } from '../sim/react';
 import { newly } from '../sim/comer';
@@ -70,6 +73,8 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
   const goal = el('select', { 'aria-label': '인생 목표' }, ...keys(GOALS).map((g) => el('option', { value: g, selected: g === hero.goal }, GOALS[g].name)));
   const growth = el('p');
   const kit = el('p');
+  const homeBox = el('div', { className: 'home' });
+  let widen = false; // 「…으로 늘리기」를 눌러 드는 것을 펼쳤다
   const stats = el('div', { className: 'stats' });
   const goalNote = el('small', {}, GOALS[hero.goal].note);
   goal.onchange = () => { hero.goal = goal.value as Goal; goalNote.textContent = GOALS[hero.goal].note; save(); };
@@ -83,6 +88,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     dress, looks,
     ...bars.map(({ n, bar }) => el('div', { className: 'row' }, el('span', { className: 'label' }, NEEDS[n]), bar)),
     el('h2', {}, '스탯'), growth, stats, kit,
+    el('h2', {}, '내 집'), homeBox,
     el('h2', {}, '인생 목표'), goal, goalNote,
     el('h2', {}, '마을 사람들과의 사이'), ties, newsHead, news);
   const panel = el('div', { className: 'body' }, map, journal, info);
@@ -313,6 +319,20 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     const bag = crops.filter((c) => w.farm.bag[c]).map((c) => `${CROPS[c].name} ${w.farm.bag[c]}`).join(', ');
     const arm = (k: 'weapon' | 'armor') => `${GEAR[w.gear[k]]}${w.gear[k] ? tired(WEAR - wornOf(w, 'me', k)) : ''}`;
     if (changed('kit', JSON.stringify([w.gear, w.worn, w.potion, w.lunch, bag]))) kit.textContent = `무기 ${arm('weapon')} · 갑옷 ${arm('armor')} · 물약 ${w.potion}병 · 도시락 ${w.lunch}개${bag && ` · 거둔 것: ${bag}`}`;
+    if (changed('home', JSON.stringify([w.home, w.day, w.gold, w.mats, w.town.stage, friendsOf(w).length, widen]))) {
+      const tier = w.home.tier;
+      const need = lacks(w);
+      const have = (Object.keys(MATS) as Mat[]).filter((k) => w.mats[k]).map((k) => `${MATS[k].name} ${w.mats[k]}${MATS[k].unit}`);
+      refill(homeBox,
+        el('p', {}, TIERS[tier - 1].name),
+        w.home.build ? el('p', {}, w.day < w.home.build ? '내일 친구들이 집을 늘리러 와요.' : '오늘 집을 늘리는 날이에요.')
+          : need ? el('button', { type: 'button', className: 'widen', 'aria-expanded': widen, onclick: () => { widen = !widen; draw(); } }, `${J(TIERS[tier].name, '으로', '로')} 늘리기`) : null,
+        ...(!w.home.build && need && widen ? [
+          el('ul', {}, ...need.map((l) => el('li', { className: l.ok ? 'ok' : '' }, `${l.ok ? '✓' : '·'} ${l.text}`))),
+          el('button', { type: 'button', className: 'widen', disabled: !canCommission(w), onclick: () => { if (commission(w)) { widen = false; save(); draw(); } } }, '맡기기'),
+        ] : []),
+        have.length ? el('p', {}, `가진 재료: ${have.join(' · ')}`) : null);
+    }
     const more = spare(w);
     if (changed('stats', [w.lv, w.xp, more].join())) {
       growth.textContent = `${w.lv}레벨 · 경험치 ${w.xp}/${need(w.lv)}${more ? ` · 올릴 수 있는 스탯 ${more}` : ''}`;
