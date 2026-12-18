@@ -14,7 +14,8 @@ type Pack = {
   grip: Record<string, Vec>; // 무기를 쥔 자리(블렌더 좌표)
   hairLum: Record<string, number>; // 머리 부품의 살색이 아닌 화소의 평균 밝기
   props: Record<string, Record<string, [pos: B64, normal: B64, uv: B64, color: B64 | 0, index: B64]>>;
-  kits?: Record<string, Record<string, [pos: B64, normal: B64, uv: B64, joints: B64, weights: B64, index: B64]>>; // 새 사람의 소품(tools/kits.py). B: 몸에 붙는 것, W: 싸울 때 쥐는 도구, K: 안 쥘 때 걸어 두는 도구. 그림은 tex.kit
+  kits?: Record<string, Record<string, [pos: B64, normal: B64, uv: B64, joints: B64, weights: B64, index: B64]>>; // 새 사람의 소품(tools/kits.py). B: 몸에 붙는 것, W: 싸울 때 쥐는 도구, K: 안 쥘 때 걸어 두는 도구, F: 수염(머리색). 그림은 tex.kit
+  trim?: Record<string, B64>; // 새 사람에게서 뺀 삼각형 번호(tools/kits.py). MonkB: 염주 없는 수도승 옷, MonkH·WizardH: 수염 없는 머리
   tex: Record<string, string>;
 };
 export type Body = { root: T.Group; weapon?: T.Object3D; sheath?: T.Object3D; bone: Record<string, T.Bone>; mixer: T.AnimationMixer }; // sheath: 무기를 안 쥘 때 몸에 걸어 두는 도구
@@ -25,7 +26,8 @@ export type Models = {
 };
 
 const SCALE = 0.62;
-const DWARF = [1.14, 0.8]; // 드워프: 폭과 키. 머리는 원래 모양을 지킨다
+export const RACE = { dwarf: [1.14, 0.8], elf: [0.92, 1.08], halfling: [0.96, 0.7] }; // 종족의 폭과 키. 머리는 원래 모양을 지킨다
+const EAR = '#b48c66'; // 엘프 귀: 피부색을 안 골랐으면 원래 그림의 살색쯤
 const bytes = (s: B64) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const s16 = (s: B64, k: number) => Float32Array.from(new Int16Array(bytes(s).buffer), (v) => v / k);
 const s8 = (s: B64) => Float32Array.from(new Int8Array(bytes(s).buffer), (v) => v / 127);
@@ -121,12 +123,14 @@ export async function loadModels(base: string): Promise<Models> {
 
   // 사람의 모양. 다른 사람의 머리 부품은 옷 쪽 머리 상자에 맞춰 늘리거나 줄인다. 무기는 쥔 자리를 가운데로 grow배 키운다. 한 번 만든 것은 같이 쓴다
   function skinGeo(from: string, tag: string, onto: string, grow = 1): T.BufferGeometry {
-    const key = `${from} ${tag} ${tag === 'H' ? onto : ''} ${grow}`;
+    const key = `${from} ${tag} ${tag === 'H' || tag === 'h' ? onto : ''} ${grow}`;
     const old = geos.get(key);
     if (old) return old;
-    const [p, n, u, j, w, i] = from.startsWith('kit:') ? d.kits![from.slice(4)][tag] : d.chars[from][tag];
+    const cut = tag === 'b' || tag === 'h'; // 소문자: trim으로 덜어 낸 것(새 사람)
+    const [p, n, u, j, w, all] = from.startsWith('kit:') ? d.kits![from.slice(4)][tag] : d.chars[from][tag.toUpperCase()];
+    const i = cut ? d.trim![from + tag.toUpperCase()] : all;
     const pos = s16(p, 8000);
-    if (tag === 'H' && from !== onto) {
+    if ((tag === 'H' || tag === 'h') && from !== onto) {
       const [a, b] = [d.heads[from], d.heads[onto]];
       for (let v = 0; v < pos.length; v++) { const x = v % 3; pos[v] = (pos[v] - a[0][x]) * (b[1][x] - b[0][x]) / (a[1][x] - a[0][x]) + b[0][x]; }
     }
@@ -202,10 +206,12 @@ export async function loadModels(base: string): Promise<Models> {
       const kit = wear.kit ? d.kits?.[wear.kit] : undefined;
       type Part = [from: string, tag: string, tex: string, paint: Paint | null, tint: string | null, grow: number];
       const parts: Part[] = [
-        [model, 'B', `${model} ${hue} ${skin} ${glove?.color}`, hue === null && !skin && !glove ? null : { hue, skin, hair: null, lum: 1, tan: model === 'Monk', mask: masks[`${model}M`], glove }, null, 1],
-        ...(hair ? [[hair, 'H', `${hair}H ${hue} ${skin} ${dyed && wear.hairColor}`, hue === null && !skin && !dyed ? null : { hue, skin, hair: dyed ? HAIR_COLORS[wear.hairColor!] : null, lum: d.hairLum[hair], tan: hair === 'Monk' }, null, 1] as Part] : []),
+        [model, kit && d.trim?.[`${model}B`] ? 'b' : 'B', `${model} ${hue} ${skin} ${glove?.color}`, hue === null && !skin && !glove ? null : { hue, skin, hair: null, lum: 1, tan: model === 'Monk', mask: masks[`${model}M`], glove }, null, 1],
+        ...(hair ? [[hair, kit?.F && d.trim?.[`${hair}H`] ? 'h' : 'H', `${hair}H ${hue} ${skin} ${dyed && wear.hairColor}`, hue === null && !skin && !dyed ? null : { hue, skin, hair: dyed ? HAIR_COLORS[wear.hairColor!] : null, lum: d.hairLum[hair], tan: hair === 'Monk' }, null, 1] as Part] : []),
         ...(kit?.W ? [[`kit:${wear.kit}`, 'W', 'kit', null, null, 1] as Part] : d.chars[arms].W ? [[arms, 'W', `${arms}W`, null, edge, GROW[wear.weapon] ?? 1] as Part] : []),
         ...(['B', 'K'] as const).flatMap((t) => (kit?.[t] ? [[`kit:${wear.kit}`, t, 'kit', null, null, 1] as Part] : [])),
+        ...(kit?.F ? [[`kit:${wear.kit}`, 'F', 'kit', null, HAIR_COLORS[wear.hairColor ?? 1], 1] as Part] : []), // 사람마다 다른 수염(흰 칸에 머리색을 곱한다)
+        ...(wear.race === 'elf' && d.kits?.elf ? [['kit:elf', 'B', 'kit', null, skin ?? EAR, 1] as Part] : []), // 뾰족한 귀(흰 칸에 피부색을 곱한다)
         ...(wear.armor && METAL[wear.armor] ? [[pads, 'S', pads, null, METAL[wear.armor], 1] as Part] : []),
       ];
       let weapon: T.Object3D | undefined;
@@ -214,7 +220,7 @@ export async function loadModels(base: string): Promise<Models> {
         const src = from.startsWith('kit:') ? 'kit' : tag === 'W' ? `${from}W` : from;
         if (!maps[look]) maps[look] = paint ? dye(maps[src], paint) : maps[src];
         const shade = new T.Color(1.75, 1.7, 1.65); // 원래 그림이 어두워서 밝힌다
-        if (tint) shade.multiply(new T.Color(tint)).multiplyScalar(2.4); // 쇠와 금빛
+        if (tint) shade.multiply(new T.Color(tint)).multiplyScalar(from.startsWith('kit:') ? 1 : 2.4); // 쇠와 금빛(꾸러미의 귀와 수염은 피부색, 머리색 그대로)
         const m = new T.SkinnedMesh(skinGeo(from, tag, model, grow), mat(`skin ${look} ${tint}`, { map: maps[look], color: shade }));
         m.normalizeSkinWeights();
         m.castShadow = m.receiveShadow = true;
@@ -224,9 +230,10 @@ export async function loadModels(base: string): Promise<Models> {
         if (tag === 'W') weapon = m;
         if (tag === 'K') sheath = m;
       }
-      if (wear.race === 'dwarf') {
-        root.scale.set(DWARF[0], DWARF[1], DWARF[0]);
-        bones.find((b) => b.name === 'Head')!.scale.set(1 / DWARF[0], 1 / DWARF[1], 1 / DWARF[0]); // 머리뼈는 위를 본다. 동작은 크기를 건드리지 않는다
+      if (wear.race) {
+        const [w, h] = RACE[wear.race];
+        root.scale.set(w, h, w);
+        bones.find((b) => b.name === 'Head')!.scale.set(1 / w, 1 / h, 1 / w); // 머리뼈는 위를 본다. 동작은 크기를 건드리지 않는다
       }
       return { root, weapon, sheath, bone: Object.fromEntries(bones.map((b) => [b.name, b])), mixer: new T.AnimationMixer(body) };
     },

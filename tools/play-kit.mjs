@@ -15,6 +15,13 @@ export default async ({ go, ev, until, press, arg }) => {
     writeFileSync(`.shots/${at}kit-${kit}-crowd.png`, Buffer.from(url.split(',')[1], 'base64'));
     return;
   }
+  if (arg[3] === 'lineup') { // 겉모습 여럿(JSON 배열)을 한 줄로: 앞, 옆, 뒤, 걷기, 그리고 게임처럼 위에서 작게
+    const R = [['face'], ['idle', 0.3, 0.5, 1.5], ['idle', 0.3, 1.5, 1.5], ['idle', 0.3, 3.4, 1.5], ['walk', 0.4, 0.8, 1.5], ['walk', 0.4, 0.8, 3.4]];
+    const url = await ev(`(async()=>{const W=${look},R=${JSON.stringify(R)},n=200,c=document.createElement('canvas');c.width=n*W.length;c.height=n*R.length;const g=c.getContext('2d');g.fillStyle='#1d4b50';g.fillRect(0,0,c.width,c.height);g.fillStyle='#7da35a';g.fillRect(0,n*(R.length-1),c.width,n);
+      for(const [x,w] of W.entries())for(const [y,[a,t,turn,up]] of R.entries()){const im=new Image();im.src=a==='face'?__v.face(w):__v.figure(w,a,t,turn,false,up,4.2);await im.decode();const s=up>2?110:n;g.drawImage(im,x*n+(n-s)/2,y*n+(n-s)/2,s,s)}return c.toDataURL()})()`);
+    writeFileSync(`.shots/${at}lineup.png`, Buffer.from(url.split(',')[1], 'base64'));
+    return;
+  }
   if (arg[3] === 'hairs') { // 머리 여섯(직업)과 민머리에 꾸러미를 입혀 서기 앞과 옆
     const H = ['warrior', 'monk', 'ranger', 'rogue', 'wizard', 'cleric', 'bald'];
     const url = await ev(`(async()=>{const H=${JSON.stringify(H)},C=[0.5,1.4],n=200,c=document.createElement('canvas');c.width=n*H.length;c.height=n*C.length;const g=c.getContext('2d');g.fillStyle='#1d4b50';g.fillRect(0,0,c.width,c.height);

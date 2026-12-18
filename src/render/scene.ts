@@ -7,7 +7,7 @@ import { PLACES, wild, type PlaceId } from '../data/places';
 import { asleep } from '../sim/act';
 import { LINGER, POP } from '../sim/react';
 import { band, hpOf, level, maxHpOf, me, nameOf, pk, sheet, type Face, type Id, type Person, type World } from '../sim/world';
-import type { Body, Models } from './models';
+import { RACE, type Body, type Models } from './models';
 import { buildCave } from './cave';
 import { buildField } from './field';
 import { indoor, lens, widths } from './lens';
@@ -529,13 +529,14 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
       const key = JSON.stringify(h);
       const old = faces.get(key);
       if (old) return old;
-      const url = snap(h, 'idle', 0.3, 112, [1.1, 1.75, 2.7], [0, 1.47, 0.05], 24, false);
+      const y = h.race ? 1.32 * (RACE[h.race][1] - 1) : 0; // 키가 다른 종족은 목 높이(1.32)만큼 따라 올리거나 내린다
+      const url = snap(h, 'idle', 0.3, 112, [1.1, 1.75 + y, 2.7], [0, 1.47 + y, 0.05], 24, false);
       faces.set(key, url);
       return url;
     },
     // 온몸을 한 동작의 t초째로 찍는다(겉모습을 화면 도구로 볼 때)
-    figure(h: Wear, anim = 'idle', t = 0.3, turn = 0.5, armed = true, up = 1.5): string {
-      return snap(h, anim, t, 320, [Math.sin(turn) * 3.6, up, Math.cos(turn) * 3.6], [0, 0.85, 0], 30, armed);
+    figure(h: Wear, anim = 'idle', t = 0.3, turn = 0.5, armed = true, up = 1.5, far = 3.6): string {
+      return snap(h, anim, t, 320, [Math.sin(turn) * far, up, Math.cos(turn) * far], [0, 0.85, 0], 30, armed);
     },
   };
 }
