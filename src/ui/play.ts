@@ -25,8 +25,10 @@ import { mind } from '../sim/wish';
 import { mood } from '../sim/react';
 import { newly } from '../sim/comer';
 import { atlas, cancel, choices, nameOfOrder, order, walkHere, type Target } from '../sim/orders';
-import { J, clock, level, living, me, nameOf, rel, sheet, stat, wornOf, type World } from '../sim/world';
+import { J, clock, level, living, me, nameOf, ours, rel, sheet, stat, wornOf, type World } from '../sim/world';
 import { el, refill, tabs } from './el';
+import { createEdit } from './edit';
+import type { Floor } from '../sim/home';
 
 const LOW = 25;
 const COMPLAINT: Record<Need, string> = { food: '배가 고파요', sleep: '졸려요', social: '외로워요' };
@@ -61,6 +63,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
   const shield = el('button', { type: 'button', onclick: () => { guard(w); draw(); } }, '지키기');
   const bottle = el('button', { type: 'button', onclick: () => { drink(w); draw(); } });
   const duel = el('div', { className: 'duel', hidden: true }, shield, bottle, el('button', { type: 'button', onclick: () => { retreat(w); draw(); } }, '후퇴'));
+  const decorate = el('button', { type: 'button', className: 'decorate', hidden: true, onclick: () => deco() }, '꾸미기');
   let tab: Tab | null = 'log';
   const bar = tabs<Tab>({ map: '지도', log: '일지', info: '내 정보' }, (k) => { tab = tab === k ? null : k; show(); }); // 한 번 더 누르면 접힌다
   const gears = SPEEDS.map(([name, s]) => el('button', { type: 'button', onclick: () => { speed = s; show(); } }, name));
@@ -99,7 +102,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     el('button', { type: 'button', 'aria-label': '가까이 보기', onclick: () => view.zoom(1.3) }, '+'),
     el('button', { type: 'button', 'aria-label': '멀리 보기', onclick: () => view.zoom(1 / 1.3) }, '−'), back);
   view.home();
-  const box = el('div', { className: 'play' }, top, lows, eye, el('div', { className: 'low' }, toast, duel, queue), sheetBox);
+  const box = el('div', { className: 'play' }, top, lows, eye, el('div', { className: 'low' }, toast, duel, queue, decorate), sheetBox);
 
   function show(): void {
     bar.show(tab as Tab);
@@ -124,7 +127,22 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
 
   // ── 누르기 ──
   let menu: HTMLElement | null = null;
-  function close(): void { menu?.remove(); menu = null; }
+  let edit: ReturnType<typeof createEdit> | null = null; // 꾸미는 중
+  function close(): void {
+    if (edit) { edit.quit(); edit = null; view.home(); } // 어떤 길로 닫히든 그만두기와 같다
+    menu?.remove();
+    menu = null;
+  }
+  // 꾸미기를 연다. 열려 있는 동안 시간이 멈춘다(menu)
+  function deco(): void {
+    if (!ours(my.place) || w.fight) return;
+    close();
+    edit = createEdit(w, view, my.place as Floor, { done: () => { edit = null; close(); view.ghost(null, true); view.home(); save(); draw(); } });
+    menu = edit.panel;
+    root.append(menu);
+    if (!tab) { tab = 'log'; show(); }
+    view.room();
+  }
   function give(no: string | null): void {
     if (no) tell(no);
     drawQueue();
@@ -132,6 +150,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
   function open(x: number, y: number, title: string, note: string, t: Target, more = '', feeling = ''): void {
     const list = el('div', { className: 'menu', role: 'menu' }, el('p', {}, el('b', {}, title), note ? el('small', {}, note) : null), feeling ? el('p', { className: 'mind' }, el('small', {}, feeling)) : null, more ? el('p', { className: 'mind' }, el('small', {}, more)) : null,
       'f' in t && t.f.kind === 'stall' ? el('button', { type: 'button', role: 'menuitem', onclick: () => { close(); prep('stall'); } }, '던전 준비하기') : null,
+      'f' in t && t.f.item && (t.f.kind === 'bed' || t.f.kind === 'pot') ? el('button', { type: 'button', role: 'menuitem', onclick: () => deco() }, '꾸미기') : null,
       ...choices(w, t).map((c) => el('button', { type: 'button', role: 'menuitem', disabled: !!c.why, onclick: () => { close(); give(order(w, c.order)); } }, c.text, c.why || c.feel ? el('small', {}, c.why || c.feel) : null)),
       'p' in t ? el('button', { type: 'button', role: 'menuitem', onclick: () => { close(); view.follow(t.p.id); } }, '따라가며 보기') : null);
     menu = el('div', { className: 'veil' }, list);
@@ -221,6 +240,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     list.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true });
   }
   function press(x: number, y: number): void {
+    if (edit) return edit.tap();
     const { p, f: id, exit, foe } = view.hit(w, x, y);
     const q = w.foes.find((f) => f.id === foe);
     if (q) return open(x, y, FOES[q.kind].name, `체력 ${q.hp}/${FOES[q.kind].hp}`, { foe: q });
@@ -242,12 +262,14 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
   const down = (e: PointerEvent) => {
     if (e.button !== 0) return;
     if (e.isPrimary) { fingers.clear(); drag = pinched = false; } // 놓친 손가락이 남아 있지 않게
-    fingers.set(e.pointerId, [e.clientX, e.clientY]);
     canvas.setPointerCapture(e.pointerId); // 화면 밖에서 떼도 안다
+    if (edit && e.isPrimary && edit.down(e)) return; // 물건을 잡았다. 화면은 밀지 않는다
+    fingers.set(e.pointerId, [e.clientX, e.clientY]);
     if (fingers.size > 1) pinched = true;
     from = pinched ? null : [e.clientX, e.clientY];
   };
   const move = (e: PointerEvent) => {
+    if (edit?.busy()) return edit.move(e);
     const old = fingers.get(e.pointerId);
     if (!old) return;
     if (!pinched && !drag) {
@@ -260,7 +282,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     if (was) view.zoom(gap() / was);
     else if (!pinched) view.pan(...old, e.clientX, e.clientY);
   };
-  const lift = (e: PointerEvent) => { fingers.delete(e.pointerId); };
+  const lift = (e: PointerEvent) => { edit?.up(e); fingers.delete(e.pointerId); };
   const wheel = (e: WheelEvent) => { e.preventDefault(); view.zoom(Math.exp(-e.deltaY * (e.deltaMode ? 33 : 1) * 0.0015)); };
   // pointerup이 아니라 click에서 연다. 손을 뗄 때 열면 그 손짓이 방금 뜬 메뉴까지 누른다
   const up = (e: MouseEvent) => { if (from && Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 12) press(e.clientX, e.clientY); from = null; };
@@ -300,6 +322,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     const low = keys(NEEDS).filter((n) => my[n] < LOW).map((n) => COMPLAINT[n]);
     if (changed('low', low.join())) lows.replaceChildren(...low.map((t) => el('span', {}, t)));
     drawQueue();
+    decorate.hidden = !ours(my.place) || !!w.fight || !!edit;
     const last = w.log[0]; // 새 것이 앞에 있다
     if (last && changed('log', `${w.log.length}${last.day}${last.at}${last.text}`)) journal.replaceChildren(...w.log.map((l) => el('li', { className: l.tone > 0 ? 'good' : l.tone < 0 ? 'bad' : '' }, el('small', {}, `${l.day}일째 ${l.at}`), l.text)));
     if (tab === 'map') {

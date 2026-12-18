@@ -512,6 +512,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
     home: look.home,
     away: look.away,
     zoom(by: number): void { if (place && vw) look.zoom(by, place, vw, vh, dims); },
+    room(): void { if (place && vw) look.room(place, vw, vh, dims); },
     pan(x0: number, y0: number, x1: number, y1: number): void {
       const a = this.floor(x0, y0);
       const b = this.floor(x1, y1);
