@@ -1,21 +1,45 @@
 import { expect, test } from 'vitest';
-import { DOORS, GATE, PLACES } from '../data/places';
+import { DOORS, GATE, HOUSES, PLACES } from '../data/places';
+import { HOMES } from '../data/homes';
+import { KINDS } from '../data/furniture';
 import { beside, near, step, travel } from './act';
 import { findPath } from './path';
 import { bare, grid, person, size, slot } from './world';
 
 test('모든 자리에 걸어갈 수 있고 가구가 겹치지 않는다', () => {
   const w = bare();
-  for (const id of ['home', 'tavern', 'village', 'farm', 'meadow'] as const) {
+  for (const id of ['home', 'tavern', 'village', 'farm', 'meadow', ...HOUSES] as const) {
     const P = PLACES[id];
     const g = grid(w, id);
     const here = w.furn.filter((f) => f.place === id);
     const cells = here.reduce((n, f) => n + size(f)[0] * size(f)[1], 0) + P.solid.reduce((n, [, , a, b]) => n + a * b, 0);
     expect(g.blocked.reduce((a, b) => a + b, 0)).toBe(cells); // 겹치면 모자란다
-    const must = [...here.flatMap((f) => f.by.map((_, i) => slot(f, i).cell)), ...P.exits.map((e) => e.cell), ...(id === 'village' ? [...DOORS, GATE] : [])];
+    const must = [...here.flatMap((f) => f.by.map((_, i) => slot(f, i).cell)), ...P.exits.map((e) => e.cell), ...(id === 'village' ? [...DOORS, GATE] : []), ...(id in HOMES ? Object.values(HOMES[id as keyof typeof HOMES].spots).map((s) => s.cell) : [])];
     for (const c of must) expect(findPath(g, P.exits[0].cell, c), `${id} ${c}`).not.toBeNull();
     for (const e of P.exits) expect(PLACES[e.to].exits.some((x) => x.to === id && x.cell.join() === e.arrive.join())).toBe(true);
   }
+});
+test('집마다 침대 둘, 솥 하나, 둘 넘게 앉는 식탁이 있고 마을 문으로 이어진다', () => {
+  const w = bare();
+  HOUSES.forEach((h, i) => {
+    const here = w.furn.filter((f) => f.place === h);
+    expect(here.filter((f) => f.kind === 'bed')).toHaveLength(2);
+    expect(here.filter((f) => f.kind === 'pot')).toHaveLength(1);
+    expect(here.filter((f) => KINDS[f.kind].table).reduce((n, f) => n + f.by.length, 0)).toBeGreaterThanOrEqual(2);
+    expect(PLACES.village.exits.some((e) => e.to === h && e.cell.join() === DOORS[i].join())).toBe(true);
+  });
+});
+test('마을에서 도르가의 집에 들어간다', () => {
+  const w = bare();
+  const p = person('me', 'village', [12, 6]);
+  w.people.push(p);
+  expect(travel(w, p, 'house1')).toBe(true);
+  for (let i = 0; i < 600 && p.steps.length; i++) step(p, 0.3);
+  expect(p.place).toBe('house1');
+});
+test('집 이름', () => {
+  expect([HOMES.house1.name, HOMES.house2.name, HOMES.house3.name]).toEqual(['도르가와 미렌의 집', '세라와 핀의 집', '아젤과 로웬의 집']);
+  for (const h of HOUSES) expect(PLACES[h].name).toBe(HOMES[h].name);
 });
 test('내 집에서 주점까지 마을을 거쳐 간다', () => {
   const w = bare();

@@ -4,7 +4,7 @@ import { ALL, CAST, COMERS, FOLK, type Npc, type Sheet } from '../data/folk';
 import { KINDS, type Kind } from '../data/furniture';
 import { JOBS, type Hero, type Job, type Stat, type Trait } from '../data/hero';
 import { DEN, FOES, type FoeKind } from '../data/foes';
-import { DOORS, GATE, PLACES, type PlaceId, type Wild } from '../data/places';
+import { DOORS, GATE, HOUSES, PLACES, type HouseId, type PlaceId, type Wild } from '../data/places';
 import { QUIT, SULK } from '../data/lines';
 import type { Order } from './orders';
 import type { Wish } from './wish';
@@ -114,6 +114,10 @@ export const person = (id: Id, place: PlaceId, [x, z]: Cell): Person => ({
 export const living = (w: World): Npc[] => ALL.filter((id) => !COMERS.includes(id) || w.came[id] !== undefined);
 // 밤에 들어가는 문. 원래 여섯은 둘씩 한 집, 새 사람은 주점 다락방(주점 문으로 들어간다)
 // ponytail: 다락방은 몇 명이든 들어간다. 여관이나 넷째 집이 생기면 거기로 나눈다
+// 들어가서 자는 집. 원래 여섯만 집이 있다
+export const houseOf = (id: Id): HouseId | null => (FOLK.includes(id as Npc) ? HOUSES[FOLK.indexOf(id as Npc) >> 1] : null);
+// 그 집에 사는 사람(모험을 떠난 사람은 뺀다)
+export const residents = (w: World, h: HouseId): Person[] => w.people.filter((p) => p.id !== 'me' && houseOf(p.id) === h && p.hidden !== 'away');
 export const homeOf = (id: Npc): Cell => FOLK.includes(id) ? DOORS[FOLK.indexOf(id) >> 1] : PLACES.village.exits.find((e) => e.to === 'tavern')!.cell;
 // 첫날 저녁 무렵에 시작한다
 export function createWorld(seed = 7, hero: Hero | null = null): World {

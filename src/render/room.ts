@@ -1,6 +1,7 @@
 // 실내(내 집, 주점): 두 벽과 바닥만 있는 인형의 집
 import * as T from 'three';
-import { PLACES } from '../data/places';
+import { PLACES, isHouse, type HouseId } from '../data/places';
+import { HOMES } from '../data/homes';
 import { center, type World } from '../sim/world';
 import type { Models } from './models';
 import { box, buildFurniture, canvas, color, daylight, flicker, tintGlass, windowAt, type Stage } from './props';
@@ -11,9 +12,9 @@ const LOOK = {
   tavern: { wall: 0xf0cdae, floor: 22, windows: [[2.5, 0], [7.2, 0]], side: [1.6, 6.2] },
 };
 
-export function buildRoom(m: Models, w: World, place: 'home' | 'tavern'): Stage {
+export function buildRoom(m: Models, w: World, place: 'home' | 'tavern' | HouseId): Stage {
   const { w: W, h: H, exits: [exit] } = PLACES[place];
-  const look = LOOK[place];
+  const look = isHouse(place) ? { ...HOMES[place], windows: HOMES[place].windows.map((x) => [x, 0]) } : LOOK[place];
   const root = new T.Group();
   const wood = color(0x6b4029);
   const dark = color(0x4f2d1f);
