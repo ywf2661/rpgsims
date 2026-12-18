@@ -228,7 +228,7 @@ test('놔둬도 12일째 안에 마을이 커지고, 거둔 것을 모두 보태
       until(w, d, 19);
       w.farm.beds.forEach((b, i) => {
         if (!b && w.gold >= 50) { w.gold -= 50; w.farm.beds[i] = { crop: 'wheat', ripe: w.t + 4 * DAY, seed: 'wheat' }; }
-        else if (b?.crop && w.t >= b.ripe) { w.farm.bag[b.crop]++; b.ripe = w.t + (b.crop === 'carrot' ? 2 : 4) * DAY; }
+        else if (b?.crop && w.t >= b.ripe) { w.farm.bag[b.crop as 'carrot']++; b.ripe = w.t + (b.crop === 'carrot' ? 2 : 4) * DAY; }
       });
       add(w, w.farm.bag.carrot * 6 + w.farm.bag.wheat * 14);
       w.farm.bag = { carrot: 0, wheat: 0, pumpkin: 0 };

@@ -1,6 +1,6 @@
 // 진행 저장: 칸 셋. 저장은 깨지거나 손댔을 수 있어서 읽을 때 전부 확인한다
 import { ALL, COMERS, type Npc } from './data/folk';
-import { CROPS } from './data/crops';
+import { CROPS, isOdd } from './data/crops';
 import { FOES } from './data/foes';
 import { MATS } from './data/mats';
 import { FLOORS, ITEMS, TIERS, WALLS, isItem } from './data/decor';
@@ -44,18 +44,21 @@ const text = (v: unknown, max: number): v is string => typeof v === 'string' && 
 const all = (o: unknown, ok: (k: string, v: unknown) => boolean): boolean => obj(o) && Object.entries(o).every(([k, v]) => ok(k, v));
 const isId = (v: unknown): v is Id => IDS.includes(v as Id);
 const ERRANDS = ['due', 'off', 'kept'];
-const ONK = ['k', 'step', 't', 'place', 'x', 'z', 'bed', 'lot', 'who', 'pick', 'far'];
+const ONK = ['k', 'step', 't', 'place', 'x', 'z', 'bed', 'lot', 'who', 'pick', 'far', 'seed'];
+const EVKEYS = ['next', 'last', 'bad', 'on', 'marks', 'feast', 'hero', 'name', 'pal'];
 const MARKK = ['k', 'until', 'bed', 'lot', 'v'];
 const opt = (v: unknown, ok: (v: unknown) => boolean) => v === undefined || ok(v);
 function isEvents(e: unknown, t: number, day: number): e is Events {
-  if (!obj(e) || Object.keys(e).length !== 6 || !num(e.next, 0, 1e9) || typeof e.bad !== 'boolean' || !int(e.feast, 0, day)) return false;
+  if (!obj(e) || !['next', 'last', 'bad', 'on', 'marks', 'feast'].every((k) => Object.hasOwn(e, k)) || !Object.keys(e).every((k) => EVKEYS.includes(k)) || !num(e.next, 0, 1e9) || typeof e.bad !== 'boolean' || !int(e.feast, 0, day)) return false;
+  // 손님이 생기기 전의 저장에는 없는 값
+  if (!opt(e.hero, (v) => obj(v) && Object.keys(v).length === 2 && int(v.n, 0, 3) && int(v.fed, 0, 3)) || !opt(e.name, (v) => text(v, 12)) || !opt(e.pal, (v) => obj(v) && ALL.includes(v.id as Npc) && num(v.until, 0, t + 1e5) && (v.cut === 0.5 || v.cut === 0.25) && opt(v.over, (o) => o === true) && Object.keys(v).every((k) => ['id', 'until', 'cut', 'over'].includes(k)))) return false;
   if (!all(e.last, (k, v) => EVK.includes(k as EvK) && num(v, 0, t))) return false;
   if (!Array.isArray(e.marks) || e.marks.length > 20 || !e.marks.every((m) => obj(m) && Object.keys(m).every((k) => MARKK.includes(k)) && ['dug', 'burnt', 'tavern'].includes(m.k as string) && num(m.until, 0, t + 1e4) && opt(m.bed, (v) => int(v, 0, 2)) && opt(m.lot, (v) => int(v, 0, 1)) && opt(m.v, (v) => text(v, 20)))) return false;
   const o = e.on;
   if (o === null) return true;
   if (!obj(o) || !Object.keys(o).every((k) => ONK.includes(k)) || !EVK.includes(o.k as EvK) || !['hint', 'on', 'act'].includes(o.step as string) || !num(o.t, 0, t) || !Object.hasOwn(PLACES, String(o.place))) return false;
   const P = PLACES[o.place as PlaceId];
-  return num(o.x, 0, P.w) && num(o.z, 0, P.h) && opt(o.bed, (v) => int(v, 0, 2)) && opt(o.lot, (v) => int(v, 0, 1)) && opt(o.who, (v) => v === 'drifter' || ALL.includes(v as Npc)) && opt(o.pick, (v) => text(v, 20)) && opt(o.far, (v) => v === true);
+  return num(o.x, 0, P.w) && num(o.z, 0, P.h) && opt(o.bed, (v) => int(v, 0, 2)) && opt(o.lot, (v) => int(v, 0, 1)) && opt(o.who, (v) => v === 'drifter' || ALL.includes(v as Npc)) && opt(o.pick, (v) => text(v, 20)) && opt(o.far, (v) => v === true) && opt(o.seed, isOdd);
 }
 const isWorn = (v: unknown): boolean => obj(v) && Object.keys(v).length === 2 && int(v.weapon, 0, WEAR) && int(v.armor, 0, WEAR);
 
@@ -141,8 +144,10 @@ export function decode(raw: string): World | null {
   // 밭이 생기기 전의 저장에는 없는 값
   const { farm = newFarm() } = d;
   const crop = (v: unknown) => v === null || Object.hasOwn(CROPS, String(v));
+  const grows = (v: unknown) => crop(v) || isOdd(v); // 수상한 씨앗에서 난 것도 자란다
   const longest = Math.max(...Object.values(CROPS).map((c) => c.days)) * 1440;
-  if (!obj(farm) || !Array.isArray(farm.beds) || farm.beds.length !== 3 || !farm.beds[0] || !farm.beds.every((b) => b === null || (obj(b) && Object.keys(b).length === 3 && crop(b.crop) && crop(b.seed) && num(b.ripe, 0, t + longest)))) return null;
+  if (!obj(farm) || !Array.isArray(farm.beds) || farm.beds.length !== 3 || !farm.beds[0] || !farm.beds.every((b) => b === null || (obj(b) && Object.keys(b).length === 3 && grows(b.crop) && crop(b.seed) && num(b.ripe, 0, t + longest)))) return null;
+  if (!opt(farm.odd, isOdd)) return null;
   if (!obj(farm.bag) || Object.keys(farm.bag).length !== Object.keys(CROPS).length || !Object.entries(farm.bag).every(([k, n]) => Object.hasOwn(CROPS, k) && int(n, 0, 999))) return null;
 
   // 마을 살림이 생기기 전의 저장에는 없는 값

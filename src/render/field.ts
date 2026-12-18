@@ -1,6 +1,6 @@
 // 내 밭: 뙈기 셋. 무엇이 얼마나 자랐는지 w.farm을 보고 그린다
 import * as T from 'three';
-import { CROPS } from '../data/crops';
+import { CROPS, ODD_DAYS, isOdd, type Odd } from '../data/crops';
 import { PLACES } from '../data/places';
 import { marked } from '../sim/event';
 import { center, type Furn, type World } from '../sim/world';
@@ -20,6 +20,9 @@ const leaf = color(0x4f9a3d);
 const orange = color(0xf08a2c);
 const green = color(0x8fb84a);
 const gold = color(0xe9b93f);
+const shine = new T.MeshLambertMaterial({ color: 0xffd34a, emissive: 0x8a6400 }); // 황금 당근
+const bloom = new T.MeshLambertMaterial({ color: 0xbfefff, emissive: 0x58b8d8 }); // 밤에 빛나는 꽃
+const weedy = color(0x6f7d35);
 const tuft = new T.ConeGeometry(0.14, 1, 5);
 const ball = new T.IcosahedronGeometry(1, 1);
 const stalk = new T.BoxGeometry(0.05, 1, 0.05);
@@ -79,9 +82,10 @@ export function buildField(m: Models, w: World): Stage {
     update(w) {
       plots.forEach((p, i) => {
         const b = w.farm.beds[i];
-        const grown = b?.crop ? Math.max(0, Math.min(STEPS, Math.floor(STEPS * (1 - (b.ripe - w.t) / (CROPS[b.crop].days * 1440))))) : 0;
+        const grown = b?.crop ? Math.max(0, Math.min(STEPS, Math.floor(STEPS * (1 - (b.ripe - w.t) / ((isOdd(b.crop) ? ODD_DAYS : CROPS[b.crop].days) * 1440))))) : 0;
+        const hid = !!b?.crop && isOdd(b.crop) && grown < STEPS; // 수상한 씨앗은 다 자라기 전에는 무엇인지 모른다
         const dug = marked(w, 'dug', (m) => m.bed === i);
-        const look = !b ? 'wild' : dug ? 'dug' : `${b.crop}${grown}`;
+        const look = !b ? 'wild' : dug ? 'dug' : hid ? `odd${grown}` : `${b.crop}${grown}`;
         if (look === p.look) return;
         p.look = look;
         p.g.clear();
@@ -89,7 +93,7 @@ export function buildField(m: Models, w: World): Stage {
         box(2.8, 0.1, 3.8, 0, 0.05, 0, soil, p.g);
         if (dug) return torn(p.g, p.f); // 슬라임이 파헤친 흙
         for (const x of [-0.9, 0, 0.9]) box(0.5, 0.12, 3.6, x, 0.12, 0, ridge, p.g);
-        if (b.crop) GROW[b.crop](p.g, grown / STEPS);
+        if (b.crop) (hid ? sprout : GROW[b.crop])(p.g, grown / STEPS);
       });
     },
   };
@@ -118,7 +122,11 @@ function put(g: T.Group, geo: T.BufferGeometry, mat: T.Material, x: number, y: n
   return o;
 }
 // k: 얼마나 자랐나(0~1). 1이면 다 자란 빛깔로 바뀐다
-const GROW: Record<keyof typeof CROPS, (g: T.Group, k: number) => void> = {
+// 수상한 싹: 무엇이 날지 모르는 둥근 잎
+function sprout(g: T.Group, k: number): void {
+  for (const x of [-0.6, 0.6]) for (const z of [-1, 0.2, 1.3]) put(g, ball, leaf, x, 0.2 + k * 0.1, z, 0.12 + k * 0.16, 0.06 + k * 0.08, 0.12 + k * 0.16);
+}
+const GROW: Record<keyof typeof CROPS | Odd, (g: T.Group, k: number) => void> = {
   carrot(g, k) {
     for (const x of [-0.9, 0, 0.9]) for (let i = 0; i < 5; i++) {
       const z = -1.5 + i * 0.75;
@@ -141,5 +149,21 @@ const GROW: Record<keyof typeof CROPS, (g: T.Group, k: number) => void> = {
       for (const [a, b] of [[-0.3, 0.1], [0.3, -0.15], [0.05, 0.35]]) put(g, ball, leaf, x + a, 0.2, z + b, 0.1 + k * 0.17, 0.05 + k * 0.05, 0.1 + k * 0.17);
       if (k > 0.3) { const s = 0.06 + k * 0.32; put(g, ball, k === 1 ? orange : green, x, 0.16 + s * 0.75, z, s, s * 0.8, s); }
     }
+  },
+  gold(g) {
+    for (const x of [-0.6, 0.6]) for (const z of [-1, 0.2, 1.3]) {
+      for (const [a, b] of [[-0.09, 0.05], [0.09, 0.05], [0, -0.09]]) put(g, tuft, leaf, x + a * 1.5, 0.6, z + b * 1.5, 0.7, 0.42, 0.7);
+      put(g, ball, shine, x, 0.3, z, 0.26, 0.28, 0.26);
+    }
+  },
+  glow(g) {
+    for (const x of [-0.8, 0, 0.8]) for (const z of [-1.3, 0, 1.3]) {
+      put(g, stalk, leaf, x, 0.45, z, 1, 0.6, 1);
+      for (let i = 0; i < 5; i++) put(g, ball, bloom, x + Math.cos(i * 1.26) * 0.12, 0.78, z + Math.sin(i * 1.26) * 0.12, 0.09, 0.05, 0.09);
+      put(g, ball, shine, x, 0.8, z, 0.05, 0.05, 0.05);
+    }
+  },
+  weed(g) {
+    for (let i = 0; i < 22; i++) { const o = put(g, tuft, i % 3 ? weedy : leaf, Math.sin(i * 2.3) * 1.1, 0.4, Math.cos(i * 3.7) * 1.6, 0.5, 0.5 + (i % 4) * 0.12, 0.5); o.rotation.z = Math.sin(i) * 0.4; }
   },
 };

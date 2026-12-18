@@ -103,13 +103,7 @@ function win(w: World, team: Person[]): void {
   const xp = won.reduce((n, k) => n + FOES[k].xp, 0);
   for (const p of team) if (side[p.id]?.down) setHp(w, p.id, Math.ceil(maxHpOf(w, p.id) / 4)); // 쓰러졌던 사람도 일어난다
   snack(w, team);
-  w.xp += xp;
-  while (w.lv < LV_MAX && w.xp >= need(w.lv)) {
-    w.xp -= need(w.lv++);
-    w.hp = maxHp(w);
-    log(w, `${w.lv}레벨이 됐다. 스탯을 하나 올릴 수 있다.`, ['me'], 1);
-    w.note = `${w.lv}레벨이 됐어요! 내 정보에서 스탯을 올려 보세요.`;
-  }
+  gain(w, xp);
   for (const p of team.slice(1)) {
     const id = p.id as Npc;
     const o = mate(w, id);
@@ -350,4 +344,14 @@ export function answer(w: World, a: Answer): boolean {
 // 동료가 다 나았는가. 낫는 때가 지나면 체력을 채운다
 export function mend(w: World): void {
   for (const [id, o] of Object.entries(w.mates)) if (o.hurt && w.t >= o.hurt) Object.assign(o, { hurt: 0, hp: maxHpOf(w, id as Npc) });
+}
+// 경험치를 얻는다. 차면 레벨이 오른다
+export function gain(w: World, xp: number): void {
+  w.xp += xp;
+  while (w.lv < LV_MAX && w.xp >= need(w.lv)) {
+    w.xp -= need(w.lv++);
+    w.hp = maxHp(w);
+    log(w, `${w.lv}레벨이 됐다. 스탯을 하나 올릴 수 있다.`, ['me'], 1);
+    w.note = `${w.lv}레벨이 됐어요! 내 정보에서 스탯을 올려 보세요.`;
+  }
 }

@@ -13,8 +13,8 @@ import { asleep, go, stop, travel, walkTo } from './act';
 import { MEAL, WAGE, approach, browse, busy, canWork, metLately, serve, sleep, train, work } from './live';
 import { ASLEEP, cheer, feel, greet } from './react';
 import { GIFT, TREAT, dealt, dealWhy } from './deal';
-import { CROPS } from '../data/crops';
-import { bedOf, chore, choreWhy, cost, crops, sell, worth, type Chore } from './farm';
+import { CROPS, ODD, isOdd } from '../data/crops';
+import { bedOf, chore, choreWhy, cost, crops, ready, sell, worth, type Chore } from './farm';
 import { nestOf, pitch } from './nest';
 import { builtOf, give, giveWhy, help, label, scorched, type Gift } from './town';
 import { FIRE } from '../data/events';
@@ -129,7 +129,7 @@ export function nameOfOrder(w: World, o: Order): string {
   if (o.k === 'pack') return '도시락 싸기';
   if (o.k === 'prep') return '던전 준비하기';
   if (o.k === 'robe') return `${JOBS[o.job].name} 옷 사기`;
-  if (o.k === 'farm') { const c = furn(w, o.f) && bedOf(w, furn(w, o.f)!)?.crop; return o.d === 'dig' ? '밭 일구기' : o.d === 'again' ? '거두고 다시 심기' : o.d === 'reap' ? `${c ? `${CROPS[c].name} ` : ''}거두기` : `${CROPS[o.d].name} 심기`; }
+  if (o.k === 'farm') { const b = furn(w, o.f) && bedOf(w, furn(w, o.f)!); const c = b && b.crop; return o.d === 'dig' ? '밭 일구기' : o.d === 'again' ? '거두고 다시 심기' : o.d === 'odd' ? '수상한 씨앗 심기' : o.d === 'reap' ? (c && isOdd(c) ? (ready(w, b) ? ODD[c].pull : '거두기') : `${c ? `${CROPS[c].name} ` : ''}거두기`) : `${CROPS[o.d].name} 심기`; } // 수상한 씨앗은 다 자라기 전에는 무엇인지 모른다
   if (o.k === 'buy' && o.for && o.item !== 'potion') return `${nameOf(o.for)}에게 ${GOODS[o.item]} 사 주기`;
   if (o.k === 'buy') return `${o.item === 'potion' ? '물약' : GOODS[o.item]} 사기`;
   if (o.k === 'go' && o.to === 'village' && wild(me(w)!.place)) return '마을로 돌아가기';
@@ -168,8 +168,8 @@ export function choices(w: World, t: Target): { text: string; order: Order; why:
     const b = bedOf(w, f);
     const can = (d: Chore, text?: string) => add({ k: 'farm', f: f.id, d }, text);
     if (!b) return can('dig', `밭 일구기 · ${cost(w, f, 'dig')}닢`);
-    if (b.crop) return choreWhy(w, f, 'reap') ? can('reap') : [...can('again'), ...can('reap', '거두기만 하기')];
-    return crops.flatMap((c) => can(c, cost(w, f, c) ? `${CROPS[c].name} 심기 · ${cost(w, f, c)}닢` : `${CROPS[c].name} 다시 심기 · 공짜`));
+    if (b.crop) return choreWhy(w, f, 'reap') || isOdd(b.crop) ? can('reap') : [...can('again'), ...can('reap', '거두기만 하기')];
+    return [...(w.farm.odd ? can('odd') : []), ...crops.flatMap((c) => can(c, cost(w, f, c) ? `${CROPS[c].name} 심기 · ${cost(w, f, c)}닢` : `${CROPS[c].name} 다시 심기 · 공짜`))];
   }
   if (t.f.kind === 'barn') return [...add({ k: 'give', f: t.f.id, what: 'coin' }, '은화 10닢 보태기'), ...(worth(w) ? add({ k: 'give', f: t.f.id, what: 'crop' }, '거둔 것 모두 보태기') : [])];
   const n = nestOf(w, t.f);

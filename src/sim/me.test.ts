@@ -10,6 +10,7 @@ const hero: Hero = { ...DRAFT, name: '나린', traits: ['talky', 'easy'] };
 // 엿새를 살면서 가구를 몇 번 썼는지. 시드 여덟 개를 더해 우연을 줄인다
 function live(traits: Trait[], seed: number, o: Partial<Hero> = {}): Partial<Record<Kind, number>> {
   const w = createWorld(seed, { ...hero, traits, ...o });
+  w.ev.next = 1e8; // 사건과 손님은 성격과 상관없이 끼어든다
   const m = me(w)!;
   const used: Partial<Record<Kind, number>> = {};
   let cur: unknown;

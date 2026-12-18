@@ -1,5 +1,5 @@
 // 꾸미는 화면: 서랍에서 고르고, 방에서 끌어 옮기고, 돌리고, 치운다. 「다 됐다」에서 값을 낸다
-import { COZY, FLOORS, ITEMS, TIERS, WALLS, type ItemId, type Sort } from '../data/decor';
+import { COZY, FLOORS, ITEMS, TIERS, WALLS, type Item, type ItemId, type Sort } from '../data/decor';
 import { add, begin, cancel, cost, cozy, finish, move, paint, remove, shelf, turn, why } from '../sim/deco';
 import type { Floor } from '../sim/home';
 import { center, size, type Furn, type World } from '../sim/world';
@@ -53,7 +53,7 @@ export function createEdit(w: World, view: View, place: Floor, on: { done(): voi
         return el('button', { type: 'button', 'data-k': `${part}:${id}`, 'aria-pressed': String(use), className: p.tier > w.home.tier ? 'locked' : '', onclick: () => { say = paint(w, d, part, id) ?? ''; draw(); } }, p.name, el('small', {}, tag));
       }));
     } else {
-      refill(goods, ...(Object.keys(ITEMS) as ItemId[]).filter((k) => ITEMS[k].sort === tab).map((k) => el('button', {
+      refill(goods, ...(Object.keys(ITEMS) as ItemId[]).filter((k) => ITEMS[k].sort === tab && (!(ITEMS[k] as Item).gift || !!w.home.bag[k])).map((k) => el('button', { // 받은 것은 창고에 있을 때만
         type: 'button', 'data-k': k, className: ITEMS[k].tier > w.home.tier ? 'locked' : '',
         onclick: () => { const r = add(w, d, k, place); if (typeof r === 'string') say = r; else { sel = r; say = ''; } draw(); },
       }, ITEMS[k].name, el('small', {}, shelf(w, k)))));
