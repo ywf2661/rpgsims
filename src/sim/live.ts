@@ -17,6 +17,7 @@ import { tend } from './farm';
 import { stock } from './kit';
 import { broach, excuse, offToday } from './errand';
 import { daily, growTown, toil } from './town';
+import { hammer, raiseHome } from './home';
 import { flock, stir } from './event';
 import { evening } from './mishap';
 import { brawl, crew, mend } from './fight';
@@ -66,6 +67,7 @@ function decide(w: World, p: Person): void {
     if (p.place !== 'home') { travel(w, p, 'home'); return; }
     if ((h >= NIGHT || h < wakeAt(w, p)) && sleep(w, p)) return;
   }
+  if (hammer(w, p)) return; // 집 짓는 날에는 도우러 온 친구(동료라도)와 나는 망치질이 먼저다
   if (p.id !== 'me' && ((w.party.includes(p.id) && !offToday(w, p.id)) || w.guests.includes(p.id)) && follow(w, p)) return; // 오늘 빠진 동료는 제 일을 한다
   if (p.id !== 'me' && dare(w, p)) return; // 대왕슬라임을 혼자 잡고 싶은 사람
   if (p.id !== 'me' && venture(w, p)) return; // 모험을 떠난 사람은 바깥에서 괴물을 잡는다
@@ -493,6 +495,7 @@ export function tick(w: World): void {
   arrive(w);
   if (my) { peek(w, my); feud(w, my); meet(w, my); sickbed(w, my); if (!w.ask) welcome(w, my); }
   growTown(w);
+  raiseHome(w);
   stir(w);
   check(w);
   arcs(w);

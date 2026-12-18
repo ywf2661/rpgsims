@@ -3,8 +3,10 @@ import { DRAFT, type Hero } from '../data/hero';
 import { PLACES } from '../data/places';
 import { MATS } from '../data/mats';
 import { TIERS } from '../data/decor';
-import { canCommission, commission, lacks } from './home';
-import { createWorld, grid, pk, sizeOf, type World } from './world';
+import { BUILD, builders, canCommission, commission, lacks, raiseHome } from './home';
+import { decode, encode } from '../save';
+import { alone, until, watch } from './testkit';
+import { createWorld, grid, me, pk, rel, sizeOf, type World } from './world';
 
 const hero: Hero = { ...DRAFT, name: '나린', traits: ['kind', 'talky'], stats: { ...DRAFT.stats, cha: 8 } };
 const world = (seed = 1): World => { const w = createWorld(seed, hero); w.ev.next = 1e8; return w; };
@@ -73,5 +75,75 @@ test('재료 표를 바꿔도 조건이 따라온다', () => {
   } finally {
     delete table.gem;
     cost.mats = before;
+  }
+});
+
+const DOOR = [4.5, 16.5];
+const near = (w: World, id: string) => { const p = w.people.find((q) => q.id === id)!; return p.place === 'village' && Math.hypot(p.x - DOOR[0], p.z - DOOR[1]) < 2.5; };
+// 친구를 넷 두고 맡긴다. 둘이 모험을 떠나도 둘은 온다
+const ordered = (seed = 1) => {
+  const w = ready(world(seed));
+  w.rel[pk('me', 'miren')] = 35;
+  w.rel[pk('me', 'rowen')] = 33;
+  alone(w);
+  commission(w);
+  return w;
+};
+
+test('짓는 날 아침 친구들이 문 앞에서 망치질한다', () => {
+  for (const seed of [1, 2, 3]) {
+    const w = ordered(seed);
+    until(w, w.home.build, 10.5);
+    const ids = builders(w);
+    expect(ids, `${seed}`).toHaveLength(2);
+    for (const id of ids) {
+      expect(near(w, id), `${seed} ${id}`).toBe(true);
+      expect(w.people.find((q) => q.id === id)!.anim, `${seed} ${id}`).toBe('use');
+    }
+    until(w, w.day, BUILD[1] + 0.2);
+    expect([w.home.tier, w.home.build]).toEqual([2, 0]);
+    expect(sizeOf(w, 'home')).toEqual([11, 9]);
+    expect(w.log.some((l) => l.text === '집을 나무집으로 늘렸다.')).toBe(true);
+  }
+});
+test('마치면 온 친구와 사이가 3 오르고 일지에 남는다', () => {
+  const w = ordered();
+  w.t = (w.home.build - 1) * 1440 + BUILD[1] * 60;
+  w.day = w.home.build;
+  const ids = builders(w);
+  const before = ids.map((id) => rel(w, 'me', id));
+  raiseHome(w);
+  expect(ids.map((id) => rel(w, 'me', id))).toEqual(before.map((v) => v + 3));
+  expect(w.log[1].text).toMatch(/^.+ 집 짓는 걸 도와줬다\.$/);
+  expect(w.log[0].text).toBe('집을 나무집으로 늘렸다.');
+});
+test('동료도 망치질하러 온다', () => {
+  const w = ordered();
+  w.party = ['sera'];
+  until(w, w.home.build, 10.5);
+  expect(builders(w)).toContain('sera');
+  expect(near(w, 'sera')).toBe(true);
+});
+test('아무도 못 와도 집은 넓어진다', () => {
+  const w = ordered();
+  for (const id of ['dorga', 'sera', 'miren', 'rowen'] as const) w.mates[id] = { lv: 1, xp: 0, hp: 1, hurt: 1e7 };
+  until(w, w.home.build, BUILD[1] + 0.2);
+  expect(builders(w)).toEqual([]);
+  expect(w.home.tier).toBe(2);
+  expect(w.log.some((l) => l.text.includes('도와줬다'))).toBe(false);
+});
+test('짓는 날이 지난 저장은 열자마자 넓어진다', () => {
+  const w = world();
+  until(w, 3, 7);
+  w.home = { tier: 1, build: 2 };
+  const b = decode(encode(w))!;
+  expect([b.home.tier, b.home.build]).toEqual([2, 0]);
+});
+test('집을 늘려도 28일 동안 갇히거나 멈추는 사람이 없다', () => {
+  for (const [seed, tier] of [[1, 2], [2, 3], [3, 3]]) {
+    const w = world(seed);
+    w.home.tier = tier;
+    expect(watch(w, 28).stuck, `${seed}`).toBeLessThan(30);
+    expect(me(w)).toBeDefined();
   }
 });
