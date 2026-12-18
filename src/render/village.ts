@@ -1,12 +1,13 @@
 // 마을: 풀밭과 흙길, 주점, 집들, 나무. 건물은 Medieval Village MegaKit 조각을 맞춘다
 import * as T from 'three';
 import { DOORS, GATE, LOTS, PLACES, type PlaceId } from '../data/places';
+import { STYLES } from '../data/decor';
 import type { World } from '../sim/world';
 import type { Models } from './models';
 import { burnt, phase } from '../sim/town';
 import { pad } from './meadow';
 import { DEEP, LOOK, frame, goods, pile, stakes } from './shop';
-import { box, buildFurniture, canvas, color, daylight, tintGlass, woods, type Stage } from './props';
+import { box, buildFurniture, canvas, color, daylight, homeKey, tintGlass, woods, type Stage } from './props';
 
 const { w: W, h: H, solid, exits } = PLACES.village;
 const WEST = exits.find((e) => e.to === 'farm')!.cell[1];
@@ -97,10 +98,11 @@ export function buildVillage(m: Models, w: World): Stage {
       if ('color' in mt && 'color' in c) (c.color as T.Color).copy(mt.color as T.Color);
     }
   }
-  function house([x, z, a, b]: number[], i: number, door: number, to: PlaceId | null, style = STYLE[i % STYLE.length], open = false): T.Group {
+  // style.flat: 기와 그림 없이 색만 칠한다(내 집. 그림의 갈색과 곱하면 초록·파랑이 안 나온다)
+  function house([x, z, a, b]: number[], i: number, door: number, to: PlaceId | null, style: { wall: string; roof: number; side: boolean; flat?: boolean } = STYLE[i % STYLE.length], open = false): T.Group {
     const g = new T.Group();
     const p = m.prop;
-    const { wall, roof, side } = style;
+    const { wall, roof, side, flat } = style;
     const at = door + 0.5 - x; // 문 한가운데
     const row = (n: number, w: number, put: (o: T.Group, x: number) => void, isDoor: (x: number, w: number) => boolean) => {
       for (let k = 0; k < n; k++) {
@@ -129,6 +131,7 @@ export function buildVillage(m: Models, w: World): Stage {
       if (!(o instanceof T.Mesh) || o.name !== 'RoundTiles') return;
       const own = tiles.get(roof) ?? (o.material as T.MeshLambertMaterial).clone();
       (own as T.MeshLambertMaterial).color.set(roof);
+      if (flat) (own as T.MeshLambertMaterial).map = null;
       tiles.set(roof, own);
       o.material = own;
     });
@@ -151,11 +154,44 @@ export function buildVillage(m: Models, w: World): Stage {
     houses.push({ g, s: [x, z, a, b] });
     return g;
   }
+  // 내 집: 지붕 색은 고른 모양, 단계마다 단장한다. 단계나 모양이 바뀌면 다시 세운다
+  const mine = { key: '', g: null as T.Group | null, s: [] as number[], i: 0, door: 0 };
+  function myHouse(w: World): void {
+    const key = homeKey(w);
+    if (mine.key === key) return;
+    if (mine.g) { root.remove(mine.g); houses.splice(houses.findIndex((h) => h.g === mine.g), 1); }
+    mine.key = key;
+    const tier = w.home.tier;
+    const g = house(mine.s, mine.i, mine.door, 'home', { wall: tier === 3 ? 'UnevenBrick' : 'Plaster', roof: STYLES[w.hero?.house ?? 0].roof, side: true, flat: true });
+    mine.g = g;
+    const [a, b] = [mine.s[2], mine.s[3]];
+    const at = mine.door + 0.5 - mine.s[0];
+    const p = m.prop;
+    if (tier === 1) { // 덧댄 널빤지와 기대 놓은 상자
+      const plank = color(0xc9a06a);
+      box(0.95, 0.42, 0.06, at + 1.45, 1.3, b + 0.14, plank, g).rotation.z = 0.12;
+      box(0.7, 0.3, 0.06, at - 1.2, 0.8, b + 0.14, plank, g).rotation.z = -0.08;
+      g.add(p('Prop_Crate', a - 0.55, 0, b + 0.4, 0.3, 0.6));
+    }
+    if (tier >= 2) g.add(p('Vase_4', at - 0.95, 0, b + 0.35, 0, 1.1), p('Vase_4', at + 0.95, 0, b + 0.35, 0.6, 1.1)); // 문 옆 화분
+    if (tier === 3) { // 낮은 울타리와 꽃밭. 문 앞은 비운다
+      const wood = color(0x6b4a2e);
+      const bloom = [0xf28cab, 0xfff1a8, 0xffffff, 0xd78cf2].map(color);
+      for (const [x0, x1] of [[-0.2, at - 0.8], [at + 0.8, a + 0.2]]) {
+        for (let x = x0; x <= x1 + 0.01; x += (x1 - x0) / Math.max(1, Math.round((x1 - x0) / 0.7))) box(0.08, 0.5, 0.08, x, 0.25, b + 0.75, wood, g);
+        for (const y of [0.2, 0.4]) box(x1 - x0, 0.05, 0.04, (x0 + x1) / 2, y, b + 0.75, wood, g);
+        for (let k = 0; k < 7; k++) box(0.12, 0.12, 0.12, x0 + 0.15 + ((x1 - x0 - 0.3) * k) / 6, 0.12, b + 0.4 + (k % 2) * 0.12, bloom[k % 4], g);
+      }
+    }
+  }
   solid.forEach((s, i) => {
     const front = (c: readonly [number, number]) => c[1] === s[1] + s[3] && c[0] >= s[0] && c[0] < s[0] + s[2];
     const e = exits.find((e) => front(e.cell));
-    house(s, i, (e?.cell ?? DOORS.find(front)!)[0], e?.to ?? null);
+    const door = (e?.cell ?? DOORS.find(front)!)[0];
+    if (e?.to === 'home') Object.assign(mine, { s, i, door });
+    else house(s, i, door, e?.to ?? null);
   });
+  myHouse(w);
 
   // 빈터와 새 건물. 짓는 만큼 모습이 바뀌면 다시 만든다
   const lots = LOTS.map(([x, z]) => ({ x, z, key: '', g: new T.Group() }));
@@ -264,6 +300,7 @@ export function buildVillage(m: Models, w: World): Stage {
       tintGlass(glass, w, true);
       drawLots(w);
       drawFire(w, dt);
+      myHouse(w);
       // 내가 건물 뒤에 있으면 그 건물을 흐리게 해서 내가 비쳐 보이게 한다
       for (const h of houses) {
         const [x, z, a, b] = h.s;

@@ -5,7 +5,9 @@ import type { PlaceId } from '../data/places';
 import { center, hour, type Furn, type World } from '../sim/world';
 import type { Models } from './models';
 
-export type Stage = { root: T.Group; update(w: World, me: { x: number; z: number } | null, dt: number): void };
+export type Stage = { root: T.Group; key?: string; update(w: World, me: { x: number; z: number } | null, dt: number): void }; // key: 이것이 바뀌면 다시 만든다(내 집)
+// 내 집의 단계와 모양. 바뀌면 방과 바깥 집을 다시 만든다
+export const homeKey = (w: World) => `${w.home.tier}:${w.hero?.house ?? 0}`;
 export const color = (c: number) => new T.MeshLambertMaterial({ color: c });
 export function box(w: number, h: number, d: number, x: number, y: number, z: number, m: T.Material, p: T.Object3D): T.Mesh {
   const b = new T.Mesh(new T.BoxGeometry(w, h, d), m);

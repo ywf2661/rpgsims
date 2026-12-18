@@ -2,19 +2,21 @@
 import * as T from 'three';
 import { PLACES, isHouse, type HouseId } from '../data/places';
 import { HOMES } from '../data/homes';
-import { center, type World } from '../sim/world';
+import { center, sizeOf, type World } from '../sim/world';
+import { STYLES } from '../data/decor';
 import type { Models } from './models';
-import { box, buildFurniture, canvas, color, daylight, flicker, tintGlass, windowAt, type Stage } from './props';
+import { box, buildFurniture, canvas, color, daylight, flicker, homeKey, tintGlass, windowAt, type Stage } from './props';
 
 const TALL = 3.1; // 벽 높이
-const LOOK = {
-  home: { wall: 0xe9d3b0, floor: 30, windows: [[1, 0], [6.2, 0]], side: [4.6] },
-  tavern: { wall: 0xf0cdae, floor: 22, windows: [[2.5, 0], [7.2, 0]], side: [1.6, 6.2] },
-};
+const TAVERN = { wall: 0xf0cdae, floor: 22, light: 41, windows: [[2.5, 0], [7.2, 0]], side: [1.6, 6.2] };
+// 내 집의 창: 단계마다 뒤 벽(문은 3~4칸)과 옆 벽
+const PANES = [{ windows: [1, 6.2], side: [4.6] }, { windows: [1, 6.2, 9.2], side: [4.6, 7.4] }, { windows: [1, 6.5, 11.5], side: [4.6, 8.2] }];
 
 export function buildRoom(m: Models, w: World, place: 'home' | 'tavern' | HouseId): Stage {
-  const { w: W, h: H, exits: [exit] } = PLACES[place];
-  const look = isHouse(place) ? { ...HOMES[place], windows: HOMES[place].windows.map((x) => [x, 0]) } : LOOK[place];
+  const { exits: [exit] } = PLACES[place];
+  const [W, H] = sizeOf(w, place);
+  const pane = PANES[w.home.tier - 1];
+  const look = isHouse(place) ? { ...HOMES[place], light: 41, windows: HOMES[place].windows.map((x) => [x, 0]) } : place === 'tavern' ? TAVERN : { ...STYLES[w.hero?.house ?? 0], windows: pane.windows.map((x) => [x, 0]), side: pane.side };
   const root = new T.Group();
   const wood = color(0x6b4029);
   const dark = color(0x4f2d1f);
@@ -27,7 +29,7 @@ export function buildRoom(m: Models, w: World, place: 'home' | 'tavern' | HouseI
     for (let i = 0; i < 8; i++)
       for (let y = -r() * 200; y < 512; ) {
         const l = 150 + r() * 160;
-        g.fillStyle = `hsl(${look.floor + r() * 4} 42% ${37 + r() * 8}%)`;
+        g.fillStyle = `hsl(${look.floor + r() * 4} 42% ${look.light - 4 + r() * 8}%)`;
         g.fillRect(i * 64, y, 64, l);
         g.fillStyle = 'rgba(60,25,10,.16)';
         for (let k = 0; k < 5; k++) g.fillRect(i * 64 + r() * 60, y + r() * l * 0.6, 2, l * 0.4 * r());
@@ -96,6 +98,7 @@ export function buildRoom(m: Models, w: World, place: 'home' | 'tavern' | HouseI
   let dim = 0; // 내가 누우면 등불을 낮춘다
   return {
     root,
+    key: place === 'home' ? homeKey(w) : undefined,
     update(w, _me, dt) {
       const inside = w.people.filter((q) => q.place === place && !q.hidden);
       dim += ((inside.length && inside.every((q) => q.anim === 'lay') ? 1 : 0) - dim) * (1 - Math.exp(-dt * 3));

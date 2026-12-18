@@ -13,7 +13,7 @@ import { buildField } from './field';
 import { indoor, lens, widths, type Dims } from './lens';
 import { buildMeadow } from './meadow';
 import { beast, type Beast, type Monsters } from './monsters';
-import { daylight, dusk, type Stage } from './props';
+import { daylight, dusk, homeKey, type Stage } from './props';
 import { buildRoom } from './room';
 import { buildVillage } from './village';
 
@@ -448,6 +448,11 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
     draw(w: World, dt: number, run: boolean): void {
       const my = me(w) ?? null;
       const to = my?.place ?? 'village';
+      if (to === 'home' && stages.home && stages.home.key !== homeKey(w)) { // 집을 늘렸거나 모양을 바꿨다
+        sc.remove(stages.home.root); // ponytail: 가구 모델과 함께 쓰는 재질이라 dispose하지 않는다. 늘리기는 판에 두 번뿐
+        delete stages.home;
+        if (place === 'home') place = null;
+      }
       if (to !== place) enter(to, w);
       dims = sizeOf(w, to);
       for (const [id, o] of looks) if (!w.people.some((q) => q.id === id)) drop(id, o); // 다른 칸을 열었다

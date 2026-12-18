@@ -9,9 +9,9 @@ export const TIERS: { name: string; w: number; h: number; cost: Cost | null }[] 
   { name: '나무집', w: 11, h: 9, cost: { gold: 1000, mats: { scrap: 15 }, stage: 1, hands: 2 } },
   { name: '돌집', w: 14, h: 10, cost: { gold: 3000, mats: { scrap: 20, scale: 3 }, stage: 2, hands: 3 } },
 ];
-// floor: 널빤지 색상(hsl의 h), light: 밝기(%), roof: 바깥 지붕 색
+// floor: 널빤지 색상(hsl의 h), light: 밝기(%), roof: 바깥 지붕 색(그림 없이 이 색만 칠한다)
 export const STYLES: { name: string; wall: number; floor: number; light: number; roof: number }[] = [
-  { name: '볕 드는 집', wall: 0xe9d3b0, floor: 30, light: 41, roof: 0xc0503a },
-  { name: '숲속 집', wall: 0xb7c49a, floor: 24, light: 30, roof: 0x6f9a5a },
-  { name: '바닷가 집', wall: 0xbfd9e6, floor: 40, light: 62, roof: 0x3f5f8f },
+  { name: '볕 드는 집', wall: 0xe9d3b0, floor: 30, light: 41, roof: 0xb4472f },
+  { name: '숲속 집', wall: 0xb7c49a, floor: 24, light: 30, roof: 0x5a8a3c },
+  { name: '바닷가 집', wall: 0xbfd9e6, floor: 40, light: 62, roof: 0x3f6496 },
 ];
