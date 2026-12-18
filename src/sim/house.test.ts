@@ -1,13 +1,17 @@
 import { expect, test } from 'vitest';
 import { FOLK } from '../data/folk';
 import { DRAFT, type Hero } from '../data/hero';
-import { DOORS, type PlaceId } from '../data/places';
+import { DOORS, isHouse, type PlaceId } from '../data/places';
+import { HOMES } from '../data/homes';
+import { INVITE } from '../data/lines';
+import type { Npc } from '../data/folk';
 import { decode, encode } from '../save';
 import { asleep, stop } from './act';
-import { HUNGRY, away, bedtime } from './live';
+import { HUNGRY, away, bedtime, invite } from './live';
+import { scenes } from './scene';
 import { order } from './orders';
-import { run, until } from './testkit';
-import { createWorld, houseOf, me, type Person, type World } from './world';
+import { alone, run, settled, until, watch } from './testkit';
+import { createWorld, hour, houseOf, living, me, pk, rel, type Person, type World } from './world';
 
 const hero: Hero = { ...DRAFT, name: '나린', traits: ['easy', 'kind'], silver: 40 };
 const who = (w: World, id: string) => w.people.find((p) => p.id === id)!;
@@ -74,4 +78,59 @@ test('예전 저장의 숨은 사람은 아침에 문 앞에서 나온다', () =
   for (const id of FOLK) { const p = who(w, id); stop(w, p); Object.assign(p, { place: 'village', hidden: 'home' }); }
   until(w, 3, 9);
   for (const id of FOLK) if (!away(w, id)) expect([id, who(w, id).hidden]).toEqual([id, '']);
+});
+
+// ── 집에서 쉬기와 놀러 가기 ──
+const inHouse = (w: World) => w.people.filter((p) => p.id !== 'me' && !p.hidden && isHouse(p.place)).length;
+test('낮에 가끔 집에 들어가 취미 자리에서 쉬고, 집 안에 사람이 몰리지 않는다', () => {
+  let [hobby, ticks, crowded] = [0, 0, 0];
+  for (const seed of [1, 2, 3]) {
+    const w = world(seed);
+    watch(w, 6, undefined, () => {
+      const h = hour(w);
+      if (h < 9 || h >= 17) return;
+      ticks++;
+      if (inHouse(w) > Math.ceil(living(w).length / 4)) crowded++;
+      for (const p of w.people) {
+        const s = isHouse(p.place) ? HOMES[p.place].spots[p.id as Npc] : undefined;
+        if (s && Math.floor(p.x) === s.cell[0] && Math.floor(p.z) === s.cell[1] && p.anim === s.anim) hobby++;
+      }
+    });
+  }
+  expect(hobby).toBeGreaterThan(0);
+  expect(crowded / ticks).toBeLessThan(0.1);
+}, 120_000);
+function guests(): { w: World; d: Person; s: Person } {
+  const w = settled(world());
+  until(w, 2, 16);
+  alone(w);
+  w.wish = {};
+  const [d, s] = [who(w, 'dorga'), who(w, 'sera')];
+  w.rel[pk('dorga', 'sera')] = 40;
+  put(w, d, 'village', 12, 10);
+  put(w, s, 'village', 14, 10);
+  return { w, d, s };
+}
+test('친한 이웃을 불러 식탁에서 이야기한다. 하루 한 번', () => {
+  const { w, d, s } = guests();
+  expect(invite(w, d)).toBe(true);
+  expect(INVITE.ban).toContain(d.say);
+  let both = false;
+  for (let i = 0; i < 400 && !both; i++) { run(w, 0.1); both = d.place === 'house1' && s.place === 'house1' && !!d.seat && !!s.seat; }
+  expect(both).toBe(true);
+  expect(rel(w, 'dorga', 'sera')).toBeGreaterThan(41); // 놔두면 조금씩 0으로 돌아가서 40보다 낮아진다
+  expect(invite(w, d)).toBe(false);
+});
+test('손님은 잘 시간에 자기 집에 가서 잔다', () => {
+  const { w, d, s } = guests();
+  invite(w, d);
+  until(w, 3, 4);
+  expect([s.place, asleep(s)]).toEqual(['house2', true]);
+});
+test('남의 집에서는 손님다운 말을 한다', () => {
+  const { w, s } = guests();
+  put(w, s, 'house1', 5, 3);
+  expect(scenes(w, s, who(w, 'dorga'))).toContain('guest');
+  put(w, s, 'house2', 5, 3);
+  expect(scenes(w, s, who(w, 'dorga'))).not.toContain('guest');
 });

@@ -60,7 +60,7 @@ test('이튿날 착하거나 느긋한 쪽이 먼저 찾아가 사과하면 풀�
 });
 test('둘 다 사과할 사람이 아니면 이튿날부터 서로 피한다', () => {
   let far = 0;
-  for (let seed = 1; seed <= 6; seed++) { // 한 판에 다섯 번은 운에 따라 들쭉날쭉하다. 사이가 보통이면 여섯 판에 16번쯤 떨어져 있다
+  for (let seed = 1; seed <= 6; seed++) { // 곁에 세우고 4초 뒤 5칸 넘게 떨어졌나. 서른 번에 스무 번 남짓이고, 사이가 보통이면 열네 번쯤이다
     const w = two('dorga', 'azel', -40, 'tavern', 18, seed);
     run(w, 1);
     nextDay(w, 9);
@@ -69,9 +69,9 @@ test('둘 다 사과할 사람이 아니면 이튿날부터 서로 피한다', (
     for (let i = 0; i < 5; i++) {
       put(w, at(w, 'dorga'), 'village', 12, 10);
       put(w, at(w, 'azel'), 'village', 15, 10);
-      run(w, 25);
+      run(w, 4);
       const [p, q] = [at(w, 'dorga'), at(w, 'azel')];
-      if (p.place !== q.place || Math.hypot(p.x - q.x, p.z - q.z) > 8) far++;
+      if (p.place !== q.place || Math.hypot(p.x - q.x, p.z - q.z) > 5) far++;
     }
   }
   expect(far).toBeGreaterThanOrEqual(19);

@@ -1,8 +1,9 @@
 // 사람이 사는 법: 할 일 고르기, 대화, 드나들기, 한 틱
-import { CAST, type Npc } from '../data/folk';
+import { CAST, VOICE, type Npc } from '../data/folk';
+import { HOMES } from '../data/homes';
 import type { Kind } from '../data/furniture';
 import type { Goal, Need } from '../data/hero';
-import { CUE, MINE, SOUP, TALK, THANK, type Cue } from '../data/lines';
+import { CUE, INVITE, MINE, SOUP, TALK, THANK, type Cue } from '../data/lines';
 import { CHEST, GATE, PLACES, isHouse, wild } from '../data/places';
 import { meet, venture } from './band';
 import { note, topic } from './news';
@@ -21,7 +22,7 @@ import { evening } from './mishap';
 import { brawl, crew, mend } from './fight';
 import { next } from './orders';
 import { asleep, at, beside, find, go, near, seat, step, stop, travel, walkTo } from './act';
-import { DT, J, bond, dawn, has, homeOf, houseOf, hour, log, maxHp, me, nameOf, of, pick, pk, rel, rnd, say, setHp, hpOf, maxHpOf, sheet, slot, spawn, stat, type Act, type Foe, type Furn, type Person, type Tone, type World } from './world';
+import { DT, J, bond, dawn, fact, has, homeOf, houseOf, hour, living, log, maxHp, me, nameOf, of, pick, pk, rel, rnd, say, setHp, hpOf, maxHpOf, sheet, slot, spawn, stat, type Act, type Foe, type Furn, type Person, type Tone, type World } from './world';
 
 export const HUNGRY = 62; // 이 아래로 내려가면 먹을 생각을 한다
 export const TIRED = 25; // 이 아래로 내려가면 낮에도 집에 가서 눈을 붙인다
@@ -81,7 +82,7 @@ function wants(w: World, p: Person): Want[] {
   const want: Want[] = [
     [14 + rnd(w) * 14, '', () => stroll(w, p)],
     // 집에서는 혼자라 앉아도 외로움이 안 풀린다
-    [(p.place === 'home' ? 14 : (88 - p.social) * 0.9) + rnd(w) * 14 + (p.place === 'tavern' && h >= 17 ? 40 : 0), p.place === 'village' ? 'sit' : '', () => sit(w, p)],
+    [(p.place === 'home' || isHouse(p.place) ? 14 : (88 - p.social) * 0.9) + rnd(w) * 14 + (p.place === 'tavern' && h >= 17 ? 40 : 0), p.place === 'village' ? 'sit' : '', () => sit(w, p)],
     [10 + rnd(w) * 10 + t('talky', 30) + g('trader', 20), 'chat', () => visit(w, p)],
   ];
   const hungry = p.food < HUNGRY;
@@ -89,7 +90,8 @@ function wants(w: World, p: Person): Want[] {
   if (p.id === 'me' && w.hp < maxHp(w) / 3 && p.sleep < 90) want.push([60, '', () => (p.place === 'home' ? sleep(w, p) : travel(w, p, 'home'))]);
   if (hungry) want.push([(100 - p.food) * 1.25, '', () => eat(w, p)]);
   if (p.id === 'me' && w.hurt && w.hp < maxHp(w)) want.push([70, '', () => (p.place === 'home' ? rest(w, p) : travel(w, p, 'home'))]); // 다치면 체력이 다 찰 때까지 집에서 쉰다
-  else if ((p.place === 'home' || isHouse(p.place)) && h < bedAt(w, p) && !hungry) want.push([50, '', () => travel(w, p, 'village')]);
+  else if (p.place === 'home' && h < bedAt(w, p) && !hungry) want.push([50, '', () => travel(w, p, 'village')]);
+  else if (isHouse(p.place) && h < bedAt(w, p) && !hungry) want.push([45, '', () => travel(w, p, 'village')]); // 집 안에서는 사과하거나 말을 걸 일(50 넘게)이 있으면 그것부터
   if (p.place === 'tavern' && h < 17 && !hungry) want.push([50, '', () => travel(w, p, 'village')]);
   if (p.place === 'village') {
     if (h >= 17) want.push([45 + rnd(w) * 20, '', () => travel(w, p, 'tavern')]);
@@ -101,11 +103,56 @@ function wants(w: World, p: Person): Want[] {
     }
   }
   if (p.place === 'farm') want.push([50, '', () => travel(w, p, 'village')]); // 할 일이 없으면 밭에 머물지 않는다
+  if (p.id !== 'me' && houseOf(p.id)) want.push([8 + jitter(w, p, 'home') * 12 + t('quiet', 10) + t('easy', 8), 'home', () => unwind(w, p)], [12 + jitter(w, p, 'invite') * 12 + t('talky', 10) + t('kind', 8), 'invite', () => invite(w, p)]);
   if (p.id !== 'me') want.push(...drive(w, p), ...pull(w, p));
   else want.push(...tend(w, p), ...stock(w, p));
   want.push(...toil(w, p), ...flock(w, p), ...evening(w, p));
   return want;
 }
+// ── 집 ──
+const [REST_FROM, REST_TO] = [9, 17]; // 집에서 쉬는 때
+const VISIT_FROM = 16; // 이웃을 부르는 때(잘 시간 한 시간 전까지)
+const VISIT = 40; // 놀러 가서 앉아 있는 시간(분)
+// 0~1. 시드, 사람, 일, 반 시간마다 바뀐다. rnd를 쓰면 우연의 차례가 통째로 밀려서 다른 일이 다 달라진다
+function jitter(w: World, p: Person, k: string): number {
+  let h = w.seed | 0;
+  for (const c of `${p.id}${k}${Math.floor(w.t / 30)}`) h = Math.imul(h ^ c.charCodeAt(0), 0x5bd1e995) ^ (h >>> 15);
+  return ((h >>> 0) % 1000) / 1000;
+}
+const indoors = (w: World) => w.people.filter((q) => q.id !== 'me' && !q.hidden && isHouse(q.place)).length;
+// 낮에 가끔 집에 들어가 취미 자리에서 쉰다. 집 안에 사람이 몰리면(사는 사람의 4분의 1) 광장이 비니 들어가지 않는다
+export function unwind(w: World, p: Person): boolean {
+  const h = houseOf(p.id);
+  const s = h && HOMES[h].spots[p.id as Npc];
+  if (!h || !s || hour(w) < REST_FROM || hour(w) >= REST_TO) return false;
+  const rest = () => walkTo(w, p, s.cell) && !!p.steps.push({ k: 'stay', anim: s.anim, dur: s.mins, mins: true, face: { x: s.face[0] + 0.5, z: s.face[1] + 0.5 } });
+  if (p.place === h) return rest();
+  if (indoors(w) >= Math.ceil(living(w).length / 4) || !travel(w, p, h)) return false;
+  p.steps.push({ k: 'do', run: () => void rest() });
+  return true;
+}
+// 오후에 친한 이웃을 집으로 불러 식탁에 앉아 이야기한다(앉은 둘은 talk가 이야기시킨다). 하루 한 번
+export function invite(w: World, p: Person): boolean {
+  const h = houseOf(p.id);
+  const hr = hour(w);
+  if (!h || hr < VISIT_FROM || hr >= bedAt(w, p) - 1 || w.days[`invite:${p.id}`] === w.day) return false;
+  const q = near(w, p, 12).find((q) => q.id !== 'me' && !w.party.includes(q.id) && !w.guests.includes(q.id) && !busy(q) && !asleep(q) && !q.bowl && hr < bedAt(w, q) - 1 && rel(w, p.id, q.id) >= FRIEND);
+  if (!q || !travel(w, p, h)) return false;
+  stop(w, q);
+  if (!travel(w, q, h)) { stop(w, p); return false; }
+  fact(w, `invite:${p.id}`);
+  say(p, pick(w, INVITE[VOICE[p.id as Npc]]), 2.4, q.id, 1);
+  const sitDown = (x: Person): Person['steps'][number] => ({ k: 'do', run() {
+    const s = seat(w, x, true);
+    if (!s || !go(w, x, ...s, { anim: 'sit', dur: VISIT, mins: true })) return;
+    x.seat = slot(...s);
+    if (x === q) bond(w, p.id, q.id, 2);
+  } });
+  p.steps.push(sitDown(p));
+  q.steps.push(sitDown(q));
+  return true;
+}
+
 // ── 동료 ──
 const CLOSE = 3; // 이만큼 떨어지면 곁으로 간다
 // 동료가 따라갈 곳. 내 집에는 안 들어간다
