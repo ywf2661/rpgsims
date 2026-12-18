@@ -1,20 +1,23 @@
 // 뜻밖의 일: 다섯 걸음(낌새, 벌어짐, 고르기, 수습, 흔적)으로 흘러가는 뼈대. 일마다의 조건과 결과는 KINDS가 갖는다
 import type { Npc } from '../data/folk';
 import type { Say } from '../data/events';
+import type { Odd } from '../data/crops';
 import { wild, type PlaceId } from '../data/places';
 import { asleep, stop, travel, walkTo } from './act';
 import { add } from './town';
 import { J, bond, has, hour, level, log, me, nameOf, pick, rel, rnd, say, type Anim, type Id, type Person, type World } from './world';
 
-export type EvK = 'slime' | 'fire' | 'theft' | 'dry';
-export const EVK: EvK[] = ['slime', 'fire', 'theft', 'dry'];
+export type EvK = 'slime' | 'fire' | 'theft' | 'dry' | 'band' | 'peddler' | 'clerk' | 'deal';
+export const EVK: EvK[] = ['slime', 'fire', 'theft', 'dry', 'band', 'peddler', 'clerk', 'deal'];
 export type Mood = 'bad' | 'good' | 'odd'; // 사고, 반가운 일, 엉뚱한 일
 // 지금 벌어진 일. t: 그 걸음이 시작된 때. bed: 밭 뙈기, lot: 빈터, who: 범인, pick: 내가 고른 것
-export type On = { k: EvK; step: 'hint' | 'on' | 'act'; t: number; place: PlaceId; x: number; z: number; bed?: number; lot?: number; who?: Npc | 'drifter'; pick?: string; far?: true }; // far: 수습하러 멀리 다녀오는 중
+export type On = { k: EvK; step: 'hint' | 'on' | 'act'; t: number; place: PlaceId; x: number; z: number; bed?: number; lot?: number; who?: Npc | 'drifter'; pick?: string; far?: true; seed?: Odd }; // far: 수습하러 멀리 다녀오는 중, who: 범인이나 동업하자는 사람, seed: 상인이 파는 씨앗의 정체
 // 며칠 남는 흔적. until: 사라지는 때(t)
 export type Mark = { k: 'dug' | 'burnt' | 'tavern'; until: number; bed?: number; lot?: number; v?: string };
 // next: 다음 일을 찾아볼 때, last: 일마다 마지막으로 벌어진 때, bad: 바로 전 일이 사고였나(처음에는 사고가 아닌 것부터), feast: 한턱낸 날
-export type Events = { next: number; last: Partial<Record<EvK, number>>; bad: boolean; on: On | null; marks: Mark[]; feast: number };
+// 손님(guests.ts): hero: 용사 파티가 다녀간 횟수와 밥을 사 준 횟수, name: 왕국의 장부에 오른 마을 이름, pal: 동업(그 사람, 끝나는 때, 떼어 주는 몫, 끝났다고 적었나)
+export type Events = { next: number; last: Partial<Record<EvK, number>>; bad: boolean; on: On | null; marks: Mark[]; feast: number; hero?: { n: number; fed: number }; name?: string; pal?: Pal };
+export type Pal = { id: Npc; until: number; cut: number; over?: true };
 export const newEvents = (day: number): Events => ({ next: day * 1440 + 600, last: {}, bad: true, on: null, marks: [], feast: 0 });
 
 // title: 묻는 창과 알림의 제목과 그 아래 글, say: 낌새와 벌어질 때의 글, choices: 고르는 것과 그 글, why: 못 고르는 이유, hint: 쉬운 정도, pose: 수습하는 몸짓, act: 내가 수습한 결과, auto: 이웃이 수습한 결과, begin: 벌어질 때
@@ -24,7 +27,7 @@ export type Kind = {
   say: Say;
   weight: (w: World) => number;
   spot: (w: World) => Omit<On, 'k' | 'step' | 't'> | null;
-  choices: Record<string, string>;
+  choices: Record<string, string> | ((w: World) => Record<string, string>); // 함수면 그때마다 다르다(관리가 내놓는 이름)
   why: (w: World, c: string) => string | null;
   hint: (w: World, c: string) => string;
   pose: (c: string) => Anim;
@@ -32,7 +35,12 @@ export type Kind = {
   auto: (w: World) => void;
   begin?: (w: World) => void;
   go?: (w: World, p: Person, c: string) => boolean; // 그 자리에서 몸짓하는 대신 다녀온다. 다 하면 finish를 부른다
+  hours?: [from: number, to: number]; // 시작하는 시간. 없으면 9~18시
+  come?: (w: World, now: boolean) => void; // 손님을 부른다. now면 걸어오지 않고 그 자리에 바로 선다(저장을 읽은 뒤)
 };
+// 지금 동업하는 사이(끝났으면 null)
+export const pal = (w: World): Pal | null => { const o = w.ev.pal; return o && !o.over && w.t < o.until ? o : null; };
+export const choicesOf = (w: World, K: Kind) => (typeof K.choices === 'function' ? K.choices(w) : K.choices);
 export const KINDS: Partial<Record<EvK, Kind>> = {};
 // 흔적이 사라질 때 할 일
 export const FADE: Partial<Record<Mark['k'], (w: World, m: Mark) => void>> = {};
@@ -43,6 +51,7 @@ const ACT = 30; // 내가 수습하는 시간(분)
 const NEAR = 4; // 이만큼 가까이 가면 멈추고 묻는다(칸)
 const AGAIN = 7 * 1440; // 같은 일은 이레 안에 다시 안 온다
 const [FROM, TO] = [9, 18]; // 시작하는 시간
+const LATE = 21; // 저녁 일(용사 파티)이 시작할 수 있는 끝
 const GOOD = 5; // 내가 수습하면 오르는 살림
 const HELP = 3; // 함께 수습한 사람끼리 오르는 사이
 const AROUND = 3.5; // 이만큼 곁에 있으면 함께 수습한 사람이다
@@ -62,13 +71,15 @@ function begin(w: World): void {
   const e = w.ev;
   const kinds = EVK.filter((k) => KINDS[k]);
   const soft = e.bad && kinds.some((k) => KINDS[k]!.mood !== 'bad');
+  const h = hour(w);
   const can = kinds.flatMap((k): [EvK, number][] => {
     const K = KINDS[k]!;
-    if (w.t - (e.last[k] ?? -AGAIN) < AGAIN || (soft && K.mood === 'bad')) return [];
+    const [from, to] = K.hours ?? [FROM, TO];
+    if (h < from || h >= to || w.t - (e.last[k] ?? -AGAIN) < AGAIN || (soft && K.mood === 'bad')) return [];
     const n = K.weight(w);
     return n > 0 && K.spot(w) ? [[k, n]] : [];
   });
-  if (!can.length) { e.next = w.t + gap(w); return; } // 조용한 날
+  if (!can.length) { if (h < TO) e.next = w.t + gap(w); return; } // 조용한 날. 저녁에는 다음 날 아침을 기다린다
   let r = rnd(w) * can.reduce((a, [, n]) => a + n, 0);
   const k = can.find(([, n]) => (r -= n) < 0)?.[0] ?? can.at(-1)![0];
   e.on = { k, step: 'hint', t: w.t, ...KINDS[k]!.spot(w)! };
@@ -96,13 +107,13 @@ export function stir(w: World): void {
   const on = e.on;
   if (!on) {
     const h = hour(w);
-    if (w.t >= e.next && h >= FROM && h < TO && !busy(w, m)) begin(w);
+    if (w.t >= e.next && h >= FROM && h < LATE && !busy(w, m)) begin(w);
     return;
   }
   const K = KINDS[on.k];
   if (!K) { e.on = null; return; }
   if (on.step === 'hint') {
-    if (w.t >= on.t + HINT) { Object.assign(on, { step: 'on', t: w.t }); log(w, pick(w, K.say.start), ['me'], K.mood === 'bad' ? -1 : K.mood === 'good' ? 1 : 0); K.begin?.(w); }
+    if (w.t >= on.t + HINT) { Object.assign(on, { step: 'on', t: w.t }); log(w, pick(w, K.say.start), ['me'], K.mood === 'bad' ? -1 : K.mood === 'good' ? 1 : 0); K.begin?.(w); K.come?.(w, false); }
     return;
   }
   if (on.step === 'act') {
@@ -116,7 +127,7 @@ export function stir(w: World): void {
 export function choose(w: World, c: string): boolean {
   const on = w.ev.on;
   const K = on && KINDS[on.k];
-  if (!on || !K || w.ask !== 'event' || !(c in K.choices) || K.why(w, c)) return false;
+  if (!on || !K || w.ask !== 'event' || !(c in choicesOf(w, K)) || K.why(w, c)) return false;
   w.ask = null;
   Object.assign(on, { step: 'act', t: w.t, pick: c });
   const m = me(w)!;

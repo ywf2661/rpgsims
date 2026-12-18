@@ -8,7 +8,7 @@ import { wearOf } from '../data/looks';
 import { lookPanel } from './looks';
 import { prepPanel } from './prep';
 import { WEAR, type Pack } from '../sim/kit';
-import { PLACES, indoor, wild } from '../data/places';
+import { indoor, wild } from '../data/places';
 import type { View } from '../render/scene';
 import type { Saves } from '../save';
 import { ANSWERS, answer, drink, guard, hpOf, maxHp, maxHpOf, need, pleaWhy, raise, retreat, spare, type Answer } from '../sim/fight';
@@ -332,7 +332,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     if (last && changed('log', `${w.log.length}${last.day}${last.at}${last.text}`)) journal.replaceChildren(...w.log.map((l) => el('li', { className: l.tone > 0 ? 'good' : l.tone < 0 ? 'bad' : '' }, el('small', {}, `${l.day}일째 ${l.at}`), l.text)));
     if (tab === 'map') {
       const a = atlas(w);
-      if (changed('map', a.map((x) => x.to + x.why).join())) map.replaceChildren(...a.map(({ to, why }) => el('li', {}, el('button', { type: 'button', disabled: !!why, onclick: () => (to === 'cave1' && !wild(my.place) ? prep('map') : give(order(w, { k: 'go', to }))) }, PLACES[to].name, why ? el('small', {}, why) : null))));
+      if (changed('map', a.map((x) => x.to + x.why).join() + (w.ev.name ?? ''))) map.replaceChildren(...a.map(({ to, why }) => el('li', {}, el('button', { type: 'button', disabled: !!why, onclick: () => (to === 'cave1' && !wild(my.place) ? prep('map') : give(order(w, { k: 'go', to }))) }, placeName(w, to), why ? el('small', {}, why) : null))));
     }
     if (tab !== 'info') return;
     if (w.fight) dressing = false;

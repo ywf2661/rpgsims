@@ -2,11 +2,12 @@
 // 크게 싸움(feud): 싸운다 → 이튿날 착하거나 느긋한 쪽이 사과하거나, 아니면 서로 피한다. 내가 달랠 수도 있다
 // 붙어 다님(pal): 서로 곁에 가고, 한 사람이 다치면 다른 사람이 국을 들고 간다
 import type { Npc } from '../data/folk';
-import { wild } from '../data/places';
+import { isShop, wild, type ShopId } from '../data/places';
 import { asleep, beside, stop, travel, walkTo } from './act';
 import { approach, busy, goHide } from './live';
 import { note, voiceOf, type Voice } from './news';
-import { J, bond, has, homeOf, hour, living, log, mate, nameOf, rel, rnd, say, sizeOf, type Id, type Person, type World } from './world';
+import { keeper } from './town';
+import { J, bond, has, homeOf, hour, living, log, mate, nameOf, rel, rnd, say, shopAt, sizeOf, type Id, type Person, type World } from './world';
 
 export type ArcK = 'feud' | 'pal';
 // fought: 싸운 날, sorry: 사과하러 간다, shun: 서로 피한다, on: 붙어 다닌다, fed: 국까지 갖다줬다, done: 끝났다
@@ -148,7 +149,8 @@ export function pull(w: World, p: Person): Want[] {
       else if (!busy(q)) want.push([80, 'chat', () => approach(w, p, q, () => sorry(w, x, p, q))]);
     }
     if (x.k === 'feud' && x.step === 'shun' && same && dist(p, q) < SHY) want.push([70, '', () => shun(w, p, q)]);
-    if (x.k === 'pal' && x.step !== 'done' && rel(w, x.a, x.b) >= KEEP) {
+    const work = isShop(q.place) && keeper(w, shopAt(w, q.place as ShopId)?.k ?? 'inn') === q.id; // 가게에서 일하는 동안은 따라 들어가지 않는다
+    if (x.k === 'pal' && x.step !== 'done' && rel(w, x.a, x.b) >= KEEP && !work) {
       if (!same) want.push([55 + rnd(w) * 15, '', () => travel(w, p, q.place)]);
       else if (dist(p, q) > 3 && !(q.last === 'pal' && q.steps[0]?.k === 'walk')) want.push( // 저쪽이 오고 있으면 기다린다
         [60 + rnd(w) * 15 + (dist(p, q) > 10 ? 20 : 0), 'pal', () => { const path = beside(w, p, q); if (!path) return false; p.steps.push({ k: 'walk', path }, { k: 'stay', anim: 'idle', dur: 1 }); return true; }]);

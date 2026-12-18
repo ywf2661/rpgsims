@@ -1,5 +1,5 @@
 // 사고 넷: 일마다 언제 벌어지는지, 어디서, 무엇을 고르고, 어떻게 끝나는지. 흐름은 event.ts가 맡는다
-import { CROPS, type Crop } from '../data/crops';
+import { CROPS, isOdd, type Crop } from '../data/crops';
 import { DRY, EASY, FIRE, SAY, SLIME, THEFT } from '../data/events';
 import { GATE, LOTS } from '../data/places';
 import { go, seat, travel, walkTo } from './act';
@@ -84,7 +84,7 @@ KINDS.slime = {
     const [x, z] = center(f);
     return { place: f.place, x, z, bed };
   },
-  title: (w) => { const c = w.farm.beds[w.ev.on?.bed ?? 0]?.crop; return [SLIME.title, SLIME.more(c ? CROPS[c].name : '')]; },
+  title: (w) => { const c = w.farm.beds[w.ev.on?.bed ?? 0]?.crop; return [SLIME.title, SLIME.more(c ? (isOdd(c) ? '수상한 싹' : CROPS[c].name) : '')]; },
   choices: SLIME.choices,
   why: (w, c) => (c === 'lure' && !bait(w) ? SLIME.crop : c === 'call' ? (!friend(w) ? SLIME.friend : w.gold < SUPPER ? SLIME.gold : null) : null),
   hint: (w, c) => (c === 'chase' ? EASY[quick(w)] : c === 'lure' ? SLIME.lure : SLIME.call(J(nameOf(friend(w) ?? 'fin'), '이', '가'))),

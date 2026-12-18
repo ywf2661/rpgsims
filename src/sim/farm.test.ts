@@ -146,6 +146,7 @@ test('은화가 모자라면 까닭을 알려 주고 0 아래로 내려가지 �
 test('한 번 심어 두면 놔둬도 거두고 팔고 다시 심는다', () => {
   for (const seed of [1, 2, 3]) {
     const w = fresh(seed);
+    w.ev.next = 1e8; // 사건(상인의 씨앗 따위)이 끼어들지 않게
     w.hero!.traits = ['brave', 'greedy'];
     w.farm.beds[0] = { crop: 'carrot', ripe: w.t + DAY, seed: 'carrot' };
     const said: Record<string, number> = {};
@@ -164,6 +165,7 @@ test('거두기만 하고 놔두면 남긴 씨로 다시 심는다', () => {
 });
 test('아무것도 안 심었으면 스스로 씨앗을 사거나 땅을 일구지 않는다', () => {
   const w = fresh();
+  w.ev.next = 1e8; // 떠돌이 상인의 씨앗은 묻는 창에서 고른 것이다
   watch(w, 10, 'me');
   expect(w.farm).toEqual(fresh().farm);
 });

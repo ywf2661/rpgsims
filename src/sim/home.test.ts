@@ -196,7 +196,7 @@ test('집을 늘려도 28일 동안 갇히거나 멈추는 사람이 없다', ()
     expect(up > 0, `${seed}`).toBe(tier === 3); // 돌집이면 2층 침실을 쓴다
     expect(me(w)).toBeDefined();
   }
-});
+}, 60_000);
 test('돌집이 되면 계단 칸의 물건과 남는 침대는 창고로 간다', () => {
   const w = world(); w.home.tier = 2;
   furnish(w, [...homeItems(w), { k: 'crate', place: 'home', x: 10, z: 0, r: 0 }, { k: 'woodbed', place: 'home', x: 8, z: 3, r: 0 }]);

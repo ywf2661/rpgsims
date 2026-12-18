@@ -1,6 +1,6 @@
 // 내 집 꾸미기: 놓을 수 있는지, 더하기·옮기기·돌리기·치우기, 벽지와 바닥재, 초안. 물건 표는 decor.ts
 // 꾸미는 동안 w.furn을 바로 고치고, 연 때의 모습(was)으로 되돌릴 수 있게 들고 있다
-import { COZY, FLOORS, ITEMS, TIERS, WALLS, flat, type ItemId } from '../data/decor';
+import { COZY, FLOORS, ITEMS, TIERS, WALLS, flat, type Item, type ItemId } from '../data/decor';
 import { KINDS } from '../data/furniture';
 import { PLACES } from '../data/places';
 import { at, stop } from './act';
@@ -106,6 +106,7 @@ export function add(w: World, d: Draft, k: ItemId, place: Floor): Furn | string 
   const best = spot(w, k, place);
   if (!best) return '놓을 자리가 없어요.';
   if (w.home.bag[k]) w.home.bag[k]--;
+  else if ((ITEMS[k] as Item).gift) return '받아야 생기는 물건이에요.';
   else d.bought[k] = (d.bought[k] ?? 0) + 1;
   const f = piece(w, { k, place, x: best[0], z: best[1], r: best[2] });
   shove(w, place);
@@ -163,7 +164,7 @@ export function shelf(w: World, k: ItemId): string {
   const it = ITEMS[k];
   if (it.tier > w.home.tier) return `${TIERS[it.tier - 1].name}부터`;
   const n = w.home.bag[k] ?? 0;
-  return n ? `창고 ${n}개` : it.price ? `${it.price}닢` : '공짜';
+  return n ? `창고 ${n}개` : it.price ? `${it.price}닢` : (it as Item).gift ? '받은 것' : '공짜';
 }
 
 // ── 효능: 무엇을 가졌는지로만 정한다 ──

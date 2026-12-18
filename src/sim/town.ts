@@ -224,7 +224,7 @@ export function status(w: World): { name: string; next: string; left: number; pa
   const to = NEED[stage];
   const b = built.find((q) => !q.open);
   return {
-    name: STAGE[stage], next: STAGE[stage + 1] ?? '', left: to ? Math.max(0, to - good) : 0,
+    name: w.ev.name ? `${w.ev.name} · ${STAGE[stage]}` : STAGE[stage], next: STAGE[stage + 1] ?? '', left: to ? Math.max(0, to - good) : 0,
     part: to ? Math.max(0, Math.min(1, (good - from) / (to - from))) : 1,
     site: b ? `${J(SHOP[b.k].name, '을', '를')} 짓는 중이에요. ${soon(w, b)}` : '',
   };

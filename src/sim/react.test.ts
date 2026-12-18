@@ -24,6 +24,7 @@ function meet(o: Partial<Hero> = {}, place: PlaceId = 'village', seed = 1): { w:
   put(w, q, place, b[0], b[1]);
   q.steps = [{ k: 'stay', anim: 'idle', dur: 60 }];
   Object.assign(w, { met: {}, rel: {}, fight: null, wish: {}, arcs: [], hurt: 0, foes: [], t: 2 * 1440 + 12 * 60, day: 3 });
+  w.ev.next = 1e8; // 광장에 손님이 와서 묻지 않게
   w.hp = 30;
   for (const p of w.people) if (p !== m && p !== q) p.hidden = 'home';
   Object.assign(q, { food: 60, sleep: 60, social: 60 });

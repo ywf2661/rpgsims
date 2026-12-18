@@ -5,6 +5,7 @@ import type { Job } from '../data/hero';
 import { wearOf, type Wear } from '../data/looks';
 import { PLACES, wild, type PlaceId } from '../data/places';
 import { asleep } from '../sim/act';
+import { lookOf as guestLook, type Guest } from '../sim/guests';
 import { LINGER, POP } from '../sim/react';
 import { band, hpOf, level, maxHpOf, me, nameOf, pk, sheet, sizeOf, type Face, type Id, type Person, type World } from '../sim/world';
 import { RACE, type Body, type Models } from './models';
@@ -111,23 +112,30 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
     return cv.toDataURL();
   }
   // ── 사람 ──
-  const looks = new Map<Id, Look>();
-  const opened = new Map<Id, number>(); // 그림 말풍선을 눌러 펼친 사람과 접힐 때
-  function lookOf(w: World, q: Person): Look {
-    const s = sheet(w, q.id);
-    const kit = q.id === 'me' ? w.gear : w.mates[q.id]; // 장비를 사면 겉모습이 바뀐다. 그리면서 동료 기록을 만들지 않는다
-    const wear = s ? wearOf(s, { weapon: kit?.weapon ?? 0, armor: kit?.armor ?? 0 }) : WARD;
+  const looks = new Map<string, Look>(); // 손님은 g:hero 따위
+  const opened = new Map<string, number>(); // 그림 말풍선을 눌러 펼친 사람과 접힐 때
+  const guest = (q: Person | Guest): q is Guest => 'until' in q;
+  const tag = (q: Person | Guest) => (guest(q) ? `g:${q.id}` : q.id);
+  function lookOf(w: World, q: Person | Guest): Look {
+    const id = tag(q);
+    let wear: Wear;
+    if (guest(q)) { const l = guestLook(w, q.id); wear = { ...l, color: l.color ?? null, arms: l.outfit, weapon: 0, armor: 0 }; } // 손님은 정해 둔 모습
+    else {
+      const s = sheet(w, q.id);
+      const kit = q.id === 'me' ? w.gear : w.mates[q.id]; // 장비를 사면 겉모습이 바뀐다. 그리면서 동료 기록을 만들지 않는다
+      wear = s ? wearOf(s, { weapon: kit?.weapon ?? 0, armor: kit?.armor ?? 0 }) : WARD;
+    }
     const key = JSON.stringify(wear);
-    const old = looks.get(q.id);
+    const old = looks.get(id);
     if (old?.key === key) return old;
-    if (old) drop(q.id, old);
+    if (old) drop(id, old);
     const body = m.person(wear);
     const bowl = m.prop('Mug', 0, 0.25, 0.1, 0, 1.9);
     bowl.rotation.x = Math.PI / 2;
     body.bone.Fist_R.add(bowl);
     const bubble = document.createElement('div');
     bubble.className = 'bub';
-    bubble.onclick = () => { opened.set(q.id, performance.now() + 3500); }; // 그림 말풍선을 누르면 글로 펼친다
+    bubble.onclick = () => { opened.set(id, performance.now() + 3500); }; // 그림 말풍선을 누르면 글로 펼친다
     says.append(bubble);
     const face = document.createElement('div');
     face.className = 'face';
@@ -135,10 +143,10 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
     says.append(face);
     sc.add(body.root);
     const o: Look = { ...body, x: q.x, y: 0, z: q.z, dir: q.dir, cur: '', acts: {}, bowl, bubble, face, key };
-    looks.set(q.id, o);
+    looks.set(id, o);
     return o;
   }
-  function drop(id: Id, o: Look): void { sc.remove(o.root); o.bubble.remove(); o.face.remove(); looks.delete(id); }
+  function drop(id: string, o: Look): void { sc.remove(o.root); o.bubble.remove(); o.face.remove(); looks.delete(id); }
   function play(o: Pick<Look, 'acts' | 'mixer' | 'cur'>, clip: string, speed: number): void {
     const a = (o.acts[clip] ??= o.mixer.clipAction(m.clips[clip]));
     a.timeScale = speed;
@@ -183,7 +191,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
     const tags: { b: HTMLElement; hw: number; h: number; bh: number; x: number; y: number }[] = []; // h: 말풍선과 그 위의 반응을 합친 높이, bh: 말풍선만
     const faces: { o: Look; head: [number, number]; fh: number }[] = [];
     const f = 1 - Math.exp(-dt * 12);
-    for (const q of w.people) {
+    for (const q of [...w.people, ...(w.vis as unknown as Person[])]) { // 손님도 사람처럼 그린다(말풍선, 몸짓)
       const o = lookOf(w, q);
       o.bubble.hidden = true;
       const seen = shown(q);
@@ -213,7 +221,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
       if (!zz && !q.say) continue;
       // 나와 상관없는 먼 곳의 말은 그림으로 줄인다
       const my = me(w);
-      const mine = q.id === 'me' || q.to === 'me' || !!w.fight?.side[q.id] || (!!my && Math.hypot(q.x - my.x, q.z - my.z) < NEAR) || (opened.get(q.id) ?? 0) > performance.now();
+      const mine = q.id === 'me' || q.to === 'me' || !!w.fight?.side[q.id] || (!!my && Math.hypot(q.x - my.x, q.z - my.z) < NEAR) || (opened.get(tag(q)) ?? 0) > performance.now();
       const icon = !zz && !mine;
       const text = zz ? '쿨쿨' : icon ? (q.tone < 0 ? '!' : '···') : q.say;
       o.bubble.hidden = false;
@@ -462,7 +470,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
       }
       if (to !== place) enter(to, w);
       dims = to === 'village' ? [PLACES.village.w, sizeOf(w, to)[1]] : sizeOf(w, to); // 마을은 숲 사이 오솔길을 걷는 나를 따라가게 좌우로는 끝까지
-      for (const [id, o] of looks) if (!w.people.some((q) => q.id === id)) drop(id, o); // 다른 칸을 열었다
+      for (const [id, o] of looks) if (!w.people.some((q) => q.id === id) && !w.vis.some((g) => `g:${g.id}` === id)) drop(id, o); // 다른 칸을 열었다. 손님이 떠났다
       drawCamera(to, look.target(w), dt);
       drawPeople(w, dt, run);
       drawFoes(w, dt, run);

@@ -4,7 +4,7 @@ import { CHEST } from '../data/places';
 import { stop, travel } from './act';
 import { bandName, greet } from './band';
 import { answer, errandWhy, offToday } from './errand';
-import { KINDS, choose as settle } from './event';
+import { KINDS, choicesOf, choose as settle } from './event';
 import { expose } from './mishap';
 import { greetNew, welcomeTitle } from './comer';
 import { THEFT } from '../data/events';
@@ -30,7 +30,7 @@ export const CHOICES: Record<Ask, Partial<Record<Choice, string>>> = {
 // 지금 고를 수 있는 것과 그 글
 export function options(w: World): Partial<Record<Choice, string>> {
   if (w.ask === 'build') return Object.fromEntries(left(w).map((k) => [k, SHOP[k].name]));
-  if (w.ask === 'event') return (KINDS[w.ev.on!.k]?.choices ?? {}) as Partial<Record<Choice, string>>;
+  if (w.ask === 'event') { const K = KINDS[w.ev.on!.k]; return (K ? choicesOf(w, K) : {}) as Partial<Record<Choice, string>>; }
   if (w.ask !== 'quarrel') return CHOICES[w.ask!];
   const [a, b] = w.feud!.map(nameOf);
   return { first: `${a} 편을 든다`, second: `${b} 편을 든다`, calm: '둘을 달랜다' };

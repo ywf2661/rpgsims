@@ -127,10 +127,10 @@ test('낌새: 곁에 있는 마을 사람이 한마디 하고, 벌어지면 일�
   put(w, who(w, 'fin'), 'village', 11, 12);
   run(w, 0.1);
   expect(w.ev.on!.step).toBe('hint');
-  const k = w.ev.on!.k as keyof typeof SAY;
-  expect(SAY[k].cue).toContain(who(w, 'fin').say);
+  const say = KINDS[w.ev.on!.k]!.say; // 첫 일은 손님이다
+  expect(say.cue).toContain(who(w, 'fin').say);
   for (let n = 0; n < 200 && w.ev.on!.step === 'hint'; n++) run(w, 0.1);
-  expect(SAY[k].start).toContain(w.log[0].text);
+  expect(say.start).toContain(w.log[0].text);
 });
 
 // ── 슬라임이 밭을 먹는다 ──
@@ -431,7 +431,7 @@ test('한턱내기: 함께 먹은 사람마다 사이가 4, 배부름이 30 오�
 });
 
 // ── 한 달 ──
-test('시드 20개로 28일 놔두면 사고 넷이 모두 나오고, 멈추는 사람이 없고, 은화·살림·체력이 0 아래로 안 간다', () => {
+test('시드 20개로 28일 놔두면 사고 넷과 손님 넷이 모두 나오고, 사고가 잇달아 오지 않고, 멈추는 사람이 없고, 은화·살림·체력이 0 아래로 안 간다', () => {
   const seen = new Set<EvK>();
   const PAIRS: Trait[][] = [['timid', 'greedy'], ['brave', 'hot'], ['kind', 'talky'], ['quiet', 'easy']];
   for (let seed = 1; seed <= 20; seed++) {
@@ -440,9 +440,15 @@ test('시드 20개로 28일 놔두면 사고 넷이 모두 나오고, 멈추는 
     let n = 0;
     let was: unknown = null;
     let worst = 0;
+    let bad = true; // 처음에는 사고가 아닌 것부터
     const { stuck } = watch(w, 28, undefined, () => {
       const on = w.ev.on;
-      if (on && on !== was && on.step === 'hint') { seen.add(on.k); n++; }
+      if (on && on !== was && on.step === 'hint') {
+        seen.add(on.k); n++;
+        const now = KINDS[on.k]!.mood === 'bad';
+        expect(bad && now, `시드 ${seed} ${w.day}일째 ${on.k}`).toBe(false);
+        bad = now;
+      }
       was = on;
       worst = Math.min(worst, w.gold, w.town.good, w.hp);
     });
@@ -451,5 +457,5 @@ test('시드 20개로 28일 놔두면 사고 넷이 모두 나오고, 멈추는 
     expect(worst, at).toBeGreaterThanOrEqual(0);
     expect(n, at).toBeGreaterThanOrEqual(5); // 처음에는 올 수 있는 일이 술과 슬라임뿐이고, 같은 일은 이레에 한 번이다
   }
-  expect([...seen].sort()).toEqual(['dry', 'fire', 'slime', 'theft']);
+  expect([...seen].sort()).toEqual(['band', 'clerk', 'deal', 'dry', 'fire', 'peddler', 'slime', 'theft']);
 }, 300_000);
