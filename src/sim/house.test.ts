@@ -2,7 +2,6 @@ import { expect, test } from 'vitest';
 import { FOLK } from '../data/folk';
 import { DRAFT, type Hero } from '../data/hero';
 import { DOORS, isHouse, type PlaceId } from '../data/places';
-import { HOMES } from '../data/homes';
 import { INVITE } from '../data/lines';
 import type { Npc } from '../data/folk';
 import { decode, encode } from '../save';
@@ -11,7 +10,7 @@ import { HUNGRY, away, bedtime, invite } from './live';
 import { scenes } from './scene';
 import { choices, order } from './orders';
 import { alone, run, settled, until, watch } from './testkit';
-import { createWorld, hour, houseOf, living, me, pk, rel, type Person, type World } from './world';
+import { createWorld, homeIn, hour, houseOf, living, me, pk, rel, type Person, type World } from './world';
 
 const hero: Hero = { ...DRAFT, name: '나린', traits: ['easy', 'kind'], silver: 40 };
 const who = (w: World, id: string) => w.people.find((p) => p.id === id)!;
@@ -70,7 +69,7 @@ test('자는 판을 저장하고 열어도 그 집에서 다시 눕는다', () =
   expect(slept.length).toBeGreaterThan(2);
   const b = decode(encode(w))!;
   run(b, 3); // 저장을 열면 침대 앞에 서 있다가 다시 눕는다
-  for (const id of slept) { const p = who(b, id); expect([id, p.place, asleep(p)]).toEqual([id, houseOf(id), true]); }
+  for (const id of slept) { const p = who(b, id); expect([id, p.place, asleep(p)]).toEqual([id, houseOf(w, id), true]); }
 });
 test('예전 저장의 숨은 사람은 아침에 문 앞에서 나온다', () => {
   const w = world();
@@ -92,7 +91,7 @@ test('낮에 가끔 집에 들어가 취미 자리에서 쉬고, 집 안에 사�
       ticks++;
       if (inHouse(w) > Math.ceil(living(w).length / 4)) crowded++;
       for (const p of w.people) {
-        const s = isHouse(p.place) ? HOMES[p.place].spots[p.id as Npc] : undefined;
+        const s = isHouse(p.place) ? homeIn(w, p.place).spots[p.id as Npc] : undefined;
         if (s && Math.floor(p.x) === s.cell[0] && Math.floor(p.z) === s.cell[1] && p.anim === s.anim) hobby++;
       }
     });

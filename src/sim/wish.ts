@@ -137,7 +137,7 @@ function duel(w: World, p: Person): void {
   o.hurt = (w.day - 1) * 1440 + 17 * 60; // 저녁에는 털고 일어난다
   h.tried = w.day + 1; // 이튿날은 몸을 사린다
   stop(w, p);
-  const [x, z] = homeOf(id);
+  const [x, z] = homeOf(w, id);
   Object.assign(p, { place: 'village', x: x + 0.5, z: z + 0.5, hidden: 'home', say: '', later: null }); // 실려 간다
 }
 // 나와 함께 대왕슬라임을 잡으면 바람을 이룬다

@@ -3,7 +3,6 @@
 import * as T from 'three';
 import { PLACES, ROOM, TRAIL, WIDE } from '../data/places';
 import { opened, opensAt, sizeOf, type World } from '../sim/world';
-import { stakes } from './shop';
 import { box, color } from './props';
 
 const DAY = 1440;
@@ -88,7 +87,6 @@ export function buildWilds(w: World, root: T.Group): void {
   const stone = color(0x8d8580);
   const timber = color(0x5d3a26);
   WIDE.slice(0, opened(w)).forEach((q) => {
-    for (const [x, z] of q.sites) root.add(stakes(x, z));
     const [x, z, a, b] = q.spot;
     const g = new T.Group();
     g.position.set(x + a / 2, 0, z + b / 2);
