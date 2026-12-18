@@ -148,6 +148,7 @@ export function buildFurniture(m: Models, root: T.Group, furn: Furn[], place: Pl
     },
     kitchen: (g) => g.add(p('Shelf_Small_Bottles', 0, 1.3, -0.95, 0, 0.9), p('Pot_1', -0.75, 0, 0.7, 0.4, 1.1), p('Barrel', 0.8, 0, -0.75, 0, 0.5)),
   };
+  let lights = 0;
   function item(g: T.Group, f: Furn): void {
     const k = f.item!;
     const it: Item = ITEMS[k];
@@ -155,6 +156,7 @@ export function buildFurniture(m: Models, root: T.Group, furn: Furn[], place: Pl
     if (!it.look || it.kind === 'pot') BUILD[f.kind](g, f);
     for (const [n, x, y, z, r, s] of it.look ?? []) g.add(p(n, x, y, z, r, s));
     EXTRA[k]?.(g);
+    if (it.glow && lights++ < 4) { const l = new T.PointLight(it.glow[0], 5, 4.5, 1.6); l.position.set(0, it.glow[1], 0); g.add(l); } // 한 방에 넷까지(빛이 많으면 느려진다)
     if (k.startsWith('plant_')) { // 잎과 꽃
       const leaf = new T.Mesh(new T.ConeGeometry(0.2, 0.45, 7), color(0x4f8a3a));
       leaf.position.y = 0.75;
