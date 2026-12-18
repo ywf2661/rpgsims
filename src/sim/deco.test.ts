@@ -3,9 +3,12 @@ import { DRAFT, type Hero } from '../data/hero';
 import { FIRST, ITEMS, type ItemId } from '../data/decor';
 import { KINDS } from '../data/furniture';
 import { PLACES } from '../data/places';
-import { add, begin, cancel, cost, finish, move, paint, remove, turn, why } from './deco';
-import { homeItems, settle } from './home';
-import { createWorld, grid, me, ours, size, type Furn, type World } from './world';
+import { add, begin, cancel, cookRate, cost, cozy, cozyTier, finish, move, paint, rank, remove, turn, why } from './deco';
+import { asleep } from './act';
+import { dine, tick } from './live';
+import { alone, reply, run, until } from './testkit';
+import { furnish, homeItems, settle } from './home';
+import { createWorld, grid, hour, me, ours, size, type Furn, type World } from './world';
 
 const hero: Hero = { ...DRAFT, name: '나린', traits: ['kind', 'talky'], stats: { ...DRAFT.stats, cha: 8 } };
 const world = (seed = 1): World => { const w = createWorld(seed, hero); w.ev.next = 1e8; return w; };
@@ -98,4 +101,48 @@ test('벽걸이는 벽에만 붙고 돌리면 다른 벽으로 간다', () => {
   expect([f.z, f.r]).toEqual([0, 0]);
   expect(turn(w, f)).toBeNull();
   expect([f.x, f.r]).toEqual([0, 1]);
+});
+
+test('같은 물건 셋의 예쁨은 1 + 0.5 + 0이다', () => {
+  const w = world(); w.home.tier = 2; const base = cozy(w); const d = begin(w);
+  for (let i = 0; i < 3; i++) add(w, d, 'crate', 'home');
+  expect(cozy(w) - base).toBe(1.5);
+});
+test('아늑함 단계는 20, 50, 90에서 오른다', () => {
+  expect(cozyTier(world())).toBe(0);
+  expect([19, 20, 49.5, 50, 89, 90].map(rank)).toEqual([0, 1, 1, 2, 2, 3]);
+});
+test('큰 침대로 자면 짚 침대보다 일찍 일어난다', () => {
+  const wake = (k: ItemId) => {
+    const w = alone(world(3)); w.home.tier = 3; settle(w);
+    if (k !== 'straw') furnish(w, homeItems(w).map((i) => (i.k === 'straw' ? { ...i, k } : i)));
+    until(w, 3, 0); until(w, 3, 5);
+    const m = me(w)!;
+    expect(asleep(m)).toBe(true);
+    while (asleep(m)) { tick(w); reply(w); }
+    return hour(w);
+  };
+  expect(wake('canopy')).toBeLessThan(wake('straw'));
+});
+test('부엌이 좋으면 솥 스프가 더 배부르다', () => {
+  const full = (k: ItemId) => {
+    const w = world(); if (k !== 'pot') furnish(w, homeItems(w).map((i) => (i.k === 'pot' ? { ...i, k } : i)));
+    const m = me(w)!; m.food = 0; dine(w, m, 50 * cookRate(w), cookRate(w)); run(w, 20); return m.food;
+  };
+  expect(full('kitchen')).toBeGreaterThan(full('pot') + 20);
+});
+const cozyHome = (warm: boolean) => {
+  const w = alone(world(5)); w.home.tier = 2;
+  if (warm) { w.home.wall = 'sage'; w.home.floor = 'walnut'; const d = begin(w); for (const k of ['chest', 'cabinet', 'bookcase', 'rug_red', 'apples', 'vase', 'plant_red', 'candle'] as ItemId[]) add(w, d, k, 'home'); }
+  until(w, 2, 9);
+  return w;
+};
+test('아늑한 집에서 잔 날은 배부름이 덜 준다', () => {
+  expect(cozyTier(cozyHome(true))).toBe(1);
+  const drop = (warm: boolean) => { const w = cozyHome(warm); const m = me(w)!; m.food = 95; run(w, 60); return 95 - m.food; };
+  const [a, b] = [drop(true), drop(false)]; expect(b).toBeGreaterThan(0); expect(a / b).toBeCloseTo(0.9, 1);
+});
+test('아늑한 집에서 일어나면 아침 일지가 남는다', () => {
+  expect(cozyHome(true).log.some((l) => l.text === '아늑한 집에서 개운하게 일어났다.')).toBe(true);
+  expect(cozyHome(false).log.some((l) => l.text.endsWith('개운하게 일어났다.'))).toBe(false);
 });

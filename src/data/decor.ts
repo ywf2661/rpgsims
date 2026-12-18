@@ -80,3 +80,11 @@ export const FLOORS: Record<string, Paint> = {
   walnut: { name: '짙은 호두나무', tier: 2, price: 80, pretty: 3, hue: 22, light: 26 },
   tile: { name: '붉은 타일', tier: 3, price: 120, pretty: 5, hue: 12, light: 40 },
 };
+
+// 아늑함: 놓인 물건의 예쁨 합(at 이상)에 따라. drain: 집에서 자고 일어난 날 배부름과 기운이 주는 배수
+export const COZY = [
+  { name: '썰렁한 집', at: 0, drain: 1 },
+  { name: '아늑한 집', at: 20, drain: 0.9 },
+  { name: '멋진 집', at: 50, drain: 0.85 },
+  { name: '근사한 집', at: 90, drain: 0.8 },
+];

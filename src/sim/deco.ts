@@ -1,6 +1,6 @@
 // 내 집 꾸미기: 놓을 수 있는지, 더하기·옮기기·돌리기·치우기, 벽지와 바닥재, 초안. 물건 표는 decor.ts
 // 꾸미는 동안 w.furn을 바로 고치고, 연 때의 모습(was)으로 되돌릴 수 있게 들고 있다
-import { FLOORS, ITEMS, TIERS, WALLS, flat, type ItemId } from '../data/decor';
+import { COZY, FLOORS, ITEMS, TIERS, WALLS, flat, type ItemId } from '../data/decor';
 import { KINDS } from '../data/furniture';
 import { PLACES } from '../data/places';
 import { at, stop } from './act';
@@ -156,3 +156,17 @@ export function shelf(w: World, k: ItemId): string {
   const n = w.home.bag[k] ?? 0;
   return n ? `창고 ${n}개` : it.price ? `${it.price}닢` : '공짜';
 }
+
+// ── 효능: 무엇을 가졌는지로만 정한다 ──
+const placed = (w: World) => w.furn.filter((f) => ours(f.place) && f.item).map((f) => ITEMS[f.item!]);
+// 예쁨 합. 같은 물건은 첫째 1배, 둘째 0.5배, 셋째부터 0. 벽지와 바닥재를 더한다
+export function cozy(w: World): number {
+  const n: Record<string, number> = {};
+  let sum = WALLS[w.home.wall].pretty + FLOORS[w.home.floor].pretty;
+  for (const f of w.furn) if (ours(f.place) && f.item) { const c = (n[f.item] = (n[f.item] ?? 0) + 1); sum += ITEMS[f.item].pretty * (c === 1 ? 1 : c === 2 ? 0.5 : 0); }
+  return sum;
+}
+export const rank = (n: number): number => COZY.findLastIndex((c) => n >= c.at);
+export const cozyTier = (w: World): number => rank(cozy(w));
+export const bedRate = (w: World): number => Math.max(1, ...placed(w).map((i) => i.bed ?? 1));
+export const cookRate = (w: World): number => Math.max(1, ...placed(w).map((i) => i.cook ?? 1));
