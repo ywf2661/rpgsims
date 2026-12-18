@@ -29,3 +29,10 @@ test('주사위는 언제나 시작할 수 있는 캐릭터를 준다', () => {
   const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < 500; i++) { const h = randomHero(r); expect(isHero(h), JSON.stringify(h)).toBe(true); expect(left(h)).toBe(0); }
 });
+test('무작위 캐릭터는 집 모양 셋이 모두 나온다', () => {
+  let s = 1;
+  const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const seen = new Set<number>();
+  for (let i = 0; i < 200; i++) { const h = randomHero(r); expect(isHero(h)).toBe(true); seen.add(h.house); }
+  expect([...seen].sort()).toEqual([0, 1, 2]);
+});

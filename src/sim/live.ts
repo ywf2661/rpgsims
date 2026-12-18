@@ -22,7 +22,7 @@ import { evening } from './mishap';
 import { brawl, crew, mend } from './fight';
 import { next } from './orders';
 import { asleep, at, beside, find, go, near, seat, step, stop, travel, walkTo } from './act';
-import { DT, J, bond, dawn, fact, has, homeOf, houseOf, hour, living, log, maxHp, me, nameOf, of, pick, pk, rel, rnd, say, setHp, hpOf, maxHpOf, sheet, slot, spawn, stat, type Act, type Foe, type Furn, type Person, type Tone, type World } from './world';
+import { DT, J, bond, dawn, fact, has, homeOf, houseOf, hour, living, log, maxHp, me, nameOf, of, pick, pk, rel, rnd, say, setHp, hpOf, maxHpOf, sheet, sizeOf, slot, spawn, stat, type Act, type Foe, type Furn, type Person, type Tone, type World } from './world';
 
 export const HUNGRY = 62; // 이 아래로 내려가면 먹을 생각을 한다
 export const TIRED = 25; // 이 아래로 내려가면 낮에도 집에 가서 눈을 붙인다
@@ -206,7 +206,7 @@ function prey(w: World, p: Person, place = p.place): Foe | undefined {
 const fit = (w: World, p: Person) => !w.hurt && w.hp >= maxHp(w) * 0.6 && p.food >= 35 && p.sleep >= 35;
 function stroll(w: World, p: Person): boolean {
   const [x, z] = at(p);
-  const { w: W, h: H } = PLACES[p.place];
+  const [W, H] = sizeOf(w, p.place);
   for (let i = 0; i < 8; i++) {
     const to: [number, number] = [Math.max(0, Math.min(W - 1, x + Math.round(rnd(w) * 8 - 4))), Math.max(0, Math.min(H - 1, z + Math.round(rnd(w) * 8 - 4)))];
     if (!walkTo(w, p, to)) continue;

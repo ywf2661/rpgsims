@@ -1,6 +1,7 @@
 // 겉모습: 머리 모양, 머리색, 피부색, 옷. 치장이라 규칙의 어떤 계산에도 쓰지 않는다
 import type { Comer, Sheet } from './folk';
 import { JOBS, type Color, type Hero, type Job } from './hero';
+import { STYLES } from './decor';
 
 export type Hair = Job | 'bald';
 // dyed: 머리색을 바꿀 수 있다(두건과 가면은 못 바꾼다)
@@ -37,4 +38,5 @@ export function fixLook(h: Record<string, unknown>): void {
   if (!Object.hasOwn(HAIRS, String(h.hair))) h.hair = job;
   if (!int(h.hairColor, HAIR_COLORS.length)) h.hairColor = -1;
   if (!int(h.skin, SKINS.length)) h.skin = -1;
+  if (!(Number.isInteger(h.house) && (h.house as number) >= 0 && (h.house as number) < STYLES.length)) h.house = 0;
 }

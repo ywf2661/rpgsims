@@ -165,3 +165,16 @@ test('재료는 저장되고, 표에 없는 재료는 버리고, 범위 밖은 �
   for (const v of [-1, 1.5, 'x']) expect(decode(bent((d) => { d.mats = { scrap: v }; }))).toBeNull();
   expect(decode(bent((d) => { d.mats = [1]; }))).toBeNull();
 });
+
+test('집 단계와 모양이 저장되고, 없는 예전 저장은 오두막과 첫 모양이다', () => {
+  const w = some();
+  w.home = { tier: 2, build: 0 };
+  w.hero!.house = 2;
+  const b = decode(encode(w))!;
+  expect([b.home, b.hero!.house]).toEqual([{ tier: 2, build: 0 }, 2]);
+  const old = decode(bent((d) => { delete d.home; delete d.hero.house; }))!;
+  expect([old.home, old.hero!.house]).toEqual([{ tier: 1, build: 0 }, 0]);
+  expect(decode(bent((d) => { d.home = { tier: 4, build: 0 }; }))).toBeNull();
+  expect(decode(bent((d) => { d.home = { tier: 1, build: d.day + 2 }; }))).toBeNull();
+  expect(decode(bent((d) => { d.home = { tier: 1, build: 0, x: 1 }; }))).toBeNull();
+});

@@ -22,7 +22,7 @@ const house = (h: HouseId, solid: Place['solid']): Place => ({
 });
 export const PLACES: Record<PlaceId, Place> = {
   home: {
-    name: '내 집', w: 8, h: 7, solid: [],
+    name: '내 집', w: 14, h: 10, solid: [], // 가장 큰 집의 크기. 지금 단계 밖은 막는다(world.ts의 sizeOf)
     exits: [{ to: 'village', cell: [3, 0], arrive: [4, 16] }],
     furn: [['bed', 0, 0, 0], ['pot', 5, 0, 0], ['small', 4, 4, 0]],
   },
