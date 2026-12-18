@@ -276,6 +276,28 @@ def pack(tris):
     return [b64(array.array('h', P)), b64(array.array('b', N)), b64(array.array('h', U)), b64(array.array('B', Jn)), b64(array.array('B', Wt)), b64(array.array('H', I))]
 
 d['kits'] = {k: {t: pack(v) for t, v in parts.items()} for k, parts in KITS.items()}
+
+def beadless(model):  # 새 사람의 수도승 옷: 목에 건 염주(머리뼈에만 붙은 작은 덩어리들)를 뺀 삼각형 번호
+    raw = lambda k, t: array.array(t, base64.b64decode(d['chars'][model]['B'][k]))
+    P, Jn, Wt, I = raw(0, 'h'), raw(3, 'B'), raw(4, 'B'), raw(5, 'H')
+    n = len(P) // 3; up = list(range(n)); seen = {}
+    def root(x):
+        while up[x] != x: up[x] = up[up[x]]; x = up[x]
+        return x
+    for v in range(n):  # 면마다 점을 따로 둔 그림이라 같은 자리의 점을 잇는다
+        k = tuple(P[v * 3:v * 3 + 3])
+        if k in seen: up[root(v)] = root(seen[k])
+        else: seen[k] = v
+    for t in range(0, len(I), 3): up[root(I[t + 1])] = root(I[t]); up[root(I[t + 2])] = root(I[t])
+    size, head, low = {}, {}, {}
+    for v in range(n):
+        r = root(v); size[r] = size.get(r, 0) + 1
+        head[r] = head.get(r, True) and Jn[v * 4] == J['Head'] and Wt[v * 4] > 250
+        low[r] = low.get(r, True) and P[v * 3 + 2] < 2.2 * 8000
+    bead = {r for r in size if size[r] < 300 and head[r] and low[r]}
+    assert len(bead) == 10, len(bead)  # 염주 알 열
+    return b64(array.array('H', [x for t in range(0, len(I), 3) if root(I[t]) not in bead for x in I[t:t + 3]]))
+d['beadless'] = {'Monk': beadless('Monk')}
 rgb = [tuple(int(h[i:i + 2], 16) for i in (1, 3, 5)) for h in PAL]
 rows = [[c for x in range(len(PAL) * CELL) for c in rgb[x // CELL]] for _ in range(CELL // 2)]
 d['tex']['kit'] = 'data:image/png;base64,' + base64.b64encode(png(rows, len(PAL) * CELL, CELL // 2)).decode()

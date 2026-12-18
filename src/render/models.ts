@@ -15,6 +15,7 @@ type Pack = {
   hairLum: Record<string, number>; // 머리 부품의 살색이 아닌 화소의 평균 밝기
   props: Record<string, Record<string, [pos: B64, normal: B64, uv: B64, color: B64 | 0, index: B64]>>;
   kits?: Record<string, Record<string, [pos: B64, normal: B64, uv: B64, joints: B64, weights: B64, index: B64]>>; // 새 사람의 소품(tools/kits.py). B: 몸에 붙는 것, W: 싸울 때 쥐는 도구, K: 안 쥘 때 걸어 두는 도구. 그림은 tex.kit
+  beadless?: Record<string, B64>; // 염주를 뺀 몸의 삼각형 번호(tools/kits.py). 새 사람의 수도승 옷
   tex: Record<string, string>;
 };
 export type Body = { root: T.Group; weapon?: T.Object3D; sheath?: T.Object3D; bone: Record<string, T.Bone>; mixer: T.AnimationMixer }; // sheath: 무기를 안 쥘 때 몸에 걸어 두는 도구
@@ -125,7 +126,8 @@ export async function loadModels(base: string): Promise<Models> {
     const key = `${from} ${tag} ${tag === 'H' ? onto : ''} ${grow}`;
     const old = geos.get(key);
     if (old) return old;
-    const [p, n, u, j, w, i] = from.startsWith('kit:') ? d.kits![from.slice(4)][tag] : d.chars[from][tag];
+    const [p, n, u, j, w, all] = from.startsWith('kit:') ? d.kits![from.slice(4)][tag] : d.chars[from][tag === 'b' ? 'B' : tag]; // b: 염주를 뺀 몸
+    const i = tag === 'b' ? d.beadless![from] : all;
     const pos = s16(p, 8000);
     if (tag === 'H' && from !== onto) {
       const [a, b] = [d.heads[from], d.heads[onto]];
@@ -203,7 +205,7 @@ export async function loadModels(base: string): Promise<Models> {
       const kit = wear.kit ? d.kits?.[wear.kit] : undefined;
       type Part = [from: string, tag: string, tex: string, paint: Paint | null, tint: string | null, grow: number];
       const parts: Part[] = [
-        [model, 'B', `${model} ${hue} ${skin} ${glove?.color}`, hue === null && !skin && !glove ? null : { hue, skin, hair: null, lum: 1, tan: model === 'Monk', mask: masks[`${model}M`], glove }, null, 1],
+        [model, kit && d.beadless?.[model] ? 'b' : 'B', `${model} ${hue} ${skin} ${glove?.color}`, hue === null && !skin && !glove ? null : { hue, skin, hair: null, lum: 1, tan: model === 'Monk', mask: masks[`${model}M`], glove }, null, 1],
         ...(hair ? [[hair, 'H', `${hair}H ${hue} ${skin} ${dyed && wear.hairColor}`, hue === null && !skin && !dyed ? null : { hue, skin, hair: dyed ? HAIR_COLORS[wear.hairColor!] : null, lum: d.hairLum[hair], tan: hair === 'Monk' }, null, 1] as Part] : []),
         ...(kit?.W ? [[`kit:${wear.kit}`, 'W', 'kit', null, null, 1] as Part] : d.chars[arms].W ? [[arms, 'W', `${arms}W`, null, edge, GROW[wear.weapon] ?? 1] as Part] : []),
         ...(['B', 'K'] as const).flatMap((t) => (kit?.[t] ? [[`kit:${wear.kit}`, t, 'kit', null, null, 1] as Part] : [])),
