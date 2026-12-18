@@ -20,7 +20,7 @@ export const CAST: Record<Npc, Sheet & { likes: Trait; hates: Trait } & Partial<
   fin: { name: '핀', job: 'rogue', color: 0, traits: ['greedy', 'talky'], likes: 'greedy', hates: 'quiet', stats: { str: 3, dex: 7, wis: 3, vit: 4, cha: 6 } },
   azel: { name: '아젤', job: 'wizard', color: 0, traits: ['talky', 'timid'], likes: 'talky', hates: 'hot', stats: { str: 3, dex: 3, wis: 8, vit: 3, cha: 5 } },
   rowen: { name: '로웬', job: 'cleric', color: 0, traits: ['kind', 'brave'], likes: 'brave', hates: 'greedy', stats: { str: 4, dex: 3, wis: 7, vit: 5, cha: 5 } },
-  // 드워프 대장장이. 무뚝뚝하고 욱한다. 싸우지 않고 대장간(없으면 마을 곳곳)에서 일한다
-  bram: { name: '브람', job: 'warrior', color: 0, traits: ['quiet', 'hot'], likes: 'quiet', hates: 'talky', stats: { str: 8, dex: 4, wis: 3, vit: 7, cha: 3 },
+  // 드워프 대장장이. 무뚝뚝하고 욱한다. 손을 놀리는 느긋한 사람을 못마땅해한다. 싸우지 않고 대장간(없으면 마을 곳곳)에서 일한다
+  bram: { name: '브람', job: 'warrior', color: 0, traits: ['quiet', 'hot'], likes: 'quiet', hates: 'easy', stats: { str: 8, dex: 4, wis: 3, vit: 7, cha: 3 },
     look: { outfit: 'cleric', color: null, hair: 'wizard', hairColor: 3, skin: 1 }, kit: 'bram', race: 'dwarf', worker: true, shop: 'smithy', title: '떠돌던 대장장이', intro: '브람이다. 쇠를 다룬다' },
 };

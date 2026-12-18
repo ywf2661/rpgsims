@@ -30,12 +30,14 @@ export function hope(w: World, id: Npc): void {
   const friend = others(w, id).filter((q) => rel(w, id, q) < FRIEND - 10 && rel(w, id, q) >= FOE).sort((a, b) => +likes(b) - +likes(a) || rel(w, id, b) - rel(w, id, a))[0];
   const foe = others(w, id).filter((q) => rel(w, id, q) < FOE).sort((a, b) => rel(w, id, a) - rel(w, id, b))[0];
   const ways: [WishK, number, Id?][] = [
-    ['buy', gearOf(w, id, 'weapon') < 2 ? 1 + t('greedy', 4) : 0],
-    ['slay', t('brave', 4)],
+    ['buy', !CAST[id].worker && gearOf(w, id, 'weapon') < 2 ? 1 + t('greedy', 4) : 0], // 싸우지 않는 사람은 무기와 대왕슬라임을 바라지 않는다
+    ['slay', CAST[id].worker ? 0 : t('brave', 4)],
     ['friend', friend ? 1 + t('kind', 2) + t('timid', 2) + t('talky', 1) : 0, friend],
     ['mend', foe ? 2 + t('easy', 2) + t('kind', 2) : 0, foe],
   ];
-  let r = rnd(w) * ways.reduce((a, [, n]) => a + n, 0);
+  const all = ways.reduce((a, [, n]) => a + n, 0);
+  let r = rnd(w) * all;
+  if (!all) return; // 바랄 것이 없다
   const [k, , to] = ways.find(([, n]) => (r -= n) < 0) ?? ways[0];
   w.wish[id] = { k, n: 0, day: w.day, ...(to ? { to } : {}) };
   const A = I(nameOf(id));

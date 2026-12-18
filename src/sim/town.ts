@@ -1,13 +1,13 @@
 // 마을 살림: 곳간에 모인 것이 쌓이면 마을이 커지고, 새 건물을 골라 짓는다. 단계는 내려가지 않는다
 import { CROPS } from '../data/crops';
-import type { Npc } from '../data/folk';
+import { CAST, COMERS, type Npc } from '../data/folk';
 import { HOPE, RAISE } from '../data/lines';
-import { LOTS } from '../data/places';
+import { DOORS, LOTS } from '../data/places';
 import { at, find, go, stop, travel, walkTo } from './act';
 import { crops, list } from './farm';
 import { marked } from './event';
 import { FIRE } from '../data/events';
-import { J, fact, has, hour, log, me, nameOf, pick, rnd, say, type Furn, type Person, type World } from './world';
+import { J, fact, has, hour, living, log, me, nameOf, pick, rnd, say, type Furn, type Person, type World } from './world';
 
 export type Build = 'bakery' | 'smithy' | 'inn';
 export type Built = { k: Build; at: number; open: boolean }; // at: 짓기 시작한 때(t), open: 다 지어 문을 열었다
@@ -36,6 +36,8 @@ const PLAZA = [10, 9]; // 모이는 곳. 게시판 앞
 export const burnt = (w: World, i: number) => marked(w, 'burnt', (m) => m.lot === i);
 export const scorched = (w: World, f: Furn) => f.kind === 'house' && burnt(w, LOTS.findIndex(([x, z]) => x === f.x && z === f.z));
 export const shop = (w: World, k: Build) => w.town.built.some((b, i) => b.k === k && b.open && !burnt(w, i));
+// 가게를 맡는 사람: 그 가게 일을 하는 새 사람이 살면 그 사람, 아니면 원래 사람
+export const keeper = (w: World, k: Build): Npc => living(w).find((id) => COMERS.includes(id) && CAST[id].shop === k) ?? SHOP[k].who;
 export const builtOf = (w: World, f: Furn): Built | undefined => w.town.built[LOTS.findIndex(([x, z]) => x === f.x && z === f.z)];
 // 짓는 모습. 0: 뼈대, 1: 지붕 없는 벽, 2: 다 지었다
 export const phase = (w: World, b: Built): 0 | 1 | 2 => (b.open || w.t >= b.at + 2 * DAY ? 2 : w.t >= b.at + DAY ? 1 : 0);
@@ -112,7 +114,7 @@ export function growTown(w: World): void {
     b.open = true;
     fact(w, 'built');
     for (const p of w.people) if (p.id !== 'me' && w.furn.some((f) => f.kind === 'house' && builtOf(w, f) === b && f.by.includes(p.id))) stop(w, p); // 망치질을 마친다
-    const { name, who } = SHOP[b.k];
+    const [name, who] = [SHOP[b.k].name, keeper(w, b.k)];
     log(w, `${J(name, '이', '가')} 문을 열었다. ${J(nameOf(who), '이', '가')} 일을 맡았다.`, ['me'], 1);
     w.note = `${J(name, '이', '가')} 문을 열었어요!`;
   }
@@ -138,10 +140,20 @@ export function toil(w: World, p: Person): Want[] {
   if (p.id === 'me' || p.place !== 'village' || h < 8 || h >= SHUT) return want;
   for (const f of w.furn.filter((q) => q.kind === 'house')) {
     const b = builtOf(w, f)!;
-    const i = b.open ? (SHOP[b.k].who === p.id && !f.by[0] && !scorched(w, f) ? 0 : -1) : f.by.indexOf(null);
+    const i = b.open ? (keeper(w, b.k) === p.id && !f.by[0] && !scorched(w, f) ? 0 : -1) : f.by.indexOf(null);
     if (i >= 0) want.push([b.open ? 36 + rnd(w) * 16 : 28 + rnd(w) * 14 + (has(w, p, 'kind') ? 8 : 0), b.open ? '' : 'build', () => go(w, p, f, i, { anim: 'use', dur: b.open ? 14 : 8 })]);
   }
+  // 맡을 가게가 아직 없는 일꾼은 집집을 돌며 무릎 꿇고 고친다
+  // ponytail: 광장의 모루 같은 자기 자리는 없다. 소품이 생기면 그 앞에서 일하게 한다
+  const c = CAST[p.id as Npc];
+  if (c.worker && !w.town.built.some((b) => b.open && b.k === c.shop)) want.push([34 + rnd(w) * 16, 'fix', () => mend(w, p)]);
   return want;
+}
+function mend(w: World, p: Person): boolean {
+  const [x, z] = DOORS[Math.floor(rnd(w) * DOORS.length)];
+  if (!walkTo(w, p, [x + Math.floor(rnd(w) * 3) - 1, z + 1])) return false;
+  p.steps.push({ k: 'stay', anim: 'kneel', dur: 12, face: { x: x + 0.5, z: z - 0.5 } });
+  return true;
 }
 // 내가 짓는 일을 거든다
 export function help(w: World, p: Person, f: Furn): boolean {

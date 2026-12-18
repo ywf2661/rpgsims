@@ -2,7 +2,7 @@
 import { note } from './news';
 import { chip } from './wish';
 import { feudOf, soothe } from './arc';
-import type { Npc } from '../data/folk';
+import { CAST, type Npc } from '../data/folk';
 import { ASK, DEAL, REACT } from '../data/lines';
 import { metLately, dine } from './live';
 import type { Deal } from './orders';
@@ -29,6 +29,7 @@ export function dealWhy(w: World, m: Person, q: Person, d: Deal, here = false): 
       if (w.gift[id] === w.day) return '오늘은 이미 선물했어요.';
       return w.gold < GIFT ? '은화가 모자라요.' : null;
     case 'ask':
+      if (CAST[id].worker) return '마을 일을 하는 사람이라 함께 다니지 않아요.';
       if (!known) return '아는 사이가 되면 할 수 있어요.';
       if (w.party.length >= PARTY) return '파티가 꽉 찼어요.';
       return w.asked[id] === w.day ? '오늘은 거절당했어요. 내일 다시 물어봐요.' : null;

@@ -6,7 +6,11 @@ import { come } from './comer';
 import { choose } from './den';
 import { tick } from './live';
 import { scenes } from './scene';
-import { until, watch } from './testkit';
+import { alone, run, settled, until, watch } from './testkit';
+import { away } from './band';
+import { dealWhy } from './deal';
+import { hope } from './wish';
+import { keeper } from './town';
 import { GATE } from '../data/places';
 import { createWorld, homeOf, hour, living, me, pk, type World } from './world';
 
@@ -119,4 +123,40 @@ test('새 사람이 온 날 이웃은 그 이야기를 하고, 온 사람은 하
   const dorga = w.people.find((p) => p.id === 'dorga')!;
   expect(scenes(w, dorga, me(w)!)).toContain('came');
   expect(scenes(w, b, dorga)).not.toContain('came');
+});
+
+// ── 마을 일 ──
+const lived = () => { const w = createWorld(3, hero); w.t = 600; return settled(alone(w)); };
+// 대장간을 바로 다 지은 것으로 한다
+const smithy = (w: World) => { w.town.stage++; w.town.due = w.day; w.ask = 'build'; choose(w, 'smithy'); w.town.built[0].at -= 2 * 1440; run(w, 0.1); };
+
+test('브람은 모험을 떠나지 않고, 무기나 대왕슬라임을 바라지 않고, 파티 제안은 막힌다', () => {
+  const w = lived();
+  for (let d = 1; d <= 30; d++) expect(away({ ...w, day: d }, 'bram')).toBe(false);
+  const ks = new Set<string>();
+  for (let i = 0; i < 200; i++) { delete w.wish.bram; delete w.wished.bram; hope(w, 'bram'); const h = w.wish.bram as { k: string } | undefined; if (h) ks.add(h.k); }
+  expect([...ks].filter((k) => k === 'buy' || k === 'slay')).toEqual([]);
+  w.rel[pk('me', 'bram')] = 60;
+  expect(dealWhy(w, me(w)!, bram(w)!, 'ask')).toBe('마을 일을 하는 사람이라 함께 다니지 않아요.');
+});
+
+test('대장간은 원래 도르가가 맡고, 브람이 살면 브람이 맡아 거기서 일한다', () => {
+  expect(keeper(createWorld(3, hero), 'smithy')).toBe('dorga');
+  const w = lived();
+  expect(keeper(w, 'smithy')).toBe('bram');
+  w.ev.next = 1e8; // 불이 나서 이웃이 고치러 오는 날이 끼지 않게
+  smithy(w);
+  const site = w.furn.find((f) => f.kind === 'house')!;
+  const at = (id: string) => w.people.filter((p) => p.id === id && !p.hidden && p.place === 'village' && p.anim === 'use' && Math.hypot(p.x - site.x - 2, p.z - site.z - 2) < 4).length;
+  let [b, d] = [0, 0];
+  watch(w, w.day + 4, undefined, () => { b += at('bram'); d += at('dorga'); });
+  expect(b).toBeGreaterThan(300);
+  expect(d).toBe(0);
+});
+
+test('대장간이 없으면 브람은 낮에 마을 곳곳을 무릎 꿇고 고친다', () => {
+  const w = lived();
+  let n = 0;
+  watch(w, w.day + 3, 'bram', () => { const b = bram(w)!; if (!b.hidden && b.place === 'village' && b.anim === 'kneel') n++; });
+  expect(n).toBeGreaterThan(300);
 });

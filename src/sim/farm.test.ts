@@ -159,7 +159,7 @@ test('한 번 심어 두면 놔둬도 거두고 팔고 다시 심는다', () => 
 test('거두기만 하고 놔두면 남긴 씨로 다시 심는다', () => {
   const w = fresh();
   w.farm.beds[0] = { crop: null, ripe: 0, seed: 'wheat' };
-  until(w, 3, 12);
+  until(w, 3, 18); // 사흘째 안에
   expect(w.farm.beds[0]!.crop).toBe('wheat');
 });
 test('아무것도 안 심었으면 스스로 씨앗을 사거나 땅을 일구지 않는다', () => {

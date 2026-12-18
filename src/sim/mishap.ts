@@ -4,7 +4,7 @@ import { DRY, EASY, FIRE, SAY, SLIME, THEFT } from '../data/events';
 import { GATE, LOTS } from '../data/places';
 import { go, seat, travel, walkTo } from './act';
 import { FADE, KINDS, finish, odds } from './event';
-import { SHOP, add, burnt } from './town';
+import { SHOP, add, burnt, keeper } from './town';
 import { note } from './news';
 import { crops } from './farm';
 import type { Npc } from '../data/folk';
@@ -119,10 +119,10 @@ KINDS.fire = {
   mood: 'bad', say: SAY.fire,
   weight: (w) => { const l = lit(w); return !l.length ? 0 : l.some(({ b }) => b.k === 'bakery' || b.k === 'smithy') ? 2 : 1; },
   spot: (w) => { const l = lit(w).at(-1); if (!l) return null; const [x, z] = LOTS[l.i]; return { place: 'village', x: x + 2, z: z + 3.6, lot: l.i }; },
-  title: (w) => { const b = builtAt(w); return [FIRE.title(SHOP[b.k].name), FIRE.more(J(nameOf(SHOP[b.k].who), '이', '가'))]; },
+  title: (w) => { const b = builtAt(w); return [FIRE.title(SHOP[b.k].name), FIRE.more(J(nameOf(keeper(w, b.k)), '이', '가'))]; },
   choices: FIRE.choices,
   why: (w, c) => (c === 'hire' && w.gold < HIRE ? FIRE.gold : null),
-  hint: (w, c) => (c === 'water' ? FIRE.water : c === 'save' ? FIRE.save(J(nameOf(SHOP[builtAt(w).k].who), '과', '와')) : FIRE.hire),
+  hint: (w, c) => (c === 'water' ? FIRE.water : c === 'save' ? FIRE.save(J(nameOf(keeper(w, builtAt(w).k)), '과', '와')) : FIRE.hire),
   pose: (c) => (c === 'water' ? 'carry' : c === 'save' ? 'run' : 'talk'),
   act: (w, c) => {
     const on = w.ev.on!;
@@ -130,7 +130,7 @@ KINDS.fire = {
     const lot = on.lot ?? 0;
     if (c === 'hire') { w.gold -= HIRE; scorch(w, lot, 2); say(w, e.hire, 1); return; }
     if (c === 'save') {
-      const id = SHOP[builtAt(w).k].who;
+      const id = keeper(w, builtAt(w).k);
       bond(w, 'me', id, SAVE);
       scorch(w, lot, 3);
       log(w, pick(w, e.save).replace('{A}', nameOf(id)), ['me', id], 1);

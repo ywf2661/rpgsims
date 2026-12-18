@@ -1,6 +1,6 @@
 // 다른 파티: 모험을 떠난 마을 사람 둘이 바깥에 나와 괴물을 잡는다. 같은 곳에서 마주치면 멈추고 묻는다
 import { note } from './news';
-import { FOLK, type Npc } from '../data/folk';
+import { CAST, FOLK, type Npc } from '../data/folk';
 import { JOBS } from '../data/hero';
 import { wild, type Wild } from '../data/places';
 import { travel, walkTo } from './act';
@@ -9,8 +9,8 @@ import { order } from './orders';
 import { CUE } from '../data/lines';
 import { J, bond, hour, log, lvOf, nameOf, pick, rnd, say, sheet, statOf, type Foe, type Person, type World } from './world';
 
-// 오늘 모험을 떠나는 날인가. 하루에 둘씩 번갈아 간다. 동료는 따로 떠나지 않는다
-export const away = (w: World, id: Npc) => !w.party.includes(id) && (FOLK.indexOf(id) + w.day) % 3 === 0;
+// 오늘 모험을 떠나는 날인가. 하루에 둘씩 번갈아 간다. 동료와 마을 일을 하는 사람은 따로 떠나지 않는다
+export const away = (w: World, id: Npc) => !CAST[id].worker && !w.party.includes(id) && (FOLK.indexOf(id) + w.day) % 3 === 0;
 export const KILLS = 2; // 한 일행이 하루에 잡는 괴물. 내 몫을 남긴다
 const DONE = KILLS + 1; // 나와 함께 싸웠으면 오늘 모험은 끝이다
 const OUT = 8; // 괴물이 다시 나오는 아침에 떠난다

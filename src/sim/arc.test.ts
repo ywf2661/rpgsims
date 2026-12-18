@@ -7,10 +7,10 @@ import { decode, encode } from '../save';
 import { stop } from './act';
 import { LINES, arcOf } from './arc';
 import { choices, order } from './orders';
-import { alone, reply, run, until } from './testkit';
+import { alone, reply, run, settled, until } from './testkit';
 import { createWorld, hour, mate, pk, rel, type Id, type Person, type World } from './world';
 
-const fresh = (seed = 1) => createWorld(seed, { ...DRAFT, name: '나린', traits: ['quiet', 'easy'], silver: 100 });
+const fresh = (seed = 1) => settled(createWorld(seed, { ...DRAFT, name: '나린', traits: ['quiet', 'easy'], silver: 100 }));
 const at = (w: World, id: Id) => w.people.find((p) => p.id === id)!;
 const put = (w: World, p: Person, place: PlaceId, x: number, z: number) => { stop(w, p); Object.assign(p, { place, x: x + 0.5, z: z + 0.5, hidden: '' }); };
 const texts = (w: World) => w.log.map((l) => l.text.replace('다고 한다.', '다.'));
