@@ -1,6 +1,9 @@
 // 마을: 풀밭과 흙길, 주점, 집들, 나무. 건물은 Medieval Village MegaKit 조각을 맞춘다
 import * as T from 'three';
-import { DOORS, GATE, LOTS, PLACES, type PlaceId } from '../data/places';
+import { DOORS, GATE, LOTS, NESTS, PLACES, SITES, type PlaceId } from '../data/places';
+import { NEST_HOMES, PLAIN } from '../data/homes';
+import type { Npc } from '../data/folk';
+import { nestPhase, sitesOpen } from '../sim/nest';
 import { STYLES } from '../data/decor';
 import type { World } from '../sim/world';
 import type { Models } from './models';
@@ -332,6 +335,31 @@ export function buildVillage(m: Models, w: World): Stage {
       root.add(o.g);
     });
   }
+  // 새 사람의 집: 열린 땅의 집터마다 말뚝 → 뼈대 → 지붕 없는 벽 → 그 사람다운 겉모습의 집. 이사하면 문으로 들어간다
+  const nests = SITES.map(([x, z]) => ({ x, z, key: '', g: new T.Group() }));
+  function drawNests(w: World): void {
+    const open = sitesOpen(w);
+    nests.forEach((o, i) => {
+      const id = (Object.keys(w.nest) as Npc[]).find((k) => w.nest[k]!.site === i);
+      const n = id ? w.nest[id]! : null;
+      const key = i >= open ? 'shut' : n ? `${id}${nestPhase(w, n)}${n.in}` : 'none';
+      if (o.key === key) return;
+      o.key = key;
+      const old = houses.findIndex((h) => h.g === o.g);
+      if (old >= 0) houses.splice(old, 1);
+      root.remove(o.g);
+      const k = n ? nestPhase(w, n) : 0;
+      if (i >= open) o.g = new T.Group();
+      else if (!n) o.g = stakes(o.x, o.z);
+      else if (!k) { o.g = frame(m); o.g.position.set(o.x, 0, o.z); }
+      else {
+        o.g = house([o.x, o.z, 4, DEEP], 0, o.x + 2, n.in ? NESTS[i] : null, (NEST_HOMES[id!] ?? PLAIN).out, k < 2);
+        if (k < 2) pile(m, o.g);
+      }
+      if (n && !n.in) o.g.userData.f = 960 + i; // 짓는 동안 누르면 거들기
+      root.add(o.g);
+    });
+  }
   // 불(뜻밖의 일): 낌새에는 연기만 가늘게, 벌어지면 불길과 굵은 연기. 그을린 동안은 벽과 땅에 검댕
   const puff = new T.IcosahedronGeometry(1, 1);
   const fog = new T.MeshLambertMaterial({ color: 0x6d6a66, transparent: true, opacity: 0.55, depthWrite: false });
@@ -421,6 +449,7 @@ export function buildVillage(m: Models, w: World): Stage {
       inn.intensity = night * 22;
       tintGlass(glass, w, true);
       drawLots(w);
+      drawNests(w);
       drawFire(w, dt);
       myHouse(w);
       // 내가 건물 뒤에 있으면 그 건물을 흐리게 해서 내가 비쳐 보이게 한다

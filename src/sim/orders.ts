@@ -14,6 +14,7 @@ import { ASLEEP, cheer, feel, greet } from './react';
 import { GIFT, TREAT, dealt, dealWhy } from './deal';
 import { CROPS } from '../data/crops';
 import { bedOf, chore, choreWhy, cost, crops, sell, worth, type Chore } from './farm';
+import { nestOf, pitch } from './nest';
 import { builtOf, give, giveWhy, help, label, scorched, shop, type Gift } from './town';
 import { FIRE } from '../data/events';
 import { walkable } from './path';
@@ -58,9 +59,9 @@ const SIT = 30;
 const FIGHTING = '싸우는 중이에요. 물러나려면 후퇴를 누르세요.';
 const FAR = '멀리 가 버렸어요.';
 const SHUT = '다들 자고 있어요.';
-const ACT: Record<Kind, UseAct | null> = { bed: 'sleep', long: 'sit', small: 'sit', bench: 'sit', pot: 'eat', counter: 'eat', dummy: 'train', stall: 'browse', board: 'work', keg: null, plot: null, barn: null, house: null, deco: null };
+const ACT: Record<Kind, UseAct | null> = { bed: 'sleep', long: 'sit', small: 'sit', bench: 'sit', pot: 'eat', counter: 'eat', dummy: 'train', stall: 'browse', board: 'work', keg: null, plot: null, barn: null, house: null, cottage: null, deco: null };
 const NAME: Record<UseAct, string> = { sit: '앉아 있기', eat: '밥 먹기', sleep: '잠자기', train: '훈련하기', work: '일하기', browse: '구경하기', help: '짓는 일 거들기' };
-const GO: Record<PlaceId, string> = { home: '집에 들어가기', upstairs: '2층으로 올라가기', tavern: '주점에 들어가기', village: '마을로 나가기', farm: '밭으로 나가기', meadow: '초원으로 나가기', cave1: '던전에 들어가기', cave2: '2층으로 내려가기', house1: '들어가기', house2: '들어가기', house3: '들어가기' };
+const GO: Record<PlaceId, string> = { home: '집에 들어가기', upstairs: '2층으로 올라가기', tavern: '주점에 들어가기', village: '마을로 나가기', farm: '밭으로 나가기', meadow: '초원으로 나가기', cave1: '던전에 들어가기', cave2: '2층으로 내려가기', house1: '들어가기', house2: '들어가기', house3: '들어가기', nest1: '들어가기', nest2: '들어가기', nest3: '들어가기', nest4: '들어가기', nest5: '들어가기' };
 
 const furn = (w: World, id: number) => w.furn.find((f) => f.id === id);
 const other = (w: World, id: Npc) => w.people.find((p) => p.id === id)!;
@@ -165,6 +166,8 @@ export function choices(w: World, t: Target): { text: string; order: Order; why:
     return crops.flatMap((c) => can(c, cost(w, f, c) ? `${CROPS[c].name} 심기 · ${cost(w, f, c)}닢` : `${CROPS[c].name} 다시 심기 · 공짜`));
   }
   if (t.f.kind === 'barn') return [...add({ k: 'give', f: t.f.id, what: 'coin' }, '은화 10닢 보태기'), ...(worth(w) ? add({ k: 'give', f: t.f.id, what: 'crop' }, '거둔 것 모두 보태기') : [])];
+  const n = nestOf(w, t.f);
+  if (t.f.kind === 'cottage') return n && !n[1].in ? add({ k: 'use', f: t.f.id, act: 'help' }, '한 시간 거들기') : [];
   const b = builtOf(w, t.f);
   if (b && !b.open) return add({ k: 'use', f: t.f.id, act: 'help' }, '한 시간 거들기');
   const sells = worth(w) ? add({ k: 'sell', f: t.f.id }, `거둔 것 모두 팔기 · ${worth(w)}닢`) : [];
@@ -285,7 +288,7 @@ function begin(w: World, p: Person, o: Order): boolean {
   if (o.k === 'soup') {
     if (p.place !== 'village' && !travel(w, p, 'village')) return false;
     p.steps.push({ k: 'do', run() { // 마을에 닿은 뒤에 동료의 집 문 앞까지 간다
-      if (walkTo(w, p, homeOf(o.to))) p.steps.push({ k: 'stay', anim: 'talk', dur: 3, start: () => say(p, BRING) }, { k: 'do', run: () => bring(w, o.to) });
+      if (walkTo(w, p, homeOf(w, o.to))) p.steps.push({ k: 'stay', anim: 'talk', dur: 3, start: () => say(p, BRING) }, { k: 'do', run: () => bring(w, o.to) });
     } });
     return true;
   }
@@ -347,6 +350,6 @@ function begin(w: World, p: Person, o: Order): boolean {
     case 'train': return train(w, p, f);
     case 'work': return work(w, p, f);
     case 'browse': return browse(w, p, f);
-    case 'help': return help(w, p, f);
+    case 'help': return f.kind === 'cottage' ? pitch(w, p, f) : help(w, p, f);
   }
 }

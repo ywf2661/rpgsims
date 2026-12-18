@@ -34,7 +34,7 @@ test('오면 마을 사람이 되고, 밤에는 주점 다락방에 들어갔다
   until(w, 3, 2);
   const b = bram(w)!;
   expect(b.hidden).toBe('home');
-  expect([Math.floor(b.x), Math.floor(b.z)]).toEqual(homeOf('bram'));
+  expect([Math.floor(b.x), Math.floor(b.z)]).toEqual(homeOf(w, 'bram'));
   until(w, 3, 11);
   expect(bram(w)!.hidden).toBe('');
 });

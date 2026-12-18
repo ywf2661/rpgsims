@@ -118,7 +118,7 @@ function soup(w: World, x: Arc, p: Person, id: Npc): boolean {
   stop(w, p);
   p.bowl = true; // 국그릇을 들고 간다. 가는 길에 말을 걸어도 멈추지 않는다. 다른 일로 멈추면 나중에 다시 간다
   if (p.place !== 'village') travel(w, p, 'village');
-  const door = homeOf(id);
+  const door = homeOf(w, id);
   p.steps.push({ k: 'do', run: () => void walkTo(w, p, door) }, { k: 'stay', anim: 'fold', dur: 4, done: () => {
     p.bowl = false;
     if (x.step !== 'on') return;

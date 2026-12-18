@@ -41,3 +41,27 @@ export const HOMES: Record<HouseId, Home> = {
     },
   },
 };
+
+// ── 새 사람의 집(places.ts의 NESTS): 꾸밈은 사는 사람의 것이다. 이름은 「브람의 집」(world.ts의 placeName) ──
+// solid: 꾸밈이 차지하는 바닥 칸, spot: 취미 자리, out: 바깥 겉벽과 지붕(마을 그림의 집과 같은 꼴)
+export type Out = { wall: string; roof: number; side: boolean };
+export type NestLook = Omit<Home, 'name' | 'spots'> & { solid: [x: number, z: number, w: number, d: number][]; spot: Spot; out: Out };
+// 가구는 집마다 같다: 침대(0,0), 솥(8,0), 긴 식탁(4,4). 문은 뒤 벽 (5,0)
+export const NEST_HOMES: Partial<Record<Npc, NestLook>> = {
+  // 대장장이: 작업대와 연장 걸이, 쇠붙이를 넣은 궤짝, 상자 더미
+  bram: {
+    wall: 0xc9b6a0, floor: 22, windows: [7.2], side: [3.6],
+    deco: [['Workbench', 3, 0, 0.5, 0, 0.9], ['Peg_Rack', 0.06, 1.5, 4.6, Q, 1], ['Crate_Wooden', 0.5, 0, 6.5, 0.2, 0.75], ['Crate_Wooden', 0.5, 0, 7.4, -0.1, 0.7], ['Chest_Wood', 9.5, 0, 6.5, -Q, 0.8], ['Lantern_Wall', 0.06, 1.5, 3, Q, 0.8]],
+    solid: [[2, 0, 2, 1], [0, 6, 1, 2], [9, 6, 1, 1]],
+    spot: { cell: [3, 1], face: [3, 0], anim: 'use', mins: 40 },
+    out: { wall: 'UnevenBrick', roof: 0x8a7464, side: true },
+  },
+};
+// 꾸밈을 아직 정하지 않은 사람의 수수한 집
+export const PLAIN: NestLook = {
+  wall: 0xe2d6bc, floor: 30, windows: [2, 7.2], side: [3.6],
+  deco: [['Barrel', 9.5, 0, 6.5, 0, 0.8], ['Vase_4', 0.5, 0, 7.5, 0], ['Lantern_Wall', 0.06, 1.5, 4, Q, 0.8]],
+  solid: [[9, 6, 1, 1], [0, 7, 1, 1]],
+  spot: { cell: [1, 6], face: [0, 6], anim: 'fold', mins: 40 },
+  out: { wall: 'Plaster', roof: 0xb8a07a, side: false },
+};

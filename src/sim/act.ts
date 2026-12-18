@@ -1,10 +1,10 @@
 // 몸을 움직이는 것들: 자리 맡기, 걷기, 장소 옮기기, 멈추기
 import { KINDS, type Kind } from '../data/furniture';
-import { PLACES, wild, type Exit, type PlaceId } from '../data/places';
+import { PLACES, isNest, wild, type Exit, type PlaceId } from '../data/places';
 import { findPath, type Cell } from './path';
 import { wrap, split } from './tale';
 import { wear } from './kit';
-import { DT, fact, grid, has, rel, rnd, slot, type Act, type Furn, type Person, type World } from './world';
+import { DT, fact, grid, has, ownerOf, rel, rnd, slot, type Act, type Furn, type Person, type World } from './world';
 
 const SPEED = 2.1; // 걷는 속도(칸/초)
 const ROAD = 30; // 마을과 초원, 초원과 던전 사이를 걷는 시간(분)
@@ -35,7 +35,7 @@ function route(w: World, from: PlaceId, to: PlaceId): Exit[] | null {
   const q = [from];
   while (q.length) {
     const at = q.shift()!;
-    for (const e of PLACES[at].exits) if (e.to !== from && !back[e.to] && (e.tier ?? 0) <= w.home.tier) { back[e.to] = [at, e]; q.push(e.to); }
+    for (const e of PLACES[at].exits) if (e.to !== from && !back[e.to] && (e.tier ?? 0) <= w.home.tier && (!isNest(e.to) || ownerOf(w, e.to))) { back[e.to] = [at, e]; q.push(e.to); } // 새 집은 이사한 뒤에 문이 열린다
   }
   if (from !== to && !back[to]) return null;
   const legs: Exit[] = [];

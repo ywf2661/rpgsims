@@ -6,6 +6,7 @@ import { DOORS, LOTS, WIDE, type Wide } from '../data/places';
 import { at, find, go, stop, travel, walkTo } from './act';
 import { crops, list } from './farm';
 import { marked } from './event';
+import { nestLabel } from './nest';
 import { FIRE } from '../data/events';
 import { J, fact, has, hour, living, log, me, nameOf, opened, opensAt, pick, rnd, say, type Furn, type Person, type World } from './world';
 
@@ -216,6 +217,7 @@ export function status(w: World): { name: string; next: string; left: number; pa
 }
 // 곳간이나 건물을 눌렀을 때의 이름과 설명
 export function label(w: World, f: Furn): [name: string, note: string] | null {
+  if (f.kind === 'cottage') return nestLabel(w, f);
   if (f.kind === 'barn') return ['곳간', `마을 살림 ${w.town.good}`];
   const b = f.kind === 'house' && builtOf(w, f);
   return b ? [SHOP[b.k].name, scorched(w, f) ? FIRE.burnt : b.open ? SHOP[b.k].good : soon(w, b)] : null;

@@ -1,6 +1,5 @@
 // 사람이 사는 법: 할 일 고르기, 대화, 드나들기, 한 틱
 import { CAST, VOICE, type Npc } from '../data/folk';
-import { HOMES } from '../data/homes';
 import type { Kind } from '../data/furniture';
 import type { Goal, Need } from '../data/hero';
 import { CUE, INVITE, MINE, SOUP, TALK, THANK, type Cue } from '../data/lines';
@@ -17,6 +16,7 @@ import { tend } from './farm';
 import { stock } from './kit';
 import { broach, excuse, offToday } from './errand';
 import { daily, growTown, toil } from './town';
+import { growNests, nestWants } from './nest';
 import { hammer, raiseHome } from './home';
 import { bedRate, cookRate, cozyTier } from './deco';
 import { COZY } from '../data/decor';
@@ -25,7 +25,7 @@ import { evening } from './mishap';
 import { brawl, crew, mend } from './fight';
 import { next } from './orders';
 import { asleep, at, beside, find, go, near, seat, step, stop, travel, walkTo } from './act';
-import { DT, J, bedroom, bond, dawn, fact, has, homeOf, houseOf, hour, living, log, maxHp, me, nameOf, of, pick, pk, rel, rnd, say, setHp, hpOf, maxHpOf, ours, sheet, sizeOf, slot, spawn, stat, type Act, type Foe, type Furn, type Person, type Tone, type World } from './world';
+import { DT, J, bedroom, bond, dawn, fact, has, homeIn, homeOf, houseOf, hour, living, log, maxHp, me, nameOf, of, pick, pk, rel, rnd, say, setHp, hpOf, maxHpOf, ours, sheet, sizeOf, slot, spawn, stat, type Act, type Foe, type Furn, type Person, type Tone, type World } from './world';
 
 export const HUNGRY = 62; // 이 아래로 내려가면 먹을 생각을 한다
 export const TIRED = 25; // 이 아래로 내려가면 낮에도 집에 가서 눈을 붙인다
@@ -108,10 +108,10 @@ function wants(w: World, p: Person): Want[] {
     }
   }
   if (p.place === 'farm') want.push([50, '', () => travel(w, p, 'village')]); // 할 일이 없으면 밭에 머물지 않는다
-  if (p.id !== 'me' && houseOf(p.id)) want.push([8 + jitter(w, p, 'home') * 12 + t('quiet', 10) + t('easy', 8), 'home', () => unwind(w, p)], [12 + jitter(w, p, 'invite') * 12 + t('talky', 10) + t('kind', 8), 'invite', () => invite(w, p)]);
+  if (p.id !== 'me' && houseOf(w, p.id)) want.push([8 + jitter(w, p, 'home') * 12 + t('quiet', 10) + t('easy', 8), 'home', () => unwind(w, p)], [12 + jitter(w, p, 'invite') * 12 + t('talky', 10) + t('kind', 8), 'invite', () => invite(w, p)]);
   if (p.id !== 'me') want.push(...drive(w, p), ...pull(w, p));
   else want.push(...tend(w, p), ...stock(w, p));
-  want.push(...toil(w, p), ...flock(w, p), ...evening(w, p));
+  want.push(...toil(w, p), ...nestWants(w, p), ...flock(w, p), ...evening(w, p));
   return want;
 }
 // ── 집 ──
@@ -127,8 +127,8 @@ function jitter(w: World, p: Person, k: string): number {
 const indoors = (w: World) => w.people.filter((q) => q.id !== 'me' && !q.hidden && isHouse(q.place)).length;
 // 낮에 가끔 집에 들어가 취미 자리에서 쉰다. 집 안에 사람이 몰리면(사는 사람의 4분의 1) 광장이 비니 들어가지 않는다
 export function unwind(w: World, p: Person): boolean {
-  const h = houseOf(p.id);
-  const s = h && HOMES[h].spots[p.id as Npc];
+  const h = houseOf(w, p.id);
+  const s = h && homeIn(w, h).spots[p.id as Npc];
   if (!h || !s || hour(w) < REST_FROM || hour(w) >= REST_TO) return false;
   const rest = () => walkTo(w, p, s.cell) && !!p.steps.push({ k: 'stay', anim: s.anim, dur: s.mins, mins: true, face: { x: s.face[0] + 0.5, z: s.face[1] + 0.5 } });
   if (p.place === h) return rest();
@@ -138,7 +138,7 @@ export function unwind(w: World, p: Person): boolean {
 }
 // 오후에 친한 이웃을 집으로 불러 식탁에 앉아 이야기한다(앉은 둘은 talk가 이야기시킨다). 하루 한 번
 export function invite(w: World, p: Person): boolean {
-  const h = houseOf(p.id);
+  const h = houseOf(w, p.id);
   const hr = hour(w);
   if (!h || hr < VISIT_FROM || hr >= bedAt(w, p) - 1 || w.days[`invite:${p.id}`] === w.day) return false;
   const q = near(w, p, 12).find((q) => q.id !== 'me' && !w.party.includes(q.id) && !w.guests.includes(q.id) && !busy(q) && !asleep(q) && !q.bowl && hr < bedAt(w, q) - 1 && rel(w, p.id, q.id) >= FRIEND);
@@ -253,7 +253,7 @@ export function work(w: World, p: Person, f?: Furn): boolean {
 
 // 잘 때가 된 마을 사람: 집이 있으면 들어가서 자기 침대에 눕는다. 자고 나면 동료는 다 낫는다. 집이 없는 새 사람은 다락방으로 사라진다
 export function bedtime(w: World, p: Person): boolean {
-  const h = houseOf(p.id);
+  const h = houseOf(w, p.id);
   if (!h) { goHide(w, p, 'home'); return true; }
   if (p.place !== h) return travel(w, p, h);
   const s = find(w, h, 'bed')[0];
@@ -270,7 +270,7 @@ export function bedtime(w: World, p: Person): boolean {
 // 내가 자는 동안(시간이 36배로 간다)은 아무도 못 보니, 잘 때가 된 사람은 걷지 않고 바로 자기 침대에 눕는다
 // 걸으면 마을을 건너는 데 게임 시간으로 몇 시간이 걸려 새벽까지 길에 있다
 function tuck(w: World, p: Person): void {
-  const h = houseOf(p.id)!;
+  const h = houseOf(w, p.id)!;
   stop(w, p);
   const [x, z] = PLACES[h].exits[0].cell;
   Object.assign(p, { place: h, x: x + 0.5, z: z + 0.5 });
@@ -336,7 +336,7 @@ function treat(w: World, p: Person): boolean {
 // ── 드나들기 ──
 export function goHide(w: World, p: Person, to: 'home' | 'away'): void {
   if (p.place !== 'village') { travel(w, p, 'village'); return; }
-  walkTo(w, p, to === 'home' ? homeOf(p.id as Npc) : GATE);
+  walkTo(w, p, to === 'home' ? homeOf(w, p.id as Npc) : GATE);
   p.steps.push({ k: 'do', run: () => { stop(w, p); Object.assign(p, { hidden: to, say: '', later: null }); } });
 }
 function comeOut(w: World, p: Person): void {
@@ -486,7 +486,7 @@ export function tick(w: World): void {
     }
     p.talkT -= DT;
     if (p.hidden) { comeOut(w, p); continue; }
-    if (p !== my && min > DT * 3 && houseOf(p.id) && !asleep(p) && !wild(p.place) && (hour(w) >= bedAt(w, p) || hour(w) < wakeAt(w, p))) tuck(w, p);
+    if (p !== my && min > DT * 3 && houseOf(w, p.id) && !asleep(p) && !wild(p.place) && (hour(w) >= bedAt(w, p) || hour(w) < wakeAt(w, p))) tuck(w, p);
     const bed = asleep(p);
     const snug = p === my && w.home.rested === w.day ? COZY[cozyTier(w)].drain : 1; // 내 집에서 개운하게 일어난 날
     const fade = (k: Need, n: number) => { p[k] = Math.max(0, Math.min(100, p[k] - min * n * (n > 0 && p.id === 'me' ? DRAIN[w.hero!.needs[k]] * (k === 'social' ? 1 : snug) : 1))); };
@@ -506,6 +506,7 @@ export function tick(w: World): void {
   arrive(w);
   if (my) { peek(w, my); feud(w, my); meet(w, my); sickbed(w, my); if (!w.ask) welcome(w, my); }
   growTown(w);
+  growNests(w);
   raiseHome(w);
   stir(w);
   check(w);

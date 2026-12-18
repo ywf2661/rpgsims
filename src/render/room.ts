@@ -1,8 +1,7 @@
 // 실내(내 집, 주점, 마을 사람의 집): 두 벽과 바닥만 있는 인형의 집. 마을 사람의 집 꾸밈은 homes.ts
 import * as T from 'three';
-import { PLACES, isHouse, type HouseId } from '../data/places';
-import { HOMES } from '../data/homes';
-import { center, ours, sizeOf, type World } from '../sim/world';
+import { PLACES, isHouse, type Dwelling } from '../data/places';
+import { center, homeIn, ours, sizeOf, type World } from '../sim/world';
 import { FLOORS, STYLES, WALLS } from '../data/decor';
 import type { Models } from './models';
 import { box, buildFurniture, canvas, color, daylight, flicker, homeKey, tintGlass, windowAt, type Stage } from './props';
@@ -16,11 +15,12 @@ const TAVERN = { wall: 0xf0cdae, floor: 22, light: 41, windows: [[2.5, 0], [7.2,
 const PANES = [{ windows: [1, 6.2], side: [4.6] }, { windows: [1, 6.2, 9.2], side: [4.6, 7.4] }, { windows: [1, 6.5, 14.5], side: [4.6, 8.6] }];
 const UPSTAIRS = { windows: [[3.8, 0], [7, 0]], side: [3.8] }; // 2층 침실의 창
 
-export function buildRoom(m: Models, w: World, place: 'home' | 'upstairs' | 'tavern' | HouseId): Stage {
+export function buildRoom(m: Models, w: World, place: 'home' | 'upstairs' | 'tavern' | Dwelling): Stage {
   const { exits: [exit] } = PLACES[place];
   const [W, H] = sizeOf(w, place);
   const pane = PANES[w.home.tier - 1];
-  const base = isHouse(place) ? { ...HOMES[place], light: 41, windows: HOMES[place].windows.map((x) => [x, 0]) } : place === 'tavern' ? TAVERN : place === 'upstairs' ? { ...STYLES[w.hero?.house ?? 0], ...UPSTAIRS } : { ...STYLES[w.hero?.house ?? 0], windows: pane.windows.map((x) => [x, 0]), side: pane.side };
+  const inn = isHouse(place) ? homeIn(w, place) : null;
+  const base = inn ? { ...inn, light: 41, windows: inn.windows.map((x) => [x, 0]) } : place === 'tavern' ? TAVERN : place === 'upstairs' ? { ...STYLES[w.hero?.house ?? 0], ...UPSTAIRS } : { ...STYLES[w.hero?.house ?? 0], windows: pane.windows.map((x) => [x, 0]), side: pane.side };
   // 내 집은 바른 벽지와 깐 바닥재가 모양의 색을 덮는다
   const [wp, fp] = ours(place) ? [WALLS[w.home.wall], FLOORS[w.home.floor]] : [undefined, undefined];
   const look = { ...base, wall: wp?.color ?? base.wall, floor: fp?.hue ?? base.floor, light: fp?.light ?? base.light };
@@ -124,9 +124,9 @@ export function buildRoom(m: Models, w: World, place: 'home' | 'upstairs' | 'tav
     rug.position.set(5, 0.012, 4.5);
     rug.receiveShadow = true;
     root.add(rug, p('Banner_1', 4.9, 2.35, 0.2, 0, 0.75), p('Shelf_Small_Bottles', 0.05, 1.75, 3.9, Math.PI / 2), p('Lantern_Wall', 9.4, 1.5, 0.05, 0, 0.8), p('Lantern_Wall', 0.05, 1.4, 4.9, Math.PI / 2, 0.8));
-  } else if (isHouse(place)) {
+  } else if (inn) {
     const cloth = color(0x7f8a5a);
-    for (const [name, x, y, z, r, s] of HOMES[place].deco) {
+    for (const [name, x, y, z, r, s] of inn.deco) {
       if (name !== 'mat') { root.add(p(name, x, y, z, r, s)); continue; }
       box(0.95, 0.05, 0.95, x, 0.026, z, cloth, root).castShadow = false; // 깔개
     }

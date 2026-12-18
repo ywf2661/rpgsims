@@ -16,7 +16,7 @@ test('낮에는 넷이 마을에, 둘은 모험을 나가 있고, 저녁에는 �
     expect(w.people.filter((p) => p.place === 'tavern' && !p.hidden).length).toBeGreaterThanOrEqual(3);
     until(w, d + 1, 2);
     for (const p of w.people) {
-      if (FOLK.includes(p.id as never)) expect([p.id, p.place, asleep(p)]).toEqual([p.id, houseOf(p.id), true]);
+      if (FOLK.includes(p.id as never)) expect([p.id, p.place, asleep(p)]).toEqual([p.id, houseOf(w, p.id), true]);
       else if (p.id === 'me') expect(asleep(p)).toBe(true);
       else expect(p.hidden).toBe('home');
     }
