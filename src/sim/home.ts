@@ -87,15 +87,20 @@ export type Floor = 'home' | 'upstairs';
 export type Placed = { k: ItemId; place: Floor; x: number; z: number; r: number };
 export const homeItems = (w: World): Placed[] => w.furn.filter((f) => ours(f.place) && f.item).map((f) => ({ k: f.item!, place: f.place as Floor, x: f.x, z: f.z, r: f.r }));
 // 쓰던 사람을 일으키고 가구를 뺀다
-function lift(w: World, f: Furn): void {
+export function lift(w: World, f: Furn): void {
   for (const id of f.by) { const q = id && w.people.find((p) => p.id === id); if (q) stop(w, q); }
   w.furn.splice(w.furn.indexOf(f), 1);
 }
 // 내 집 두 층의 가구를 items로 바꾼다
 export function furnish(w: World, items: Placed[]): void {
   for (const f of w.furn.filter((f) => ours(f.place))) lift(w, f);
-  let id = Math.max(0, ...w.furn.map((f) => f.id)) + 1;
-  for (const { k, place, x, z, r } of items) w.furn.push({ id: id++, place, kind: ITEMS[k].kind, x, z, r, by: KINDS[ITEMS[k].kind].slots.map(() => null), item: k });
+  for (const p of items) piece(w, p);
+}
+// 물건 하나를 놓는다(검사 없이)
+export function piece(w: World, { k, place, x, z, r }: Placed): Furn {
+  const f: Furn = { id: Math.max(0, ...w.furn.map((f) => f.id)) + 1, place, kind: ITEMS[k].kind, x, z, r, by: KINDS[ITEMS[k].kind].slots.map(() => null), item: k };
+  w.furn.push(f);
+  return f;
 }
 // 치워서 창고에 넣는다
 export function stow(w: World, f: Furn): void {
