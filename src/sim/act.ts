@@ -30,12 +30,12 @@ export function go(w: World, p: Person, f: Furn, i: number, act: Act): boolean {
   return true;
 }
 // from에서 to로 가는 길에 차례로 나갈 문들(지도를 넓게 훑는다)
-function route(from: PlaceId, to: PlaceId): Exit[] | null {
+function route(w: World, from: PlaceId, to: PlaceId): Exit[] | null {
   const back: Partial<Record<PlaceId, [PlaceId, Exit]>> = {};
   const q = [from];
   while (q.length) {
     const at = q.shift()!;
-    for (const e of PLACES[at].exits) if (e.to !== from && !back[e.to]) { back[e.to] = [at, e]; q.push(e.to); }
+    for (const e of PLACES[at].exits) if (e.to !== from && !back[e.to] && (e.tier ?? 0) <= w.home.tier) { back[e.to] = [at, e]; q.push(e.to); }
   }
   if (from !== to && !back[to]) return null;
   const legs: Exit[] = [];
@@ -47,7 +47,7 @@ function route(from: PlaceId, to: PlaceId): Exit[] | null {
 export function travel(w: World, p: Person, to: PlaceId): boolean {
   let [from, cell] = [p.place, at(p)];
   const legs: Person['steps'] = [];
-  for (const e of route(from, to) ?? []) {
+  for (const e of route(w, from, to) ?? []) {
     const path = findPath(grid(w, from), cell, e.cell);
     const was = from;
     if (!path) return false;
@@ -59,7 +59,7 @@ export function travel(w: World, p: Person, to: PlaceId): boolean {
       if (wild(was) && !wild(e.to) && w.delve) for (const id of w.went) if (w.party.includes(id)) fact(w, `delve:${id}`); // 함께 던전에 다녀온 날
       if (wild(was) && !wild(e.to)) { wrap(w); split(w); if (w.delve) wear(w, 1); w.delve = false; } // 나들이에서 돌아왔다. 던전에 들어갔으면 장비가 닳는다
       if (e.to === 'cave1' || e.to === 'cave2') w.delve = true;
-      if (wild(was) !== wild(e.to)) Object.assign(w, { trip: 0, pled: false, seen: [], went: [], guests: [] });
+      if (wild(was) !== wild(e.to)) Object.assign(w, { trip: 0, haul: {}, pled: false, seen: [], went: [], guests: [] });
       if (wild(e.to)) w.calm = 0;
       if (e.to === 'cave2' && !w.seen.includes('lair')) { w.ask = 'lair'; w.seen.push('lair'); } // 주인의 방에 들어서면 묻는다
     } });

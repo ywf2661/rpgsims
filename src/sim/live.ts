@@ -17,12 +17,13 @@ import { tend } from './farm';
 import { stock } from './kit';
 import { broach, excuse, offToday } from './errand';
 import { daily, growTown, toil } from './town';
+import { hammer, raiseHome } from './home';
 import { flock, stir } from './event';
 import { evening } from './mishap';
 import { brawl, crew, mend } from './fight';
 import { next } from './orders';
 import { asleep, at, beside, find, go, near, seat, step, stop, travel, walkTo } from './act';
-import { DT, J, bond, dawn, fact, has, homeOf, houseOf, hour, living, log, maxHp, me, nameOf, of, pick, pk, rel, rnd, say, setHp, hpOf, maxHpOf, sheet, slot, spawn, stat, type Act, type Foe, type Furn, type Person, type Tone, type World } from './world';
+import { DT, J, bedroom, bond, dawn, fact, has, homeOf, houseOf, hour, living, log, maxHp, me, nameOf, of, pick, pk, rel, rnd, say, setHp, hpOf, maxHpOf, ours, sheet, sizeOf, slot, spawn, stat, type Act, type Foe, type Furn, type Person, type Tone, type World } from './world';
 
 export const HUNGRY = 62; // 이 아래로 내려가면 먹을 생각을 한다
 export const TIRED = 25; // 이 아래로 내려가면 낮에도 집에 가서 눈을 붙인다
@@ -63,9 +64,10 @@ function decide(w: World, p: Person): void {
   const h = hour(w);
   if (h >= bedAt(w, p) || h < wakeAt(w, p)) {
     if (p.id !== 'me') { if (!bedtime(w, p)) p.steps.push({ k: 'stay', anim: 'idle', dur: 2 }); return; }
-    if (p.place !== 'home') { travel(w, p, 'home'); return; }
+    if (p.place !== bedroom(w)) { travel(w, p, bedroom(w)); return; }
     if ((h >= NIGHT || h < wakeAt(w, p)) && sleep(w, p)) return;
   }
+  if (hammer(w, p)) return; // 집 짓는 날에는 도우러 온 친구(동료라도)와 나는 망치질이 먼저다
   if (p.id !== 'me' && ((w.party.includes(p.id) && !offToday(w, p.id)) || w.guests.includes(p.id)) && follow(w, p)) return; // 오늘 빠진 동료는 제 일을 한다
   if (p.id !== 'me' && dare(w, p)) return; // 대왕슬라임을 혼자 잡고 싶은 사람
   if (p.id !== 'me' && venture(w, p)) return; // 모험을 떠난 사람은 바깥에서 괴물을 잡는다
@@ -86,11 +88,11 @@ function wants(w: World, p: Person): Want[] {
     [10 + rnd(w) * 10 + t('talky', 30) + g('trader', 20), 'chat', () => visit(w, p)],
   ];
   const hungry = p.food < HUNGRY;
-  if (p.id === 'me' && p.sleep < TIRED) want.push([(100 - p.sleep) * 1.25, '', () => (p.place === 'home' ? sleep(w, p) : travel(w, p, 'home'))]);
-  if (p.id === 'me' && w.hp < maxHp(w) / 3 && p.sleep < 90) want.push([60, '', () => (p.place === 'home' ? sleep(w, p) : travel(w, p, 'home'))]);
+  if (p.id === 'me' && p.sleep < TIRED) want.push([(100 - p.sleep) * 1.25, '', () => (p.place === bedroom(w) ? sleep(w, p) : travel(w, p, bedroom(w)))]);
+  if (p.id === 'me' && w.hp < maxHp(w) / 3 && p.sleep < 90) want.push([60, '', () => (p.place === bedroom(w) ? sleep(w, p) : travel(w, p, bedroom(w)))]);
   if (hungry) want.push([(100 - p.food) * 1.25, '', () => eat(w, p)]);
-  if (p.id === 'me' && w.hurt && w.hp < maxHp(w)) want.push([70, '', () => (p.place === 'home' ? rest(w, p) : travel(w, p, 'home'))]); // 다치면 체력이 다 찰 때까지 집에서 쉰다
-  else if (p.place === 'home' && h < bedAt(w, p) && !hungry) want.push([50, '', () => travel(w, p, 'village')]);
+  if (p.id === 'me' && w.hurt && w.hp < maxHp(w)) want.push([70, '', () => (p.place === bedroom(w) ? rest(w, p) : travel(w, p, bedroom(w)))]); // 다치면 체력이 다 찰 때까지 집에서 쉰다
+  else if (ours(p.place) && h < bedAt(w, p) && !hungry) want.push([50, '', () => travel(w, p, 'village')]);
   else if (isHouse(p.place) && h < bedAt(w, p) && !hungry) want.push([45, '', () => travel(w, p, 'village')]); // 집 안에서는 사과하거나 말을 걸 일(50 넘게)이 있으면 그것부터
   if (p.place === 'tavern' && h < 17 && !hungry) want.push([50, '', () => travel(w, p, 'village')]);
   if (p.place === 'village') {
@@ -156,7 +158,7 @@ export function invite(w: World, p: Person): boolean {
 // ── 동료 ──
 const CLOSE = 3; // 이만큼 떨어지면 곁으로 간다
 // 동료가 따라갈 곳. 내 집에는 안 들어간다
-const camp = (m: Person) => (m.place === 'home' ? 'village' : m.place);
+const camp = (m: Person) => (ours(m.place) ? 'village' : m.place);
 // 배고프거나 졸리면 나를 따라다니기보다 제 일이 먼저다(바깥에서는 참는다). 주점에 닿자마자 되돌아오지 않게 장소보다 먼저 본다
 const needy = (p: Person, to: Person['place']) => !wild(to) && !wild(p.place) && (p.food < 30 || p.sleep < 20);
 // 낮의 동료: 나를 따라 장소를 옮기고 곁에 있는다. 배고프거나 졸리면 제 일을 먼저 한다(초원에서는 참는다)
@@ -206,7 +208,7 @@ function prey(w: World, p: Person, place = p.place): Foe | undefined {
 const fit = (w: World, p: Person) => !w.hurt && w.hp >= maxHp(w) * 0.6 && p.food >= 35 && p.sleep >= 35;
 function stroll(w: World, p: Person): boolean {
   const [x, z] = at(p);
-  const { w: W, h: H } = PLACES[p.place];
+  const [W, H] = sizeOf(w, p.place);
   for (let i = 0; i < 8; i++) {
     const to: [number, number] = [Math.max(0, Math.min(W - 1, x + Math.round(rnd(w) * 8 - 4))), Math.max(0, Math.min(H - 1, z + Math.round(rnd(w) * 8 - 4)))];
     if (!walkTo(w, p, to)) continue;
@@ -287,7 +289,7 @@ const thrifty = (w: World) => w.gold >= MEAL && w.spent + MEAL <= BUDGET;
 // 배고프면 스스로 밥을 찾아간다. 내 은화가 모자라면 집에서 먹는다
 function eat(w: World, p: Person): boolean {
   if (p.id === 'me' && p.place !== 'home' && !thrifty(w)) return travel(w, p, 'home');
-  return p.place === 'village' || p.place === 'farm' ? travel(w, p, 'tavern') : serve(w, p, true);
+  return p.place === 'village' || p.place === 'farm' || p.place === 'upstairs' ? travel(w, p, 'tavern') : serve(w, p, true); // 2층 침실에는 먹을 것이 없다
 }
 // 음식을 받아 온다. auto: 스스로 쓴 은화로 센다
 export function serve(w: World, p: Person, auto: boolean, f?: Furn): boolean {
@@ -424,16 +426,16 @@ const FRIEND = 25; // 이만큼 가까워야 국을 들고 온다
 function sickbed(w: World, m: Person): void {
   if (w.call) {
     const q = w.people.find((p) => p.id === w.call)!;
-    if (w.soup === w.hurt ? q.place !== 'home' : !q.steps.some((s) => s.k === 'do')) { w.call = null; q.bowl = false; } // 왔다 갔거나 못 왔다
+    if (w.soup === w.hurt ? !ours(q.place) : !q.steps.some((s) => s.k === 'do')) { w.call = null; q.bowl = false; } // 왔다 갔거나 못 왔다
     return;
   }
   const h = hour(w);
-  if (!w.hurt || w.soup === w.hurt || m.place !== 'home' || h < 9 || h >= 19) return;
+  if (!w.hurt || w.soup === w.hurt || !ours(m.place) || h < 9 || h >= 19) return;
   const v = (p: Person) => rel(w, 'me', p.id);
   const q = w.people.filter((p) => p.id !== 'me' && !p.hidden && !wild(p.place) && !busy(p) && v(p) >= FRIEND && h < bedAt(w, p) - 1).sort((a, b) => v(b) - v(a))[0];
   if (!q) return;
   stop(w, q);
-  if (!travel(w, q, 'home')) return;
+  if (!travel(w, q, m.place)) return;
   q.steps.push({ k: 'do', run: () => void approach(w, q, m, () => bring(w, q, m)) });
   q.bowl = true;
   w.call = q.id as Npc;
@@ -493,6 +495,7 @@ export function tick(w: World): void {
   arrive(w);
   if (my) { peek(w, my); feud(w, my); meet(w, my); sickbed(w, my); if (!w.ask) welcome(w, my); }
   growTown(w);
+  raiseHome(w);
   stir(w);
   check(w);
   arcs(w);

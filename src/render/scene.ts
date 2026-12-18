@@ -3,17 +3,17 @@ import * as T from 'three';
 import { FOES } from '../data/foes';
 import type { Job } from '../data/hero';
 import { wearOf, type Wear } from '../data/looks';
-import { PLACES, wild, type PlaceId } from '../data/places';
+import { wild, type PlaceId } from '../data/places';
 import { asleep } from '../sim/act';
 import { LINGER, POP } from '../sim/react';
-import { band, hpOf, level, maxHpOf, me, nameOf, pk, sheet, type Face, type Id, type Person, type World } from '../sim/world';
+import { band, hpOf, level, maxHpOf, me, nameOf, pk, sheet, sizeOf, type Face, type Id, type Person, type World } from '../sim/world';
 import { RACE, type Body, type Models } from './models';
 import { buildCave } from './cave';
 import { buildField } from './field';
-import { indoor, lens, widths } from './lens';
+import { indoor, lens, widths, type Dims } from './lens';
 import { buildMeadow } from './meadow';
 import { beast, type Beast, type Monsters } from './monsters';
-import { daylight, dusk, type Stage } from './props';
+import { daylight, dusk, homeKey, type Stage } from './props';
 import { buildRoom } from './room';
 import { buildVillage } from './village';
 
@@ -62,6 +62,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
   // ── 장소 ──
   const stages: Partial<Record<PlaceId, Stage>> = {};
   let place: PlaceId | null = null;
+  let dims: Dims = [1, 1]; // 지금 장소의 쓰는 크기(그릴 때마다 sizeOf로)
   function enter(to: PlaceId, w: World): void {
     if (place) stages[place]!.root.visible = false;
     const s = (stages[to] ??= to === 'village' ? buildVillage(m, w) : to === 'meadow' ? buildMeadow(m) : to === 'farm' ? buildField(m, w) : cave(to) ? buildCave(m, to) : buildRoom(m, w, to));
@@ -389,13 +390,13 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
   }
   function drawCamera(to: PlaceId, focus: { x: number; z: number } | null, dt: number): void {
     const jump = resize() || look.still(); // 손가락으로 밀 때는 바로 붙는다
-    const { w: W, h: H } = PLACES[to];
+    const [W, H] = dims;
     const tall = vw / vh;
     // 실내는 되도록 한눈에 들어오고(넓은 방을 좁은 화면으로 보면 내 쪽으로 조금 따라온다), 마을은 나를 따라다니며 일부만 보인다
-    const wide = look.wide(to, vw, vh);
+    const wide = look.wide(to, vw, vh, dims);
     const edge = Math.min(4, wide * 0.31);
     const keep = (x: number, n: number) => Math.max(edge, Math.min(n - edge, x));
-    const more = widths(to, vw, vh).far / wide - 1; // 방이 화면보다 얼마나 넓은가
+    const more = widths(to, vw, vh, dims).far / wide - 1; // 방이 화면보다 얼마나 넓은가
     const lean = Math.min(1, more < 0.3 ? more * 2 : 0.6 + (more - 0.3) * 0.8);
     if (focus && look.still()) v.set(focus.x, 0.8, focus.z);
     else if (indoor(to)) v.set(W / 2 + ((focus?.x ?? 0) - W / 2) * lean, 0.8, H / 2 + ((focus?.z ?? 0) - H / 2) * lean);
@@ -447,7 +448,13 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
     draw(w: World, dt: number, run: boolean): void {
       const my = me(w) ?? null;
       const to = my?.place ?? 'village';
+      if ((to === 'home' || to === 'upstairs') && stages[to] && stages[to].key !== homeKey(w)) { // 집을 늘렸거나 모양을 바꿨다
+        sc.remove(stages[to].root); // ponytail: 가구 모델과 함께 쓰는 재질이라 dispose하지 않는다. 늘리기는 판에 두 번뿐
+        delete stages[to];
+        if (place === to) place = null;
+      }
       if (to !== place) enter(to, w);
+      dims = sizeOf(w, to);
       for (const [id, o] of looks) if (!w.people.some((q) => q.id === id)) drop(id, o); // 다른 칸을 열었다
       drawCamera(to, look.target(w), dt);
       drawPeople(w, dt, run);
@@ -499,11 +506,11 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
     follow: look.follow,
     home: look.home,
     away: look.away,
-    zoom(by: number): void { if (place && vw) look.zoom(by, place, vw, vh); },
+    zoom(by: number): void { if (place && vw) look.zoom(by, place, vw, vh, dims); },
     pan(x0: number, y0: number, x1: number, y1: number): void {
       const a = this.floor(x0, y0);
       const b = this.floor(x1, y1);
-      if (a && b && place) look.pan(at, a.x - b.x, a.z - b.z, place);
+      if (a && b && place) look.pan(at, a.x - b.x, a.z - b.z, place, dims);
     },
     mark(x: number, z: number): void { tap.position.x = x; tap.position.z = z; tap.material.opacity = 1; },
     // 캐릭터 만들기: 한 사람만 크게

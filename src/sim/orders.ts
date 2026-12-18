@@ -60,7 +60,7 @@ const FAR = '멀리 가 버렸어요.';
 const SHUT = '다들 자고 있어요.';
 const ACT: Record<Kind, UseAct | null> = { bed: 'sleep', long: 'sit', small: 'sit', bench: 'sit', pot: 'eat', counter: 'eat', dummy: 'train', stall: 'browse', board: 'work', keg: null, plot: null, barn: null, house: null };
 const NAME: Record<UseAct, string> = { sit: '앉아 있기', eat: '밥 먹기', sleep: '잠자기', train: '훈련하기', work: '일하기', browse: '구경하기', help: '짓는 일 거들기' };
-const GO: Record<PlaceId, string> = { home: '집에 들어가기', tavern: '주점에 들어가기', village: '마을로 나가기', farm: '밭으로 나가기', meadow: '초원으로 나가기', cave1: '던전에 들어가기', cave2: '2층으로 내려가기', house1: '들어가기', house2: '들어가기', house3: '들어가기' };
+const GO: Record<PlaceId, string> = { home: '집에 들어가기', upstairs: '2층으로 올라가기', tavern: '주점에 들어가기', village: '마을로 나가기', farm: '밭으로 나가기', meadow: '초원으로 나가기', cave1: '던전에 들어가기', cave2: '2층으로 내려가기', house1: '들어가기', house2: '들어가기', house3: '들어가기' };
 
 const furn = (w: World, id: number) => w.furn.find((f) => f.id === id);
 const other = (w: World, id: Npc) => w.people.find((p) => p.id === id)!;
@@ -128,6 +128,7 @@ export function nameOfOrder(w: World, o: Order): string {
   if (o.k === 'go' && o.to === 'village' && wild(me(w)!.place)) return '마을로 돌아가기';
   if (o.k === 'go' && o.to === 'meadow' && me(w)!.place === 'cave1') return '던전에서 나가기';
   if (o.k === 'go' && o.to === 'cave1' && me(w)!.place === 'cave2') return '1층으로 올라가기';
+  if (o.k === 'go' && o.to === 'home' && me(w)!.place === 'upstairs') return '1층으로 내려가기';
   if (o.k === 'deal') {
     const n = nameOf(o.to);
     return { meal: `${J(n, '과', '와')} 같이 밥 먹기`, gift: `${n}에게 선물하기`, ask: `${n}에게 파티 제안하기`, argue: `${n}에게 따지기`, part: `${J(n, '과', '와')} 헤어지기`, soothe: `${J(n, '을', '를')} 달래기` }[o.d];
@@ -200,7 +201,7 @@ function feast(w: World, n: number): void {
 // 지도에서 고를 수 있는 곳. 가 본 곳만 가고, 던전 2층은 걸어서만 간다
 export function atlas(w: World): { to: PlaceId; why: string | null }[] {
   const m = me(w)!;
-  return (Object.keys(PLACES) as PlaceId[]).filter((to) => !isHouse(to)).map((to) => ({
+  return (Object.keys(PLACES) as PlaceId[]).filter((to) => !isHouse(to) && to !== 'upstairs').map((to) => ({
     to,
     why: to === m.place ? '지금 여기 있어요.' : !w.been.includes(to) ? '아직 가 본 적이 없어요.' : to === 'cave2' ? '걸어서만 갈 수 있어요.' : why(w, { k: 'go', to }),
   }));

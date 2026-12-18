@@ -1,0 +1,92 @@
+// 내 집 늘리기: 조건, 맡기기, 집 짓는 날. 단계와 값은 decor.ts, 재료는 mats.ts의 표만 돈다
+import type { Npc } from '../data/folk';
+import { TIERS } from '../data/decor';
+import { MATS, type Mat } from '../data/mats';
+import type { Cell } from './path';
+import { at, stop, travel, walkTo } from './act';
+import { away } from './band';
+import { PLACES } from '../data/places';
+import { J, bond, hour, living, log, names, ours, rel, type Person, type World } from './world';
+import { STAGE } from './town';
+
+export const FRIEND = 25; // 이만큼 가까워야 집 짓는 일을 도우러 온다
+// 나와 친구인 사람, 가까운 차례
+export const friendsOf = (w: World): Npc[] => living(w).filter((id) => rel(w, 'me', id) >= FRIEND).sort((a, b) => rel(w, 'me', b) - rel(w, 'me', a));
+const next = (w: World) => TIERS[w.home.tier];
+
+export type Lack = { text: string; ok: boolean };
+// 다음 단계에 드는 것과 가진 것. 다음 단계가 없으면 null
+export function lacks(w: World): Lack[] | null {
+  const c = next(w)?.cost;
+  if (!c) return null;
+  const mats = Object.entries(c.mats) as [Mat, number][];
+  const pals = friendsOf(w).length;
+  return [
+    { text: `${STAGE[c.stage]} 되기`, ok: w.town.stage >= c.stage },
+    { text: `은화 ${w.gold}/${c.gold}닢`, ok: w.gold >= c.gold },
+    ...mats.map(([k, n]) => ({ text: `${MATS[k].name} ${w.mats[k] ?? 0}/${n}${MATS[k].unit}`, ok: (w.mats[k] ?? 0) >= n })),
+    { text: `친구 ${pals}/${c.hands}명`, ok: pals >= c.hands },
+  ];
+}
+export const canCommission = (w: World): boolean => !w.home.build && !!lacks(w)?.every((l) => l.ok);
+// 은화와 재료를 내고 내일을 집 짓는 날로 잡는다
+export function commission(w: World): boolean {
+  if (!canCommission(w)) return false;
+  const t = next(w);
+  const c = t.cost!;
+  w.gold -= c.gold;
+  for (const [k, n] of Object.entries(c.mats) as [Mat, number][]) w.mats[k] = (w.mats[k] ?? 0) - n;
+  w.home.build = w.day + 1;
+  log(w, `집을 ${J(t.name, '으로', '로')} 늘리기로 했다. 내일 친구들이 도와주러 온다.`, ['me'], 1);
+  return true;
+}
+
+// ── 집 짓는 날 ──
+export const BUILD: [from: number, to: number] = [9, 12]; // 망치질하는 때(시)
+const DOOR: Cell = [4, 16]; // 마을에서 내 집 문
+export const SPOTS: Cell[] = [[3, 17], [5, 17], [2, 17], [6, 17]]; // 문 앞에서 망치질하는 칸. 마지막은 내 자리
+const today = (w: World) => !!w.home.build && w.day === w.home.build;
+// 오늘 와서 도와줄 친구: 오늘 모험을 떠나는 사람과 다친 사람은 빼고, 가까운 차례로 일손 수만큼
+export function builders(w: World): Npc[] {
+  if (!today(w)) return [];
+  const free = (id: Npc) => !w.mates[id]?.hurt && !away(w, id) && w.people.find((p) => p.id === id)?.hidden !== 'away';
+  return friendsOf(w).filter(free).slice(0, TIERS[w.home.tier].cost!.hands);
+}
+// 짓는 날 망치질하러 간다. 친구와 나만. 나는 놔둘 때만(시킨 일이 먼저다)
+export function hammer(w: World, p: Person): boolean {
+  const h = hour(w);
+  if (!today(w) || h < BUILD[0] || h >= BUILD[1]) return false;
+  const i = p.id === 'me' ? SPOTS.length - 1 : builders(w).indexOf(p.id as Npc);
+  if (i < 0) return false;
+  if (p.place !== 'village') return travel(w, p, 'village');
+  const c = SPOTS[i];
+  if ((at(p)[0] !== c[0] || at(p)[1] !== c[1]) && !walkTo(w, p, c)) return false;
+  p.steps.push({ k: 'stay', anim: 'use', dur: 10, mins: true, face: { x: DOOR[0] + 0.5, z: DOOR[1] + 0.5 } });
+  return true;
+}
+// 틱마다: 짓는 날 낮 12시가 지났거나 그날이 지나갔으면(그날 꺼 두었던 저장) 집이 넓어진다
+export function raiseHome(w: World): void {
+  const b = w.home.build;
+  if (!b || w.day < b || (w.day === b && hour(w) < BUILD[1])) return;
+  const ids = builders(w);
+  w.home.tier++;
+  w.home.build = 0;
+  settle(w);
+  const ps = ids.map((id) => w.people.find((p) => p.id === id)!).filter(Boolean);
+  if (ps.length) log(w, `${J(names(ps), '이', '가')} 집 짓는 걸 도와줬다.`, ['me', ...ids], 1);
+  for (const id of ids) bond(w, 'me', id, 3);
+  log(w, `집을 ${J(TIERS[w.home.tier - 1].name, '으로', '로')} 늘렸다.`, ['me'], 1);
+}
+
+// ── 침대 자리 ──
+export const UPBED: Cell = [6, 0]; // 돌집에서 침대를 놓는 2층 침실 자리
+const DOWN = PLACES.home.furn.find(([k]) => k === 'bed')!;
+// 침대는 돌집이면 2층 침실에, 그 밖에는 1층에 둔다. 누워 있던 사람은 일으킨다
+export function settle(w: World): void {
+  const b = w.furn.find((f) => f.kind === 'bed' && ours(f.place));
+  if (!b) return;
+  const [place, x, z] = w.home.tier >= 3 ? (['upstairs', ...UPBED] as const) : (['home', DOWN[1], DOWN[2]] as const);
+  if (b.place === place) return;
+  for (const id of b.by) { const q = id && w.people.find((p) => p.id === id); if (q) stop(w, q); }
+  Object.assign(b, { place, x, z });
+}

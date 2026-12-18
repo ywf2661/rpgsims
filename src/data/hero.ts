@@ -1,5 +1,6 @@
 // 캐릭터 만들기의 표와 점수 계산
 import { HAIRS, HAIR_COLORS, SKINS, type Hair } from './looks';
+import { STYLES } from './decor';
 
 export type Job = 'warrior' | 'monk' | 'ranger' | 'rogue' | 'wizard' | 'cleric';
 export type Trait = 'timid' | 'brave' | 'greedy' | 'kind' | 'talky' | 'quiet' | 'hot' | 'easy';
@@ -12,6 +13,7 @@ export type Hero = {
   needs: Record<Need, -1 | 0 | 1>; // -1 천천히 준다, 1 빨리 준다
   stats: Record<Stat, number>; silver: number; goal: Goal;
   hair: Hair; hairColor: number; skin: number; outfit: Job; // 겉모습(looks.ts). color는 옷 색. 색 −1은 원래 그림의 색(예전 저장)
+  house: number; // 집 모양(decor.ts의 STYLES)
 };
 
 export const JOBS: Record<Job, { name: string; model: string; stat: Stat }> = {
@@ -52,7 +54,7 @@ export const NAME_MAX = 6;
 export const DRAFT: Hero = {
   name: '', job: 'warrior', color: 0, traits: [], needs: { food: 0, sleep: 0, social: 0 },
   stats: { str: STAT_MIN, dex: STAT_MIN, wis: STAT_MIN, vit: STAT_MIN, cha: STAT_MIN }, silver: SILVER_MIN, goal: 'master',
-  hair: 'warrior', hairColor: 0, skin: 0, outfit: 'warrior',
+  hair: 'warrior', hairColor: 0, skin: 0, outfit: 'warrior', house: 0,
 };
 
 const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
@@ -81,7 +83,7 @@ export function isHero(v: unknown): v is Hero {
     && obj(h.needs) && Object.keys(h.needs).length === 3 && keys(NEEDS).every((k) => int(h.needs[k], -1, 1))
     && obj(h.stats) && Object.keys(h.stats).length === 5 && keys(STATS).every((k) => int(h.stats[k], STAT_MIN, STAT_MAX))
     && int(h.silver, SILVER_MIN, SILVER_MAX) && h.silver % SILVER_STEP === 0
-    && Object.hasOwn(HAIRS, h.hair) && int(h.hairColor, -1, HAIR_COLORS.length - 1) && int(h.skin, -1, SKINS.length - 1) && Object.hasOwn(JOBS, h.outfit) && !problem(h);
+    && Object.hasOwn(HAIRS, h.hair) && int(h.hairColor, -1, HAIR_COLORS.length - 1) && int(h.skin, -1, SKINS.length - 1) && Object.hasOwn(JOBS, h.outfit) && int(h.house, 0, STYLES.length - 1) && !problem(h);
 }
 
 const NAMES = ['나린', '가온', '다온', '라온', '마루', '바름', '새벽', '아라', '온새', '이든', '재하', '찬솔', '하람', '해솔', '유하', '도담', '로아', '미르', '보라', '시아'];
@@ -92,11 +94,12 @@ export function randomHero(r: () => number): Hero {
   const h: Hero = {
     name: pick(NAMES), job, outfit: job, hair: pick(keys(HAIRS)), hairColor: Math.floor(r() * HAIR_COLORS.length), skin: Math.floor(r() * SKINS.length), color: Math.floor(r() * 4) as Color, goal: pick(keys(GOALS)),
     traits: [first, pick(keys(TRAITS).filter((t) => t !== first && t !== TRAITS[first].not))],
-    needs: { food: pick([-1, 0, 1]), sleep: pick([-1, 0, 1]), social: pick([-1, 0, 1]) }, stats: { ...DRAFT.stats }, silver: SILVER_MIN,
+    needs: { food: pick([-1, 0, 1]), sleep: pick([-1, 0, 1]), social: pick([-1, 0, 1]) }, stats: { ...DRAFT.stats }, silver: SILVER_MIN, house: 0,
   };
   while (left(h) > 0) {
     const k = pick([...keys(STATS), 'silver' as const]);
     if (k === 'silver') { if (h.silver < SILVER_MAX) h.silver += SILVER_STEP; } else if (h.stats[k] < STAT_MAX) h.stats[k]++;
   }
+  h.house = Math.floor(r() * STYLES.length);
   return h;
 }

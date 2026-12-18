@@ -4,6 +4,7 @@ import { FOLK, type Npc } from '../data/folk';
 import { DRAFT } from '../data/hero';
 import { decode, encode } from '../save';
 import { stop } from './act';
+import { settle } from './home';
 import { away } from './live';
 import { order } from './orders';
 import { run, until } from './testkit';
@@ -33,6 +34,14 @@ test('다치면 가장 친한 사람이 스프를 들고 집에 온다. 사이�
   expect(rel(w, 'me', id)).toBeGreaterThanOrEqual(49);
   until(w, 3, 17);
   expect(came(w, id)).toBe(1);
+});
+test('돌집에서는 2층 침실에서 쉬고, 친구도 2층으로 스프를 들고 온다', () => {
+  const { w, id } = sick(40);
+  w.home.tier = 3;
+  settle(w);
+  while (hour(w) < 19 && !came(w, id)) run(w, 1);
+  expect(came(w, id)).toBe(1);
+  expect([me(w)!.place, w.people.find((p) => p.id === id)!.place]).toEqual(['upstairs', 'upstairs']);
 });
 test('친구가 없으면 아무도 오지 않는다', () => {
   const { w, id } = sick(10);

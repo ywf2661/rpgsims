@@ -17,7 +17,8 @@ test('마을은 주점이 다 들어오는 크기까지 멀어지고, 거기서 
       expect(s.base, p).toBeLessThanOrEqual(s.far);
       expect(s.base, p).toBeGreaterThan(s.near);
     }
-    expect(widths('home', a, b).far).toBeLessThan(inn.far); // 작은 집은 집 전체
+    expect(widths('home', a, b, [8, 7]).far).toBeLessThan(inn.far); // 작은 집은 집 전체
+    expect(widths('home', a, b, [14, 10]).far).toBeGreaterThan(widths('home', a, b, [8, 7]).far); // 늘린 집은 더 멀리서 본다
   }
 });
 test('끝까지 당긴 뒤 되돌리면 바로 되돌아간다', () => {
