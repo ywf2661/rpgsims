@@ -1,13 +1,13 @@
 // 시킨 일. 줄을 세워 하나씩 하고, 다 끝나면 잠시 뒤에 스스로 움직인다
 import { note } from './news';
 import { feudOf } from './arc';
-import { FOLK, type Npc } from '../data/folk';
+import type { Npc } from '../data/folk';
 import { FOES } from '../data/foes';
 import { JOBS, keys, type Job } from '../data/hero';
 import { OUTFIT } from '../data/looks';
 import type { Kind } from '../data/furniture';
 import { BRING, DEAL } from '../data/lines';
-import { DOORS, PLACES, wild, type PlaceId } from '../data/places';
+import { PLACES, wild, type PlaceId } from '../data/places';
 import { go, stop, travel, walkTo } from './act';
 import { MEAL, WAGE, approach, browse, busy, canWork, metLately, serve, sleep, train, work } from './live';
 import { cheer, feel, greet } from './react';
@@ -19,7 +19,7 @@ import { FIRE } from '../data/events';
 import { walkable } from './path';
 import { look } from './event';
 import { POTION, POTIONS, buy, pack, packWhy, prepWhy } from './kit';
-import { DT, J, bond, gearOf, grid, hpOf, log, mate, maxHpOf, me, nameOf, rel, say, setHp, slot, type Foe, type Id, type Furn, type Pack, type Person, type World } from './world';
+import { DT, J, bond, gearOf, grid, homeOf, hpOf, log, mate, maxHpOf, me, nameOf, rel, say, setHp, slot, type Foe, type Id, type Furn, type Pack, type Person, type World } from './world';
 
 export type UseAct = 'sit' | 'eat' | 'sleep' | 'train' | 'work' | 'browse' | 'help';
 export type Order =
@@ -278,7 +278,7 @@ function begin(w: World, p: Person, o: Order): boolean {
   if (o.k === 'soup') {
     if (p.place !== 'village' && !travel(w, p, 'village')) return false;
     p.steps.push({ k: 'do', run() { // 마을에 닿은 뒤에 동료의 집 문 앞까지 간다
-      if (walkTo(w, p, DOORS[FOLK.indexOf(o.to) >> 1])) p.steps.push({ k: 'stay', anim: 'talk', dur: 3, start: () => say(p, BRING) }, { k: 'do', run: () => bring(w, o.to) });
+      if (walkTo(w, p, homeOf(o.to))) p.steps.push({ k: 'stay', anim: 'talk', dur: 3, start: () => say(p, BRING) }, { k: 'do', run: () => bring(w, o.to) });
     } });
     return true;
   }

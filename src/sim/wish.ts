@@ -1,11 +1,11 @@
 // 바람: 마을 사람마다 지금 원하는 것 하나. 아침에 생기고, 며칠에 걸쳐 스스로 좇고, 이루면 소식이 된다
-import { CAST, FOLK, type Npc } from '../data/folk';
-import { DOORS, wild } from '../data/places';
+import { CAST, type Npc } from '../data/folk';
+import { wild } from '../data/places';
 import { find, go, stop, travel, walkTo } from './act';
 import { approach, busy, canWork, chat, metLately, work } from './live';
 import { note } from './news';
 import { offToday } from './errand';
-import { J, gearOf, has, hour, log, mate, nameOf, rel, rnd, type Id, type Person, type World } from './world';
+import { J, gearOf, has, homeOf, hour, living, log, mate, nameOf, rel, rnd, type Id, type Person, type World } from './world';
 
 export type WishK = 'buy' | 'slay' | 'friend' | 'mend';
 // to: 친해지거나 화해할 사람, n: 모은 은화, day: 품은 날, tried: 대왕슬라임에게 덤빈 날, help: 내가 도왔다
@@ -20,7 +20,7 @@ const SLAY: [from: number, to: number] = [9, 15]; // 대왕슬라임에게 덤�
 
 const I = (s: string) => J(s, '이', '가');
 const With = (id: Id) => J(nameOf(id), '과', '와');
-const others = (w: World, id: Npc): Id[] => [...FOLK.filter((q) => q !== id), ...(w.hero ? ['me' as const] : [])];
+const others = (w: World, id: Npc): Id[] => [...living(w).filter((q) => q !== id), ...(w.hero ? ['me' as const] : [])];
 
 // 아침에 일어나면 바람이 없는 사람에게 하나 생긴다. 이룬 다음 날은 쉰다
 export function hope(w: World, id: Npc): void {
@@ -135,7 +135,7 @@ function duel(w: World, p: Person): void {
   o.hurt = (w.day - 1) * 1440 + 17 * 60; // 저녁에는 털고 일어난다
   h.tried = w.day + 1; // 이튿날은 몸을 사린다
   stop(w, p);
-  const [x, z] = DOORS[FOLK.indexOf(id) >> 1];
+  const [x, z] = homeOf(id);
   Object.assign(p, { place: 'village', x: x + 0.5, z: z + 0.5, hidden: 'home', say: '', later: null }); // 실려 간다
 }
 // 나와 함께 대왕슬라임을 잡으면 바람을 이룬다
@@ -148,7 +148,7 @@ export function slewWith(w: World, ids: Id[]): void {
 }
 // 친해지거나 화해하면 이루고, 오래 못 이루면 그만둔다
 export function check(w: World): void {
-  for (const id of FOLK) {
+  for (const id of living(w)) {
     const h = w.wish[id];
     if (!h) continue;
     const to = h.to!;

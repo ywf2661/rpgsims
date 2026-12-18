@@ -1,9 +1,9 @@
 // 사람이 사는 법: 할 일 고르기, 대화, 드나들기, 한 틱
-import { CAST, FOLK, type Npc } from '../data/folk';
+import { CAST, type Npc } from '../data/folk';
 import type { Kind } from '../data/furniture';
 import type { Goal, Need } from '../data/hero';
 import { CUE, MINE, SOUP, TALK, THANK, type Cue } from '../data/lines';
-import { CHEST, DOORS, GATE, PLACES, wild } from '../data/places';
+import { CHEST, GATE, PLACES, wild } from '../data/places';
 import { meet, venture } from './band';
 import { note, topic } from './news';
 import { scene } from './scene';
@@ -20,7 +20,7 @@ import { evening } from './mishap';
 import { brawl, crew, mend } from './fight';
 import { next } from './orders';
 import { asleep, at, beside, find, go, near, seat, step, stop, travel, walkTo } from './act';
-import { DT, J, bond, dawn, has, hour, log, maxHp, me, nameOf, of, pick, pk, rel, rnd, say, setHp, hpOf, maxHpOf, sheet, slot, spawn, stat, type Foe, type Furn, type Person, type Tone, type World } from './world';
+import { DT, J, bond, dawn, has, homeOf, hour, log, maxHp, me, nameOf, of, pick, pk, rel, rnd, say, setHp, hpOf, maxHpOf, sheet, slot, spawn, stat, type Foe, type Furn, type Person, type Tone, type World } from './world';
 
 export const HUNGRY = 62; // 이 아래로 내려가면 먹을 생각을 한다
 export const TIRED = 25; // 이 아래로 내려가면 낮에도 집에 가서 눈을 붙인다
@@ -255,7 +255,7 @@ function treat(w: World, p: Person): boolean {
 // ── 드나들기 ──
 export function goHide(w: World, p: Person, to: 'home' | 'away'): void {
   if (p.place !== 'village') { travel(w, p, 'village'); return; }
-  walkTo(w, p, to === 'home' ? DOORS[FOLK.indexOf(p.id as Npc) >> 1] : GATE);
+  walkTo(w, p, to === 'home' ? homeOf(p.id as Npc) : GATE);
   p.steps.push({ k: 'do', run: () => { stop(w, p); Object.assign(p, { hidden: to, say: '', later: null }); } });
 }
 function comeOut(w: World, p: Person): void {

@@ -1,7 +1,7 @@
 // 사는 화면: 누르면 하고, 놔두면 산다
 import { CROPS } from '../data/crops';
 import { FOES } from '../data/foes';
-import { FOLK, type Npc } from '../data/folk';
+import type { Npc } from '../data/folk';
 import { KINDS } from '../data/furniture';
 import { GOALS, JOBS, NEEDS, STATS, TRAITS, keys, type Goal, type Need } from '../data/hero';
 import { wearOf } from '../data/looks';
@@ -21,7 +21,7 @@ import { label, status } from '../sim/town';
 import { mind } from '../sim/wish';
 import { mood } from '../sim/react';
 import { atlas, cancel, choices, nameOfOrder, order, walkHere, type Target } from '../sim/orders';
-import { J, clock, level, me, nameOf, rel, sheet, stat, wornOf, type World } from '../sim/world';
+import { J, clock, level, living, me, nameOf, rel, sheet, stat, wornOf, type World } from '../sim/world';
 import { el, refill, tabs } from './el';
 
 const LOW = 25;
@@ -309,7 +309,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     }
     for (const { n, bar } of bars) bar.value = Math.round(my[n]);
     const mate = (id: Npc) => w.party.includes(id);
-    const known = FOLK.map((id) => ({ id, v: rel(w, 'me', id) })).sort((a, b) => +mate(b.id) - +mate(a.id) || b.v - a.v); // 동료가 맨 위
+    const known = living(w).map((id) => ({ id, v: rel(w, 'me', id) })).sort((a, b) => +mate(b.id) - +mate(a.id) || b.v - a.v); // 동료가 맨 위
     const hurt = (id: Npc) => !!w.mates[id]?.hurt;
     const soup = (id: Npc) => hurt(id) && w.mates[id]!.soup !== w.mates[id]!.hurt; // 아직 스프를 가져다주지 않았다
     const heard = rumors(w);

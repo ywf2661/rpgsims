@@ -1,6 +1,6 @@
 // 세계의 상태와 그것을 읽고 고치는 작은 함수들. 화면은 모른다. 같은 시드와 같은 지시면 같은 결과
 import { note, type News } from './news';
-import { CAST, FOLK, type Npc, type Sheet } from '../data/folk';
+import { ALL, CAST, COMERS, FOLK, type Npc, type Sheet } from '../data/folk';
 import { KINDS, type Kind } from '../data/furniture';
 import { JOBS, type Hero, type Job, type Stat, type Trait } from '../data/hero';
 import { DEN, FOES, type FoeKind } from '../data/foes';
@@ -90,6 +90,7 @@ export type World = {
   farm: Farm; town: Town; ev: Events; // ev: 뜻밖의 일
   guests: Npc[]; band: Npc[] | null; greet: number; bag: { day: number; n: number[] };
   wish: Partial<Record<Npc, Wish>>; wished: Partial<Record<Npc, number>>; arcs: Arc[]; // arcs: 마을 사람끼리의 갈래(크게 싸움, 붙어 다님)
+  came: Partial<Record<Npc, number>>; // 마을에 와서 사는 새 사람과 온 날
   // 저마다 바라는 일, 마지막으로 바람을 이룬 날 // 이번에 함께 싸우는 다른 일행, 마주친 일행, 마지막으로 마주친 날, 일행마다 오늘 잡은 괴물
   mates: Partial<Record<Npc, Mate>>; cheer: [day: number, n: number]; // cheer: 오늘 함께 이긴 횟수(사이가 오르는 것은 하루 세 번까지)
   shots: (Spot & { tx: number; tz: number; job: Job })[]; // 날아가는 것(화면이 비운다)
@@ -103,12 +104,17 @@ export function bare(seed = 7): World {
   let id = 1;
   const furn = (Object.keys(PLACES) as PlaceId[]).flatMap((place) => PLACES[place].furn.map(([kind, x, z, r]): Furn => ({ id: id++, place, kind, x, z, r, by: KINDS[kind].slots.map(() => null) })));
   return { seed, t: 17.4 * 60, day: 1, people: [], furn, rel: {}, log: [], told: {}, met: {}, recent: [], beat: 0, hero: null, gold: 0, spent: 0, closet: [], farm: newFarm(), town: newTown(), ev: newEvents(1), orders: [], busy: false, idle: 0, note: '',
-    hp: 0, lv: 1, xp: 0, up: {}, hurt: 0, foes: [], slain: [], dawn: 0, fight: null, calm: 0, trip: 0, drops: [], pops: [], shots: [], gear: { weapon: 0, armor: 0 }, potion: 0, worn: { weapon: 0, armor: 0 }, delve: false, lunch: 0, pack: null, party: [], gift: {}, asked: {}, mates: {}, cheer: [0, 0], plea: null, pled: false, ties: [], ask: null, errand: null, thief: null, seen: [], loot: -9, soup: 0, call: null, been: ['home', 'tavern', 'village', 'farm'], went: [], days: {}, cut: null, feud: null, feudDay: 0, news: [], guests: [], band: null, greet: 0, bag: { day: 0, n: [] }, wish: {}, wished: {}, arcs: [] };
+    hp: 0, lv: 1, xp: 0, up: {}, hurt: 0, foes: [], slain: [], dawn: 0, fight: null, calm: 0, trip: 0, drops: [], pops: [], shots: [], gear: { weapon: 0, armor: 0 }, potion: 0, worn: { weapon: 0, armor: 0 }, delve: false, lunch: 0, pack: null, party: [], gift: {}, asked: {}, mates: {}, cheer: [0, 0], plea: null, pled: false, ties: [], ask: null, errand: null, thief: null, seen: [], loot: -9, soup: 0, call: null, been: ['home', 'tavern', 'village', 'farm'], went: [], days: {}, cut: null, feud: null, feudDay: 0, news: [], guests: [], band: null, greet: 0, bag: { day: 0, n: [] }, wish: {}, wished: {}, arcs: [], came: {} };
 }
 export const person = (id: Id, place: PlaceId, [x, z]: Cell): Person => ({
   id, place, x: x + 0.5, z: z + 0.5, dir: 0, food: 60, sleep: 80, social: 50, steps: [], on: null, seat: null, anim: 'idle', hold: null, bowl: false,
   say: '', sayT: 0, later: null, talkT: 0, to: null, tone: 0, hidden: '', face: null, last: '', jobs: 0, treat: 0,
 });
+// 지금 마을에 사는 사람: 원래 여섯과 와서 사는 새 사람
+export const living = (w: World): Npc[] => ALL.filter((id) => !COMERS.includes(id) || w.came[id] !== undefined);
+// 밤에 들어가는 문. 원래 여섯은 둘씩 한 집, 새 사람은 주점 다락방(주점 문으로 들어간다)
+// ponytail: 다락방은 몇 명이든 들어간다. 여관이나 넷째 집이 생기면 거기로 나눈다
+export const homeOf = (id: Npc): Cell => FOLK.includes(id) ? DOORS[FOLK.indexOf(id) >> 1] : PLACES.village.exits.find((e) => e.to === 'tavern')!.cell;
 // 첫날 저녁 무렵에 시작한다
 export function createWorld(seed = 7, hero: Hero | null = null): World {
   const w = bare(seed);

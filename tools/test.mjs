@@ -5,5 +5,5 @@ import { spawnSync } from 'node:child_process';
 
 // 여러 날을 살아 보는 시험은 느린 컴퓨터에서 기본 5초를 넘긴다. 배포도 이 시험을 거친다
 const cwd = process.cwd().replace(/^[a-z]:/, (d) => d.toUpperCase());
-const r = spawnSync(process.execPath, ['node_modules/vitest/vitest.mjs', 'run', '--testTimeout=60000', ...process.argv.slice(2)], { cwd, stdio: 'inherit' });
+const r = spawnSync(process.execPath, ['node_modules/vitest/vitest.mjs', 'run', '--testTimeout=60000', '--exclude=.claude/**', '--exclude=node_modules/**', ...process.argv.slice(2)], { cwd, stdio: 'inherit' });
 process.exit(r.status ?? 1);

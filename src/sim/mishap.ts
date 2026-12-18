@@ -7,8 +7,8 @@ import { FADE, KINDS, finish, odds } from './event';
 import { SHOP, add, burnt } from './town';
 import { note } from './news';
 import { crops } from './farm';
-import { FOLK, type Npc } from '../data/folk';
-import { J, bond, center, fact, has, hour, log, me, nameOf, pick, rel, rnd, stat, type Anim, type Person, type World } from './world';
+import type { Npc } from '../data/folk';
+import { J, bond, center, fact, has, hour, living, log, me, nameOf, pick, rel, rnd, stat, type Anim, type Person, type World } from './world';
 
 type Want = [score: number, name: string, act: () => boolean];
 const say = (w: World, lines: string[], tone: -1 | 0 | 1) => log(w, pick(w, lines), ['me'], tone);
@@ -66,7 +66,7 @@ const SUPPER = 8; // 친구에게 사는 저녁값
 const FRIEND = 25; // 친구 이상
 const growing = (w: World) => w.farm.beds.findIndex((b) => !!b?.crop && w.t < b.ripe);
 const bait = (w: World): Crop | undefined => crops.find((c) => w.farm.bag[c] > 0);
-const friend = (w: World): Npc | undefined => FOLK.filter((id) => rel(w, 'me', id) >= FRIEND).sort((a, b) => rel(w, 'me', b) - rel(w, 'me', a))[0];
+const friend = (w: World): Npc | undefined => living(w).filter((id) => rel(w, 'me', id) >= FRIEND).sort((a, b) => rel(w, 'me', b) - rel(w, 'me', a))[0];
 const quick = (w: World) => (stat(w, 'dex') > stat(w, 'str') ? 'dex' : 'str');
 // 그 뙈기의 작물을 잃고 이틀 동안 파헤쳐져 있다
 function dig(w: World, bed: number): void {
@@ -169,7 +169,7 @@ KINDS.theft = {
     add(w, -STOLEN);
     const on = w.ev.on!;
     if (rnd(w) < 0.5) { on.who = 'drifter'; return; }
-    const pool = FOLK.flatMap((id) => Array<Npc>(has(w, { id }, 'greedy') ? 3 : 1).fill(id));
+    const pool = living(w).flatMap((id) => Array<Npc>(has(w, { id }, 'greedy') ? 3 : 1).fill(id));
     on.who = pick(w, pool);
   },
   title: () => [THEFT.title, THEFT.more],

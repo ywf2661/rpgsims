@@ -1,12 +1,12 @@
 // 사이의 갈래: 마을 사람끼리 사이가 아주 나쁘거나 아주 좋아지면 한 번뿐인 일이 여러 날에 걸쳐 이어진다
 // 크게 싸움(feud): 싸운다 → 이튿날 착하거나 느긋한 쪽이 사과하거나, 아니면 서로 피한다. 내가 달랠 수도 있다
 // 붙어 다님(pal): 서로 곁에 가고, 한 사람이 다치면 다른 사람이 국을 들고 간다
-import { FOLK, type Npc } from '../data/folk';
-import { DOORS, PLACES, wild } from '../data/places';
+import type { Npc } from '../data/folk';
+import { PLACES, wild } from '../data/places';
 import { beside, stop, travel, walkTo } from './act';
 import { approach, busy, goHide } from './live';
 import { note, voiceOf, type Voice } from './news';
-import { J, bond, has, hour, log, mate, nameOf, rel, rnd, say, type Id, type Person, type World } from './world';
+import { J, bond, has, homeOf, hour, living, log, mate, nameOf, rel, rnd, say, type Id, type Person, type World } from './world';
 
 export type ArcK = 'feud' | 'pal';
 // fought: 싸운 날, sorry: 사과하러 간다, shun: 서로 피한다, on: 붙어 다닌다, fed: 국까지 갖다줬다, done: 끝났다
@@ -48,8 +48,9 @@ const other = (x: Arc, id: Id) => (x.a === id ? x.b : x.a);
 // tick마다: 갈래가 생기거나 다음 걸음으로 간다
 export function arcs(w: World): void {
   const h = hour(w);
-  for (let i = 0; i < FOLK.length; i++) for (let j = i + 1; j < FOLK.length; j++) {
-    const [a, b] = [FOLK[i], FOLK[j]];
+  const folk = living(w);
+  for (let i = 0; i < folk.length; i++) for (let j = i + 1; j < folk.length; j++) {
+    const [a, b] = [folk[i], folk[j]];
     const r = rel(w, a, b);
     if (r <= FEUD && !arcOf(w, 'feud', a, b) && h >= 8 && h < 22) brawl(w, a, b);
     if (r >= PAL && !arcOf(w, 'pal', a, b)) {
@@ -117,7 +118,7 @@ function soup(w: World, x: Arc, p: Person, id: Npc): boolean {
   stop(w, p);
   p.bowl = true; // 국그릇을 들고 간다. 가는 길에 말을 걸어도 멈추지 않는다. 다른 일로 멈추면 나중에 다시 간다
   if (p.place !== 'village') travel(w, p, 'village');
-  const door = DOORS[FOLK.indexOf(id) >> 1];
+  const door = homeOf(id);
   p.steps.push({ k: 'do', run: () => void walkTo(w, p, door) }, { k: 'stay', anim: 'fold', dur: 4, done: () => {
     p.bowl = false;
     if (x.step !== 'on') return;

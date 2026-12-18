@@ -1,5 +1,5 @@
 // 진행 저장: 칸 셋. 저장은 깨지거나 손댔을 수 있어서 읽을 때 전부 확인한다
-import { FOLK, type Npc } from './data/folk';
+import { ALL, COMERS, type Npc } from './data/folk';
 import { CROPS } from './data/crops';
 import { FOES } from './data/foes';
 import { JOBS, STATS, isHero, type Job } from './data/hero';
@@ -13,18 +13,18 @@ import { KINDS, NEWS_MAX, type News, type NewsK } from './sim/news';
 import { WISHES, type Wish, type WishK } from './sim/wish';
 import { ARCS, STEPS, type Arc, type ArcK, type Step } from './sim/arc';
 import { EVK, newEvents, type Events, type EvK } from './sim/event';
-import { LOG_MAX, createWorld, dawn, grid, log, maxHp, person, pk, spawn, type Id, type Log, type Person, type World } from './sim/world';
+import { LOG_MAX, createWorld, dawn, grid, living, log, maxHp, person, pk, spawn, type Id, type Log, type Person, type World } from './sim/world';
 
 const VERSION = 1;
 const KEY = 'rpgsims';
 export const SLOTS = 3;
-const IDS: Id[] = [...FOLK, 'me'];
+const IDS: Id[] = [...ALL, 'me'];
 
 // 걷던 길, 말풍선, 시킨 일, 가구 자리는 적지 않는다
 export function encode(w: World): string {
   return JSON.stringify({
     v: VERSION, seed: w.seed, t: w.t, day: w.day, hero: w.hero, closet: w.closet, gold: w.gold, spent: w.spent, rel: w.rel, log: w.log, told: w.told, met: w.met,
-    hp: w.hp, lv: w.lv, xp: w.xp, up: w.up, hurt: w.hurt, slain: w.slain, dawn: w.dawn, trip: w.trip, gear: w.gear, potion: w.potion, worn: w.worn, delve: w.delve, lunch: w.lunch, pack: w.pack, party: w.party, gift: w.gift, asked: w.asked, mates: w.mates, loot: w.loot, soup: w.soup, been: w.been, farm: w.farm, town: w.town, ev: w.ev, news: w.news, wish: w.wish, wished: w.wished, arcs: w.arcs,
+    hp: w.hp, lv: w.lv, xp: w.xp, up: w.up, hurt: w.hurt, slain: w.slain, dawn: w.dawn, trip: w.trip, gear: w.gear, potion: w.potion, worn: w.worn, delve: w.delve, lunch: w.lunch, pack: w.pack, party: w.party, gift: w.gift, asked: w.asked, mates: w.mates, loot: w.loot, soup: w.soup, been: w.been, farm: w.farm, town: w.town, ev: w.ev, news: w.news, wish: w.wish, wished: w.wished, arcs: w.arcs, came: w.came,
     people: w.people.map(({ id, place, x, z, hidden, food, sleep, social, jobs, treat }) => ({ id, place, x, z, hidden, food, sleep, social, jobs, treat })),
   });
 }
@@ -48,7 +48,7 @@ function isEvents(e: unknown, t: number, day: number): e is Events {
   if (o === null) return true;
   if (!obj(o) || !Object.keys(o).every((k) => ONK.includes(k)) || !EVK.includes(o.k as EvK) || !['hint', 'on', 'act'].includes(o.step as string) || !num(o.t, 0, t) || !Object.hasOwn(PLACES, String(o.place))) return false;
   const P = PLACES[o.place as PlaceId];
-  return num(o.x, 0, P.w) && num(o.z, 0, P.h) && opt(o.bed, (v) => int(v, 0, 2)) && opt(o.lot, (v) => int(v, 0, 1)) && opt(o.who, (v) => v === 'drifter' || FOLK.includes(v as Npc)) && opt(o.pick, (v) => text(v, 20)) && opt(o.far, (v) => v === true);
+  return num(o.x, 0, P.w) && num(o.z, 0, P.h) && opt(o.bed, (v) => int(v, 0, 2)) && opt(o.lot, (v) => int(v, 0, 1)) && opt(o.who, (v) => v === 'drifter' || ALL.includes(v as Npc)) && opt(o.pick, (v) => text(v, 20)) && opt(o.far, (v) => v === true);
 }
 const isWorn = (v: unknown): boolean => obj(v) && Object.keys(v).length === 2 && int(v.weapon, 0, WEAR) && int(v.armor, 0, WEAR);
 
@@ -64,7 +64,7 @@ export function decode(raw: string): World | null {
   if (!all(d.rel, (k, v) => pairs.has(k) && num(v, -100, 100)) || !all(d.met, (k, v) => pairs.has(k) && num(v, 0, t))) return null;
   if (!all(d.told, (k, v) => text(k, 40) && int(v, 1, day))) return null;
   if (!Array.isArray(d.log) || d.log.length > LOG_MAX || !d.log.every((l) => obj(l) && int(l.day, 1, day) && text(l.at, 20) && text(l.text, 200) && int(l.tone, -1, 1) && Array.isArray(l.ids) && l.ids.every(isId) && (l.won === undefined || (obj(l.won) && typeof l.won.cave === 'boolean' && Array.isArray(l.won.kinds) && l.won.kinds.every((k) => Object.hasOwn(FOES, k)))))) return null;
-  if (!Array.isArray(d.people) || d.people.length !== IDS.length) return null;
+  if (!Array.isArray(d.people) || d.people.length > IDS.length) return null;
 
   // 싸우기가 생기기 전의 저장에는 없는 값들
   const { hp, lv = 1, xp = 0, up = {}, hurt = 0, slain = [], dawn: sun, trip = 0, gear = { weapon: 0, armor: 0 }, potion = 0 } = d;
@@ -76,9 +76,9 @@ export function decode(raw: string): World | null {
 
   // 파티가 생기기 전의 저장에는 없는 값들
   const { party = [], gift = {}, asked = {}, mates = {} } = d;
-  if (!all(mates, (k, v) => FOLK.includes(k as Npc) && obj(v) && Object.keys(v).every((k) => ['lv', 'xp', 'hp', 'hurt', 'soup', 'weapon', 'armor', 'worn', 'errand'].includes(k)) && (v.worn === undefined || isWorn(v.worn)) && (v.errand === undefined || (obj(v.errand) && Object.keys(v.errand).length === 2 && int(v.errand.day, 1, day) && ERRANDS.includes(v.errand.k as string))) && int(v.lv, 1, 5) && int(v.xp, 0, 1e6) && num(v.hp, 0, 200) && num(v.hurt, 0, t + 2880) && (v.soup === undefined || num(v.soup, 0, t + 2880)) && [v.weapon, v.armor].every((g) => g === undefined || int(g, 0, 2)))) return null;
-  if (!Array.isArray(party) || party.length > 2 || new Set(party).size !== party.length || !party.every((v) => FOLK.includes(v as Npc))) return null;
-  if (![gift, asked].every((o) => all(o, (k, v) => FOLK.includes(k as Npc) && int(v, 1, day)))) return null;
+  if (!all(mates, (k, v) => ALL.includes(k as Npc) && obj(v) && Object.keys(v).every((k) => ['lv', 'xp', 'hp', 'hurt', 'soup', 'weapon', 'armor', 'worn', 'errand'].includes(k)) && (v.worn === undefined || isWorn(v.worn)) && (v.errand === undefined || (obj(v.errand) && Object.keys(v.errand).length === 2 && int(v.errand.day, 1, day) && ERRANDS.includes(v.errand.k as string))) && int(v.lv, 1, 5) && int(v.xp, 0, 1e6) && num(v.hp, 0, 200) && num(v.hurt, 0, t + 2880) && (v.soup === undefined || num(v.soup, 0, t + 2880)) && [v.weapon, v.armor].every((g) => g === undefined || int(g, 0, 2)))) return null;
+  if (!Array.isArray(party) || party.length > 2 || new Set(party).size !== party.length || !party.every((v) => ALL.includes(v as Npc))) return null;
+  if (![gift, asked].every((o) => all(o, (k, v) => ALL.includes(k as Npc) && int(v, 1, day)))) return null;
 
   // 던전 준비가 생기기 전의 저장에는 없는 값
   const { worn = { weapon: 0, armor: 0 }, delve = false, lunch = 0, pack = null } = d;
@@ -103,14 +103,18 @@ export function decode(raw: string): World | null {
 
   // 바람이 생기기 전의 저장에는 없는 값
   const { wish = {}, wished = {} } = d;
-  const folk = (v: unknown, ok: (x: Record<string, unknown>) => boolean) => obj(v) && Object.entries(v).every(([k, x]) => FOLK.includes(k as Npc) && ok(x as Record<string, unknown>));
+  const folk = (v: unknown, ok: (x: Record<string, unknown>) => boolean) => obj(v) && Object.entries(v).every(([k, x]) => ALL.includes(k as Npc) && ok(x as Record<string, unknown>));
   const wkeys = ['k', 'to', 'n', 'day', 'tried', 'help'];
   if (!folk(wish, (h) => obj(h) && Object.keys(h).every((k) => wkeys.includes(k)) && WISHES.includes(h.k as WishK) && (h.to === undefined || isId(h.to)) && ((h.k === 'friend' || h.k === 'mend') === (h.to !== undefined)) && int(h.n, 0, 999) && int(h.day, 1, day) && (h.tried === undefined || int(h.tried, 1, day + 1)) && (h.help === undefined || h.help === true))) return null;
   if (!folk(wished, (x) => int(x, 1, day))) return null;
   // 갈래가 생기기 전의 저장에는 없는 값
   const { arcs = [] } = d;
   const akeys = ['k', 'a', 'b', 'step', 'day'];
-  if (!Array.isArray(arcs) || arcs.length > 30 || !arcs.every((x) => obj(x) && Object.keys(x).every((k) => akeys.includes(k)) && ARCS.includes(x.k as ArcK) && FOLK.includes(x.a as Npc) && FOLK.includes(x.b as Npc) && x.a !== x.b && STEPS.includes(x.step as Step) && int(x.day, 1, day))) return null;
+  if (!Array.isArray(arcs) || arcs.length > 30 || !arcs.every((x) => obj(x) && Object.keys(x).every((k) => akeys.includes(k)) && ARCS.includes(x.k as ArcK) && ALL.includes(x.a as Npc) && ALL.includes(x.b as Npc) && x.a !== x.b && STEPS.includes(x.step as Step) && int(x.day, 1, day))) return null;
+
+  // 새 사람이 생기기 전의 저장에는 없는 값
+  const { came = {} } = d;
+  if (!all(came, (k, v) => COMERS.includes(k as Npc) && int(v, 1, day))) return null;
 
   // 밭이 생기기 전의 저장에는 없는 값
   const { farm = newFarm() } = d;
@@ -134,7 +138,7 @@ export function decode(raw: string): World | null {
   const w = createWorld(1, d.hero);
   // 옷장이 생기기 전의 저장에는 없다. 모르는 옷은 버리고, 내 직업 옷과 입은 옷은 늘 있다
   w.closet = [...new Set([d.hero.job, ...(Array.isArray(d.closet) ? d.closet : []).filter((j): j is Job => Object.hasOwn(JOBS, String(j))), d.hero.outfit])];
-  Object.assign(w, { seed: d.seed, t, day, gold: d.gold, spent: d.spent, rel: d.rel, log: d.log as Log[], told: d.told, met: d.met, lv, xp, up, hurt, slain, trip, gear, potion, worn, delve, lunch, pack, party, gift, asked, mates, loot, soup, been: [...new Set([...been, 'farm'])], farm: farm as Farm, town: town as Town, ev: { ...ev, on }, news: news as News[], wish: wish as Partial<Record<Npc, Wish>>, wished: wished as Partial<Record<Npc, number>>, arcs: arcs as Arc[] });
+  Object.assign(w, { seed: d.seed, t, day, gold: d.gold, spent: d.spent, rel: d.rel, log: d.log as Log[], told: d.told, met: d.met, lv, xp, up, hurt, slain, trip, gear, potion, worn, delve, lunch, pack, party, gift, asked, mates, loot, soup, been: [...new Set([...been, 'farm'])], farm: farm as Farm, town: town as Town, ev: { ...ev, on }, news: news as News[], wish: wish as Partial<Record<Npc, Wish>>, wished: wished as Partial<Record<Npc, number>>, arcs: arcs as Arc[], came: came as Partial<Record<Npc, number>> });
   w.dawn = sun ?? dawn(w);
   if (hp !== undefined && !num(hp, 0, maxHp(w))) return null;
   w.hp = hp ?? maxHp(w);
@@ -149,6 +153,7 @@ export function decode(raw: string): World | null {
     stand(w, q);
     people.push(q);
   }
+  if (people.length !== living(w).length + 1 || people.some((p) => p.id !== 'me' && !living(w).includes(p.id))) return null; // 사는 사람과 나, 빠짐없이
   w.people = people;
   if (d.farm === undefined) log(w, '마을 서쪽에 내 밭이 생겼다.', ['me'], 1); // 밭이 없던 때의 저장
   if (d.town === undefined) log(w, '게시판 옆에 함께 쓰는 곳간이 생겼다.', ['me'], 1);
