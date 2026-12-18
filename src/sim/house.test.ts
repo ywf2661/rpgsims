@@ -9,7 +9,7 @@ import { decode, encode } from '../save';
 import { asleep, stop } from './act';
 import { HUNGRY, away, bedtime, invite } from './live';
 import { scenes } from './scene';
-import { order } from './orders';
+import { choices, order } from './orders';
 import { alone, run, settled, until, watch } from './testkit';
 import { createWorld, hour, houseOf, living, me, pk, rel, type Person, type World } from './world';
 
@@ -133,4 +133,13 @@ test('남의 집에서는 손님다운 말을 한다', () => {
   expect(scenes(w, s, who(w, 'dorga'))).toContain('guest');
   put(w, s, 'house2', 5, 3);
   expect(scenes(w, s, who(w, 'dorga'))).not.toContain('guest');
+});
+
+test('남의 집 침대에서는 잘 수 없다(집주인이 잘 자리가 없어진다)', () => {
+  const w = world();
+  put(w, me(w)!, 'house1', 5, 3);
+  const bed = w.furn.find((f) => f.place === 'house1' && f.kind === 'bed')!;
+  expect(choices(w, { f: bed }).map((c) => c.order)).not.toContainEqual(expect.objectContaining({ act: 'sleep' }));
+  const pot = w.furn.find((f) => f.place === 'house1' && f.kind === 'pot')!;
+  expect(choices(w, { f: pot }).length).toBeGreaterThan(0); // 솥과 식탁은 그대로 쓴다
 });

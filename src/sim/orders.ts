@@ -171,7 +171,7 @@ export function choices(w: World, t: Target): { text: string; order: Order; why:
     ...w.party.flatMap((id) => { const item = nextFor(w, id); return item ? add({ k: 'buy', f: t.f.id, item, for: id }, `${nameOf(id)}에게 ${goods(w, item, id)} 사 주기 · ${price(w, item, id)}닢`) : []; })];
   if (b) return [...add({ k: 'use', f: t.f.id, act: 'browse' }), ...(b.k === 'smithy' ? buys(['weapon', 'armor']) : b.k === 'bakery' ? sells : [])];
   const act = ACT[t.f.kind];
-  if (!act) return [];
+  if (!act || (act === 'sleep' && isHouse(t.f.place))) return []; // 남의 집 침대는 집주인 자리다
   const o: Order = { k: 'use', f: t.f.id, act };
   const robes = keys(JOBS).filter((job) => !w.closet.includes(job)).flatMap((job) => add({ k: 'robe', f: t.f.id, job }, `${JOBS[job].name} 옷 사기 · ${OUTFIT}닢`));
   if (t.f.kind === 'stall') return [...add(o), ...sells, ...buys(['potion', 'weapon', 'armor']), ...robes];
