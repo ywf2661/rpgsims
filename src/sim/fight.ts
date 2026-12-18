@@ -1,6 +1,7 @@
 // 싸움: 괴물이 다가오면 나와 동료가 알아서 싸운다. 지키기와 후퇴만 내가 정한다
 import type { Npc } from '../data/folk';
 import { FOES } from '../data/foes';
+import { MATS } from '../data/mats';
 import { JOBS, type Job, type Stat } from '../data/hero';
 import { BACK, FLEE, LOOT, RUN, START } from '../data/lines';
 import { PLACES, wild, type PlaceId } from '../data/places';
@@ -135,6 +136,7 @@ function fall(w: World, team: Person[], f: Foe): void {
   w.orders = [];
   w.gold -= Math.min(w.gold, lost);
   w.trip = 0;
+  w.haul = {};
   w.hurt = w.day * 1440 + 18 * 60;
   if (w.delve) wear(w, 2); // 던전에 다녀온 한 칸과 쓰러진 한 칸
   w.delve = false;
@@ -300,6 +302,12 @@ function strike(w: World, m: Person, f: Foe, k: number): void {
   if (f.hp > 0) return;
   const [a, b] = FOES[f.kind].silver;
   w.drops.push({ x: f.x, z: f.z, n: a + Math.floor(rnd(w) * (b - a + 1)) });
+  for (const [k, p] of FOES[f.kind].drops ?? []) {
+    if (p < 1 && rnd(w) >= p) continue;
+    w.mats[k] = (w.mats[k] ?? 0) + 1;
+    w.haul[k] = (w.haul[k] ?? 0) + 1;
+    pop(w, f.x, f.z, `+${MATS[k].name}`, true);
+  }
   w.foes.splice(w.foes.indexOf(f), 1);
   w.slain.push(f.id);
   w.fight!.won.push(f.kind);

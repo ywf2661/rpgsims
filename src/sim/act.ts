@@ -59,7 +59,7 @@ export function travel(w: World, p: Person, to: PlaceId): boolean {
       if (wild(was) && !wild(e.to) && w.delve) for (const id of w.went) if (w.party.includes(id)) fact(w, `delve:${id}`); // 함께 던전에 다녀온 날
       if (wild(was) && !wild(e.to)) { wrap(w); split(w); if (w.delve) wear(w, 1); w.delve = false; } // 나들이에서 돌아왔다. 던전에 들어갔으면 장비가 닳는다
       if (e.to === 'cave1' || e.to === 'cave2') w.delve = true;
-      if (wild(was) !== wild(e.to)) Object.assign(w, { trip: 0, pled: false, seen: [], went: [], guests: [] });
+      if (wild(was) !== wild(e.to)) Object.assign(w, { trip: 0, haul: {}, pled: false, seen: [], went: [], guests: [] });
       if (wild(e.to)) w.calm = 0;
       if (e.to === 'cave2' && !w.seen.includes('lair')) { w.ask = 'lair'; w.seen.push('lair'); } // 주인의 방에 들어서면 묻는다
     } });

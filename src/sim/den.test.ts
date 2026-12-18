@@ -246,7 +246,7 @@ test('나들이에서 돌아오면 싸울 때마다 적은 줄을 몇 줄로 묶
   expect(texts).toContain(`모두 합쳐 은화 ${trip}닢을 벌었다.`);
 });
 test('쓰러져 실려 와도 잡은 것은 묶어 적는다', () => {
-  const w = at(9, 'cave1', 4, 12);
+  const w = at(1, 'cave1', 4, 12);
   w.foes = w.foes.filter((f) => f.place === 'cave1');
   w.hp = 400;
   run(w, 2);

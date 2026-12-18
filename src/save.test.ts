@@ -155,3 +155,13 @@ test('모르는 옷은 버리고 읽는다', () => {
   w.closet.push('monk');
   expect(decode(encode(w))!.closet).toEqual(['warrior', 'monk']);
 });
+
+test('재료는 저장되고, 표에 없는 재료는 버리고, 범위 밖은 깨진 저장이다', () => {
+  const w = some();
+  w.mats = { scrap: 7, scale: 1 };
+  expect(decode(encode(w))!.mats).toEqual({ scrap: 7, scale: 1 });
+  expect(decode(bent((d) => { d.mats = { scrap: 3, oldthing: 9 }; }))!.mats).toEqual({ scrap: 3 });
+  expect(decode(bent((d) => { delete d.mats; }))!.mats).toEqual({});
+  for (const v of [-1, 1.5, 'x']) expect(decode(bent((d) => { d.mats = { scrap: v }; }))).toBeNull();
+  expect(decode(bent((d) => { d.mats = [1]; }))).toBeNull();
+});
