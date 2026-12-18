@@ -5,7 +5,7 @@ import { KINDS } from '../data/furniture';
 import { PLACES } from '../data/places';
 import { add, begin, cancel, cookRate, cost, cozy, cozyTier, finish, move, paint, rank, remove, turn, why } from './deco';
 import { asleep } from './act';
-import { dine, tick } from './live';
+import { dine, serve, tick } from './live';
 import { alone, reply, run, until } from './testkit';
 import { furnish, homeItems, settle } from './home';
 import { createWorld, grid, hour, me, ours, size, type Furn, type World } from './world';
@@ -145,4 +145,28 @@ test('아늑한 집에서 잔 날은 배부름이 덜 준다', () => {
 test('아늑한 집에서 일어나면 아침 일지가 남는다', () => {
   expect(cozyHome(true).log.some((l) => l.text === '아늑한 집에서 개운하게 일어났다.')).toBe(true);
   expect(cozyHome(false).log.some((l) => l.text.endsWith('개운하게 일어났다.'))).toBe(false);
+});
+test('내 부엌이 좋아도 마을 사람 집의 솥 스프는 그대로다', () => {
+  const w = world(); furnish(w, homeItems(w).map((i) => (i.k === 'pot' ? { ...i, k: 'kitchen' } : i)));
+  const pot = w.furn.find((f) => f.place === 'house1' && f.kind === 'pot')!;
+  const p = w.people.find((q) => q.id !== 'me')!;
+  Object.assign(p, { place: 'house1', x: pot.x + 1, z: pot.z + 2.5, hidden: '', food: 0, steps: [] });
+  expect(serve(w, p, true, pot)).toBe(true);
+  for (let i = 0; i < 400 && p.food < 5; i++) tick(w); // 첫 그릇만 본다
+  expect(p.food).toBeGreaterThan(40); expect(p.food).toBeLessThanOrEqual(51);
+});
+test('아무것도 안 바꾸고 그만두면 자던 사람이 깨지 않는다', () => {
+  const w = alone(world(3)); until(w, 2, 1);
+  const m = me(w)!; expect(asleep(m)).toBe(true);
+  const ids = w.furn.map((f) => f.id);
+  cancel(w, begin(w));
+  expect(asleep(m)).toBe(true); expect(w.furn.map((f) => f.id)).toEqual(ids);
+});
+test('그만두기로 돌아온 가구 칸에 선 사람은 빈칸으로 비킨다', () => {
+  const w = world(); const m = me(w)!; const d = begin(w);
+  expect(move(w, at(w, 'smalltable'), 6, 3, 0)).toBeNull();
+  Object.assign(m, { place: 'home', x: 4.5, z: 4.5 });
+  cancel(w, d);
+  expect(grid(w, 'home').blocked[4 * PLACES.home.w + 4]).toBe(1);
+  expect(grid(w, 'home').blocked[Math.floor(m.z) * PLACES.home.w + Math.floor(m.x)]).toBe(0);
 });

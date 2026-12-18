@@ -1,6 +1,7 @@
 // 내 집 늘리기: 조건, 맡기기, 집 짓는 날. 단계와 값은 decor.ts, 재료는 mats.ts의 표만 돈다
 import type { Npc } from '../data/folk';
-import { ITEMS, TIERS, type ItemId } from '../data/decor';
+import { ITEMS, TIERS, isItem, type ItemId } from '../data/decor';
+import { spot } from './deco';
 import { KINDS } from '../data/furniture';
 import { MATS, type Mat } from '../data/mats';
 import type { Cell } from './path';
@@ -108,16 +109,24 @@ export function stow(w: World, f: Furn): void {
   if (f.item) w.home.bag[f.item] = (w.home.bag[f.item] ?? 0) + 1;
 }
 const overlaps = (f: Furn, [x, z, a, b]: [number, number, number, number]) => { const [c, d] = size(f); return f.x < x + a && x < f.x + c && f.z < z + b && z < f.z + d; };
-// 단계가 바뀌면: 그 단계의 막는 칸(돌집의 계단)과 겹치는 1층 물건은 창고로.
-// 침대는 돌집이면 2층 침실에, 그 밖에는 1층에 하나만 두고 남는 침대는 창고로. 누워 있던 사람은 일으킨다
+// 단계가 바뀌면:
+// 침대는 돌집이면 2층 침실에, 그 밖에는 1층에 하나만 두고 남는 침대는 창고로. 누워 있던 사람은 일으킨다.
+// 그 단계의 막는 칸(돌집의 계단)이나 열린 문과 그 앞 두 칸을 덮는 1층 물건은 창고로. 부엌이 창고로 갔으면 1층 빈자리에 다시 놓는다
 export function settle(w: World): void {
-  for (const s of TIERS[w.home.tier - 1].solid ?? []) for (const f of w.furn.filter((f) => f.place === 'home' && overlaps(f, s))) stow(w, f);
   const [place, x, z] = w.home.tier >= 3 ? (['upstairs', ...UPBED] as const) : (['home', DOWN[1], DOWN[2]] as const);
-  const away = w.furn.filter((f) => f.kind === 'bed' && ours(f.place) && f.place !== place);
-  if (!away.length) return;
-  const [b, ...rest] = away;
+  const [b, ...rest] = w.furn.filter((f) => f.kind === 'bed' && ours(f.place) && f.place !== place);
   for (const f of rest) stow(w, f);
-  if (w.furn.some((f) => f.kind === 'bed' && f.place === place)) return stow(w, b);
-  for (const id of b.by) { const q = id && w.people.find((p) => p.id === id); if (q) stop(w, q); }
-  Object.assign(b, { place, x, z });
+  if (b && w.furn.some((f) => f.kind === 'bed' && f.place === place)) stow(w, b);
+  else if (b) {
+    for (const id of b.by) { const q = id && w.people.find((p) => p.id === id); if (q) stop(w, q); }
+    Object.assign(b, { place, x, z });
+  }
+  const doors = PLACES.home.exits.filter((e) => (e.tier ?? 0) <= w.home.tier).map((e): [number, number, number, number] => [e.cell[0], 0, 1, 2]);
+  for (const s of [...(TIERS[w.home.tier - 1].solid ?? []), ...doors]) for (const f of w.furn.filter((f) => f.place === 'home' && f.item && overlaps(f, s))) stow(w, f);
+  if (w.furn.some((f) => ours(f.place) && f.kind === 'pot')) return;
+  const k = (Object.keys(w.home.bag) as ItemId[]).find((k) => isItem(k) && w.home.bag[k] && ITEMS[k].sort === 'kitchen');
+  const at = k && spot(w, k, 'home');
+  if (!k || !at) return;
+  w.home.bag[k]--;
+  piece(w, { k, place: 'home', x: at[0], z: at[1], r: at[2] });
 }

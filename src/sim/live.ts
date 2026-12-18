@@ -307,7 +307,7 @@ export function serve(w: World, p: Person, auto: boolean, f?: Furn): boolean {
         if (auto) w.spent += MEAL;
       }
       if (inn) dine(w, p, 68);
-      else dine(w, p, 50 * cookRate(w), cookRate(w)); // 부엌이 좋을수록 배부르고 더 낫는다
+      else { const c = ours(p.place) ? cookRate(w) : 1; dine(w, p, 50 * c, c); } // 내 부엌이 좋을수록 배부르고 더 낫는다
     },
   });
 }

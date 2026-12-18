@@ -56,7 +56,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
   const lows = el('div', { className: 'lows' });
   const town = el('span', { className: 'town' });
   const fill = el('i');
-  const top = el('header', {}, el('button', { type: 'button', className: 'now', 'aria-label': '마을 살림 보기', onclick: () => ledger() }, time, gold, town, el('span', { className: 'fund' }, fill)), el('button', { type: 'button', onclick: () => { save(); onMenu(); } }, '메뉴'));
+  const top = el('header', {}, el('button', { type: 'button', className: 'now', 'aria-label': '마을 살림 보기', onclick: () => ledger() }, time, gold, town, el('span', { className: 'fund' }, fill)), el('button', { type: 'button', onclick: () => { close(); save(); onMenu(); } }, '메뉴'));
   // ── 아래 ──
   const queue = el('div', { className: 'queue' });
   const toast = el('p', { className: 'toast', role: 'status', hidden: true });
@@ -120,7 +120,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     hush = setTimeout(() => (toast.hidden = true), 2200 + text.length * 70);
   }
   function save(): void {
-    if (held || saves.save(slot, w) || warned) return;
+    if (held || edit || saves.save(slot, w) || warned) return; // 꾸미는 중(값을 안 낸 초안)은 저장하지 않는다
     warned = true;
     tell('저장하지 못했어요. 이 창을 닫으면 지금까지 한 일이 사라져요.');
   }
@@ -153,6 +153,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
       'f' in t && t.f.item && (t.f.kind === 'bed' || t.f.kind === 'pot') ? el('button', { type: 'button', role: 'menuitem', onclick: () => deco() }, '꾸미기') : null,
       ...choices(w, t).map((c) => el('button', { type: 'button', role: 'menuitem', disabled: !!c.why, onclick: () => { close(); give(order(w, c.order)); } }, c.text, c.why || c.feel ? el('small', {}, c.why || c.feel) : null)),
       'p' in t ? el('button', { type: 'button', role: 'menuitem', onclick: () => { close(); view.follow(t.p.id); } }, '따라가며 보기') : null);
+    close(); // 꾸미기나 다른 창이 열려 있었으면 먼저 닫는다
     menu = el('div', { className: 'veil' }, list);
     menu.onpointerdown = (e) => { if (e.target === menu) { e.preventDefault(); close(); } };
     root.append(menu);
@@ -168,6 +169,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
       const no = p ? order(w, { k: 'prep', f: stall.id, pack: p }) : null;
       give(no ?? (go ? order(w, { k: 'go', to: 'cave1' }) : null));
     });
+    close(); // 꾸미기나 다른 창이 열려 있었으면 먼저 닫는다
     menu = el('div', { className: 'veil' }, list);
     menu.onpointerdown = (e) => { if (e.target === menu) { e.preventDefault(); close(); } };
     root.append(menu);
@@ -213,6 +215,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
       ...happening(),
       ...[s.next ? `살림이 ${s.left} 더 모이면 ${J(s.next, '이', '가')} 돼요.` : '더 커질 데가 없을 만큼 컸어요.', w.town.due ? '아침 9시부터 게시판 앞에 모여 무엇을 지을지 정해요.' : '', s.site, s.next ? '이웃들이 일해서 날마다 조금씩 올라요. 은화나 밭에서 거둔 것을 곳간에 보태면 더 빨리 커져요.' : ''].filter(Boolean).map((t) => el('p', {}, t)),
       el('button', { type: 'button', onclick: () => close() }, '닫기'));
+    close(); // 꾸미기나 다른 창이 열려 있었으면 먼저 닫는다
     menu = el('div', { className: 'veil' }, list);
     menu.onpointerdown = (e) => { if (e.target === menu) { e.preventDefault(); close(); } };
     root.append(menu);
@@ -225,6 +228,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     const list = el('div', { className: 'menu ask', role: 'alertdialog', 'aria-label': `${J(nameOf(id), '이', '가')} 위험해요` },
       el('p', {}, el('b', {}, `${J(nameOf(id), '이', '가')} 위험해요!`), el('small', {}, `체력 ${Math.ceil(hpOf(w, id))}/${maxHpOf(w, id)}`)),
       ...(Object.keys(ANSWERS) as Answer[]).map((a) => { const no = pleaWhy(w, a); return el('button', { type: 'button', disabled: !!no, onclick: () => { if (answer(w, a)) { close(); draw(); } } }, text(a), no ? el('small', {}, no) : null); }));
+    close(); // 꾸미기나 다른 창이 열려 있었으면 먼저 닫는다
     menu = el('div', { className: 'veil' }, list);
     root.append(menu);
     list.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true });
@@ -235,6 +239,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     const list = el('div', { className: 'menu ask', role: 'alertdialog', 'aria-label': title },
       el('p', { className: 'stack' }, el('b', {}, title), el('small', {}, more)),
       ...(Object.entries(options(w)) as [Choice, string][]).map(([c, text]) => { const no = blocked(w, c); const small = no ?? hint(w, c); return el('button', { type: 'button', disabled: !!no, onclick: () => { if (choose(w, c)) { close(); draw(); } } }, text, small ? el('small', {}, small) : null); }));
+    close(); // 꾸미기나 다른 창이 열려 있었으면 먼저 닫는다
     menu = el('div', { className: 'veil' }, list);
     root.append(menu);
     list.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus({ preventScroll: true });

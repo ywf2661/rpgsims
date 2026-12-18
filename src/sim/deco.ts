@@ -86,10 +86,8 @@ function shove(w: World, place: Floor): void {
     p.z = Math.floor(best / g.w) + 0.5;
   }
 }
-// 창고에 있으면 꺼내고 없으면 산다. 방 가운데에서 가까운 빈자리에 놓는다
-export function add(w: World, d: Draft, k: ItemId, place: Floor): Furn | string {
-  const no = rule(w, k, place);
-  if (no) return no;
+// 방 가운데에서 가까운, 놓을 수 있는 자리
+export function spot(w: World, k: ItemId, place: Floor): [x: number, z: number, r: number] | null {
   const [sw, sh] = sizeOf(w, place);
   let best: [number, number, number, number] | null = null;
   for (let r = 0; r < 2; r++)
@@ -99,6 +97,13 @@ export function add(w: World, d: Draft, k: ItemId, place: Floor): Furn | string 
         const far = Math.hypot(x + a / 2 - sw / 2, z + b / 2 - sh / 2);
         if ((!best || far < best[3]) && !why(w, k, place, x, z, r)) best = [x, z, r, far];
       }
+  return best && [best[0], best[1], best[2]];
+}
+// 창고에 있으면 꺼내고 없으면 산다. 방 가운데에서 가까운 빈자리에 놓는다
+export function add(w: World, d: Draft, k: ItemId, place: Floor): Furn | string {
+  const no = rule(w, k, place);
+  if (no) return no;
+  const best = spot(w, k, place);
   if (!best) return '놓을 자리가 없어요.';
   if (w.home.bag[k]) w.home.bag[k]--;
   else d.bought[k] = (d.bought[k] ?? 0) + 1;
@@ -146,7 +151,11 @@ export function finish(w: World, d: Draft): string | null {
   return null;
 }
 export function cancel(w: World, d: Draft): void {
-  furnish(w, d.was.items);
+  if (JSON.stringify(homeItems(w)) !== JSON.stringify(d.was.items)) { // 바꾼 것이 없으면 쓰던 사람을 일으키지 않는다
+    furnish(w, d.was.items);
+    shove(w, 'home');
+    shove(w, 'upstairs');
+  }
   Object.assign(w.home, { bag: { ...d.was.bag }, wall: d.was.wall, floor: d.was.floor });
 }
 // 서랍 단추 아래에 쓰는 짧은 줄
