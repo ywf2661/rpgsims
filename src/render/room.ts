@@ -2,8 +2,8 @@
 import * as T from 'three';
 import { PLACES, isHouse, type HouseId } from '../data/places';
 import { HOMES } from '../data/homes';
-import { center, sizeOf, type World } from '../sim/world';
-import { STYLES } from '../data/decor';
+import { center, ours, sizeOf, type World } from '../sim/world';
+import { FLOORS, STYLES, WALLS } from '../data/decor';
 import type { Models } from './models';
 import { box, buildFurniture, canvas, color, daylight, flicker, homeKey, tintGlass, windowAt, type Stage } from './props';
 
@@ -20,7 +20,10 @@ export function buildRoom(m: Models, w: World, place: 'home' | 'upstairs' | 'tav
   const { exits: [exit] } = PLACES[place];
   const [W, H] = sizeOf(w, place);
   const pane = PANES[w.home.tier - 1];
-  const look = isHouse(place) ? { ...HOMES[place], light: 41, windows: HOMES[place].windows.map((x) => [x, 0]) } : place === 'tavern' ? TAVERN : place === 'upstairs' ? { ...STYLES[w.hero?.house ?? 0], ...UPSTAIRS } : { ...STYLES[w.hero?.house ?? 0], windows: pane.windows.map((x) => [x, 0]), side: pane.side };
+  const base = isHouse(place) ? { ...HOMES[place], light: 41, windows: HOMES[place].windows.map((x) => [x, 0]) } : place === 'tavern' ? TAVERN : place === 'upstairs' ? { ...STYLES[w.hero?.house ?? 0], ...UPSTAIRS } : { ...STYLES[w.hero?.house ?? 0], windows: pane.windows.map((x) => [x, 0]), side: pane.side };
+  // 내 집은 바른 벽지와 깐 바닥재가 모양의 색을 덮는다
+  const [wp, fp] = ours(place) ? [WALLS[w.home.wall], FLOORS[w.home.floor]] : [undefined, undefined];
+  const look = { ...base, wall: wp?.color ?? base.wall, floor: fp?.hue ?? base.floor, light: fp?.light ?? base.light };
   const up = place === 'upstairs'; // 문 대신 계단 구멍
   const root = new T.Group();
   const wood = color(0x6b4029);
@@ -127,12 +130,7 @@ export function buildRoom(m: Models, w: World, place: 'home' | 'upstairs' | 'tav
       if (name !== 'mat') { root.add(p(name, x, y, z, r, s)); continue; }
       box(0.95, 0.05, 0.95, x, 0.026, z, cloth, root).castShadow = false; // 깔개
     }
-  } else if (up) { // 2층 침실: 침대 옆 깔개, 벽등, 책, 궤짝
-    box(2.2, 0.03, 1.5, 4.4, 0.016, 2.2, color(0x8c5a6e), root).castShadow = false;
-    root.add(p('Lantern_Wall', 5.4, 1.7, 0.05, 0, 0.8), p('Book_Stack_1', 5.4, 0, 0.45, 0.3, 1.1), p('Chest_Wood', 0.6, 0, 5.4, Math.PI / 2, 0.8));
-  } else {
-    root.add(p('Chest_Wood', 0.75, 0, 5.9, Math.PI / 2, 0.8), p('Peg_Rack', 4.8, 1.8, 0.05), p('Shelf_Small_Bottles', 0.05, 1.75, 2.8, Math.PI / 2), p('Book_Stack_1', 0.4, 0, 6.6, 0.4, 1.2));
-  }
+  } // 내 집 두 층은 놓은 물건(w.furn)만 그린다. 꾸미는 것은 사람 몫이다
   const flames = buildFurniture(m, root, w.furn, place);
 
   const lamp = new T.PointLight(0xffc070, 10, 11, 1.5);

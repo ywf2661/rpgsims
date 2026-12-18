@@ -18,7 +18,7 @@ export const STYLES: { name: string; wall: number; floor: number; light: number;
 ];
 
 // ── 물건 ── 이름, 값, 예쁨은 이 표만 고치면 바뀐다. 규칙은 sim/deco.ts
-// hang: 벽에 거는 것(벽걸이 종류와 벽걸이 등불). look: 가운데 기준 소품 자리(models.json의 props). tint: 소품 색에 곱하는 색. bed: 잠 빠르기, cook: 솥 스프 배수
+// hang: 벽에 거는 것(벽걸이 종류와 벽걸이 등불). look은 뒷벽(-z)에 붙인 자리다. look: 가운데 기준 소품 자리(models.json의 props). tint: 소품 색에 곱하는 색. bed: 잠 빠르기, cook: 솥 스프 배수
 export type Sort = 'bed' | 'table' | 'seat' | 'kitchen' | 'light' | 'store' | 'wall' | 'rug' | 'deco';
 export type Part = [prop: string, x: number, y: number, z: number, rot?: number, scale?: number | [number, number, number]];
 export type Item = { name: string; sort: Sort; kind: Kind; w: number; d: number; tier: number; price: number; pretty: number; look?: Part[]; tint?: number; bed?: number; cook?: number; hang?: true };
@@ -38,16 +38,16 @@ export const ITEMS = {
   hearth: it('장작 화덕', 'kitchen', 'pot', 2, 2, 2, 150, 3, { cook: 1.3 }),
   kitchen: it('큰 부엌', 'kitchen', 'pot', 2, 2, 3, 250, 6, { cook: 1.6 }),
   candle: it('촛대', 'light', 'deco', 1, 1, 1, 10, 1, { look: [['Stool', 0, 0, 0, 0, 1.05], ['CandleStick_Triple', 0, 0.62, 0]] }),
-  lantern: it('벽걸이 등불', 'light', 'deco', 1, 1, 2, 25, 2, { hang: true, look: [['Lantern_Wall', 0, 0, 0]] }),
+  lantern: it('벽걸이 등불', 'light', 'deco', 1, 1, 2, 25, 2, { hang: true, look: [['Lantern_Wall', 0, 1.6, -0.45, 0, 0.8]] }),
   crate: it('나무 상자', 'store', 'deco', 1, 1, 1, 15, 1, { look: [['Crate_Wooden', 0, 0, 0, 0, 0.8]] }),
   chest: it('궤짝', 'store', 'deco', 2, 1, 1, 30, 2, { look: [['Chest_Wood', 0, 0, 0]] }),
   cabinet: it('찬장', 'store', 'deco', 2, 1, 2, 70, 3, { look: [['Cabinet', 0, 0, 0]] }),
   bookcase: it('책장', 'store', 'deco', 2, 1, 2, 80, 3, { look: [['Bookcase_2', 0, 0, 0]] }),
   weapons: it('무기 걸이', 'store', 'deco', 2, 1, 3, 180, 5, { look: [['WeaponStand', 0, 0, 0]] }),
-  pegs: it('옷걸이', 'wall', 'deco', 1, 1, 1, 15, 1, { look: [['Peg_Rack', 0, 0, 0]] }),
-  banner_red: it('빨간 깃발', 'wall', 'deco', 1, 1, 2, 30, 2, { look: [['Banner_1', 0, 0, 0]] }),
-  banner_blue: it('파란 깃발', 'wall', 'deco', 1, 1, 2, 30, 2, { look: [['Banner_2', 0, 0, 0]] }),
-  shield: it('둥근 방패', 'wall', 'deco', 1, 1, 2, 40, 2, { look: [['Shield_Wooden', 0, 0, 0]] }),
+  pegs: it('옷걸이', 'wall', 'deco', 1, 1, 1, 15, 1, { look: [['Peg_Rack', 0, 1.7, -0.45]] }),
+  banner_red: it('빨간 깃발', 'wall', 'deco', 1, 1, 2, 30, 2, { look: [['Banner_1', 0, 2.2, -0.3, 0, 0.7]] }),
+  banner_blue: it('파란 깃발', 'wall', 'deco', 1, 1, 2, 30, 2, { look: [['Banner_2', 0, 2.2, -0.3, 0, 0.7]] }),
+  shield: it('둥근 방패', 'wall', 'deco', 1, 1, 2, 40, 2, { look: [['Shield_Wooden', 0, 1.6, -0.42, -Math.PI / 2, 0.6]] }),
   mat: it('짚 깔개', 'rug', 'deco', 2, 2, 1, 10, 1, { tint: 0xd8bf7a }),
   rug_red: it('빨간 무늬 양탄자', 'rug', 'deco', 3, 2, 2, 60, 3, { tint: 0xa8423a }),
   rug_blue: it('파란 무늬 양탄자', 'rug', 'deco', 3, 2, 2, 60, 3, { tint: 0x3d5f8f }),

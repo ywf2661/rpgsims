@@ -57,6 +57,11 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
   };
   const spot = ringOf(0.36, 0.43, 0xff7a59, 0.03); // 나
   const tap = ringOf(0.2, 0.3, 0xfff1df, 0.035); // 누른 자리
+  // 꾸밀 때 놓을 칸: 초록이면 놓을 수 있고 빨강이면 없다
+  const ghost = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ color: 0x4caf50, transparent: true, opacity: 0.45, depthWrite: false }));
+  ghost.rotation.x = -Math.PI / 2;
+  ghost.visible = false;
+  sc.add(ghost);
   sc.add(sky, sun, sun.target);
 
   // ── 장소 ──
@@ -511,6 +516,13 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
       const a = this.floor(x0, y0);
       const b = this.floor(x1, y1);
       if (a && b && place) look.pan(at, a.x - b.x, a.z - b.z, place, dims);
+    },
+    ghost(c: { x: number; z: number; w: number; d: number } | null, ok: boolean): void {
+      ghost.visible = !!c;
+      if (!c) return;
+      ghost.scale.set(c.w, c.d, 1);
+      ghost.position.set(c.x + c.w / 2, 0.04, c.z + c.d / 2);
+      ghost.material.color.set(ok ? 0x4caf50 : 0xe0453a);
     },
     mark(x: number, z: number): void { tap.position.x = x; tap.position.z = z; tap.material.opacity = 1; },
     // 캐릭터 만들기: 한 사람만 크게
