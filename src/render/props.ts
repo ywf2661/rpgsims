@@ -111,6 +111,7 @@ export function buildFurniture(m: Models, root: T.Group, furn: Furn[], place: Pl
     },
     plot() {}, // field.ts가 자라는 만큼 그린다
     house() {}, // village.ts가 지은 만큼 그린다
+    deco() {}, // 물건 그림(ITEMS의 look)은 아래에서
     // 곳간: 땅에서 띄운 판자 창고
     barn(g) {
       for (const x of [-0.75, 0.75]) for (const z of [-0.8, 0.35]) box(0.22, 0.25, 0.22, x, 0.12, z, stone, g);

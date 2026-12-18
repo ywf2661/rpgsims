@@ -43,7 +43,7 @@ test('돌집에는 다락으로 오르는 계단이 뒤 벽에 있어 그 칸을
 });
 
 // 나무집을 돌집으로 늘린 사흘째 낮
-const stone = (w: World) => { Object.assign(w, { t: 2 * 1440 + 13 * 60, day: 3 }); w.home = { tier: 2, build: 3 }; raiseHome(w); return w; };
+const stone = (w: World) => { Object.assign(w, { t: 2 * 1440 + 13 * 60, day: 3 }); Object.assign(w.home, { tier: 2, build: 3 }); raiseHome(w); return w; };
 const bedOf = (w: World) => w.furn.find((f) => f.kind === 'bed' && (f.place === 'home' || f.place === 'upstairs'))!;
 test('돌집이 되면 침대가 2층 침실로 옮겨 가고, 저장을 열어도 그대로다', () => {
   const w = stone(world());
@@ -178,7 +178,7 @@ test('아무도 못 와도 집은 넓어진다', () => {
 test('짓는 날이 지난 저장은 열자마자 넓어진다', () => {
   const w = world();
   until(w, 3, 7);
-  w.home = { tier: 1, build: 2 };
+  Object.assign(w.home, { tier: 1, build: 2 });
   const b = decode(encode(w))!;
   expect([b.home.tier, b.home.build]).toEqual([2, 0]);
 });

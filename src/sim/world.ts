@@ -5,7 +5,7 @@ import { KINDS, type Kind } from '../data/furniture';
 import { JOBS, type Hero, type Job, type Stat, type Trait } from '../data/hero';
 import { DEN, FOES, type FoeKind } from '../data/foes';
 import type { Mat } from '../data/mats';
-import { TIERS } from '../data/decor';
+import { FIRST, ITEMS, TIERS, flat, type ItemId } from '../data/decor';
 import { DOORS, GATE, HOUSES, PLACES, type HouseId, type PlaceId, type Wild } from '../data/places';
 import { QUIT, SULK } from '../data/lines';
 import type { Order } from './orders';
@@ -20,7 +20,7 @@ export const DT = 0.1; // 한 틱(실제 초)
 export type Id = Npc | 'me';
 export type Anim = 'idle' | 'fold' | 'walk' | 'carry' | 'sit' | 'use' | 'lay' | 'kata' | 'sword' | 'talk' | 'run' | 'punch' | 'spell' | 'hit' | 'kneel' | 'yes';
 export type Hold = 'weapon' | 'bowl';
-export type Furn = { id: number; place: PlaceId; kind: Kind; x: number; z: number; r: number; by: (Id | null)[] };
+export type Furn = { id: number; place: PlaceId; kind: Kind; x: number; z: number; r: number; by: (Id | null)[]; item?: ItemId }; // item: 내 집 물건(decor.ts의 ITEMS)
 // 자리에서 하는 일. dur은 실제 초, mins면 게임 시간(분)
 export type Act = {
   anim: Anim; dur: number; mins?: true; bed?: true; eat?: true; hold?: Hold;
@@ -93,7 +93,8 @@ export type World = {
   guests: Npc[]; band: Npc[] | null; greet: number; bag: { day: number; n: number[] };
   wish: Partial<Record<Npc, Wish>>; wished: Partial<Record<Npc, number>>; arcs: Arc[]; // arcs: 마을 사람끼리의 갈래(크게 싸움, 붙어 다님)
   came: Partial<Record<Npc, number>>; // 마을에 와서 사는 새 사람과 온 날
-  home: { tier: number; build: number }; // 내 집 단계(1~3), 집 짓는 날(0이면 없음)
+  // 내 집 단계(1~3), 집 짓는 날(0이면 없음), 창고(물건 id, 산 벽지·바닥재는 wall:<id>·floor:<id>), 벽지, 바닥재, 집에서 개운하게 일어난 날
+  home: { tier: number; build: number; bag: Record<string, number>; wall: string; floor: string; rested: number };
   mats: Partial<Record<Mat, number>>; haul: Partial<Record<Mat, number>>; // 가진 재료, 이번 나들이에 챙긴 재료(저장하지 않는다)
   // 저마다 바라는 일, 마지막으로 바람을 이룬 날 // 이번에 함께 싸우는 다른 일행, 마주친 일행, 마지막으로 마주친 날, 일행마다 오늘 잡은 괴물
   mates: Partial<Record<Npc, Mate>>; cheer: [day: number, n: number]; // cheer: 오늘 함께 이긴 횟수(사이가 오르는 것은 하루 세 번까지)
@@ -106,9 +107,9 @@ export const LOG_MAX = 60;
 // 가구만 있고 사람은 없는 세계
 export function bare(seed = 7): World {
   let id = 1;
-  const furn = (Object.keys(PLACES) as PlaceId[]).flatMap((place) => PLACES[place].furn.map(([kind, x, z, r]): Furn => ({ id: id++, place, kind, x, z, r, by: KINDS[kind].slots.map(() => null) })));
+  const furn = (Object.keys(PLACES) as PlaceId[]).flatMap((place) => PLACES[place].furn.map(([kind, x, z, r], i): Furn => ({ id: id++, place, kind, x, z, r, by: KINDS[kind].slots.map(() => null), ...(place === 'home' ? { item: FIRST[i] } : {}) })));
   return { seed, t: 17.4 * 60, day: 1, people: [], furn, rel: {}, log: [], told: {}, met: {}, recent: [], beat: 0, hero: null, gold: 0, spent: 0, closet: [], farm: newFarm(), town: newTown(), ev: newEvents(1), orders: [], busy: false, idle: 0, note: '',
-    hp: 0, lv: 1, xp: 0, up: {}, hurt: 0, foes: [], slain: [], dawn: 0, fight: null, calm: 0, trip: 0, drops: [], pops: [], shots: [], gear: { weapon: 0, armor: 0 }, potion: 0, worn: { weapon: 0, armor: 0 }, delve: false, lunch: 0, pack: null, party: [], gift: {}, asked: {}, mates: {}, cheer: [0, 0], plea: null, pled: false, ties: [], ask: null, errand: null, thief: null, seen: [], loot: -9, soup: 0, call: null, been: ['home', 'tavern', 'village', 'farm'], went: [], days: {}, cut: null, feud: null, feudDay: 0, news: [], guests: [], band: null, greet: 0, bag: { day: 0, n: [] }, wish: {}, wished: {}, arcs: [], came: {}, home: { tier: 1, build: 0 }, mats: {}, haul: {} };
+    hp: 0, lv: 1, xp: 0, up: {}, hurt: 0, foes: [], slain: [], dawn: 0, fight: null, calm: 0, trip: 0, drops: [], pops: [], shots: [], gear: { weapon: 0, armor: 0 }, potion: 0, worn: { weapon: 0, armor: 0 }, delve: false, lunch: 0, pack: null, party: [], gift: {}, asked: {}, mates: {}, cheer: [0, 0], plea: null, pled: false, ties: [], ask: null, errand: null, thief: null, seen: [], loot: -9, soup: 0, call: null, been: ['home', 'tavern', 'village', 'farm'], went: [], days: {}, cut: null, feud: null, feudDay: 0, news: [], guests: [], band: null, greet: 0, bag: { day: 0, n: [] }, wish: {}, wished: {}, arcs: [], came: {}, home: { tier: 1, build: 0, bag: {}, wall: '', floor: '', rested: 0 }, mats: {}, haul: {} };
 }
 export const person = (id: Id, place: PlaceId, [x, z]: Cell): Person => ({
   id, place, x: x + 0.5, z: z + 0.5, dir: 0, food: 60, sleep: 80, social: 50, steps: [], on: null, seat: null, anim: 'idle', hold: null, bowl: false,
@@ -254,7 +255,7 @@ export function bond(w: World, a: Id, b: Id, d: number): void {
 
 // ── 가구 자리 ──
 const rot = (x: number, z: number, r: number) => (r === 0 ? [x, z] : r === 1 ? [z, -x] : r === 2 ? [-x, -z] : [-z, x]);
-export const size = (f: Pick<Furn, 'kind' | 'r'>): [number, number] => (f.r % 2 ? [KINDS[f.kind].d, KINDS[f.kind].w] : [KINDS[f.kind].w, KINDS[f.kind].d]);
+export const size = (f: Pick<Furn, 'kind' | 'r' | 'item'>): [number, number] => { const k = f.item ? ITEMS[f.item] : KINDS[f.kind]; return f.r % 2 ? [k.d, k.w] : [k.w, k.d]; };
 export function center(f: Furn): [number, number] {
   const [w, d] = size(f);
   return [f.x + w / 2, f.z + d / 2];
@@ -280,6 +281,6 @@ export function grid(w: World, place: PlaceId): Grid {
   if (sw < P.w || sh < P.h) { block(sw, 0, P.w - sw, P.h); block(0, sh, sw, P.h - sh); }
   for (const s of P.solid) block(...s);
   if (place === 'home') for (const s of TIERS[w.home.tier - 1].solid ?? []) block(...s);
-  for (const f of w.furn) if (f.place === place) block(f.x, f.z, ...size(f));
+  for (const f of w.furn) if (f.place === place && !(f.item && flat(f.item))) block(f.x, f.z, ...size(f));
   return { w: P.w, h: P.h, blocked };
 }

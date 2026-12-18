@@ -1,5 +1,6 @@
 // 내 집: 단계와 모양. 단계의 값(cost)은 표만 고치면 바뀐다. 규칙은 home.ts
 import type { Mat } from './mats';
+import type { Kind } from './furniture';
 
 // stage: 열리는 마을 단계(town.ts의 STAGE 번호), hands: 와서 도와줄 친구 수
 export type Cost = { gold: number; mats: Partial<Record<Mat, number>>; stage: number; hands: number };
@@ -15,3 +16,67 @@ export const STYLES: { name: string; wall: number; floor: number; light: number;
   { name: '숲속 집', wall: 0xb7c49a, floor: 24, light: 30, roof: 0x5a8a3c },
   { name: '바닷가 집', wall: 0xbfd9e6, floor: 40, light: 62, roof: 0x3f6496 },
 ];
+
+// ── 물건 ── 이름, 값, 예쁨은 이 표만 고치면 바뀐다. 규칙은 sim/deco.ts
+// hang: 벽에 거는 것(벽걸이 종류와 벽걸이 등불). look: 가운데 기준 소품 자리(models.json의 props). tint: 소품 색에 곱하는 색. bed: 잠 빠르기, cook: 솥 스프 배수
+export type Sort = 'bed' | 'table' | 'seat' | 'kitchen' | 'light' | 'store' | 'wall' | 'rug' | 'deco';
+export type Part = [prop: string, x: number, y: number, z: number, rot?: number, scale?: number | [number, number, number]];
+export type Item = { name: string; sort: Sort; kind: Kind; w: number; d: number; tier: number; price: number; pretty: number; look?: Part[]; tint?: number; bed?: number; cook?: number; hang?: true };
+const it = (name: string, sort: Sort, kind: Kind, w: number, d: number, tier: number, price: number, pretty: number, more: Partial<Item> = {}): Item => ({ name, sort, kind, w, d, tier, price, pretty, ...(sort === 'wall' ? { hang: true } : {}), ...more });
+const flower = (c: number): Partial<Item> => ({ look: [['Vase_4', 0, 0, 0]], tint: c }); // 꽃 색은 그리는 쪽(props.ts)이 tint로 칠한다
+export const ITEMS = {
+  straw: it('짚 침대', 'bed', 'bed', 2, 3, 1, 0, 1, { bed: 1 }),
+  woodbed: it('나무 침대', 'bed', 'bed', 2, 3, 2, 120, 3, { bed: 1.25, look: [['Bed_Twin2', 0, 0, 0, 0, [0.96, 1, 1.12]]] }),
+  canopy: it('덮개 달린 큰 침대', 'bed', 'bed', 2, 3, 3, 250, 8, { bed: 1.5, look: [['Bed_Twin2', 0, 0, 0, 0, [1, 1.05, 1.12]]] }),
+  smalltable: it('작은 식탁', 'table', 'small', 1, 2, 1, 0, 1),
+  longtable: it('긴 식탁', 'table', 'long', 3, 3, 2, 90, 3),
+  carved: it('조각한 식탁', 'table', 'long', 3, 3, 3, 200, 6, { tint: 0x8a6a55 }),
+  stool: it('등받이 없는 의자', 'seat', 'deco', 1, 1, 1, 10, 1, { look: [['Stool', 0, 0, 0, 0, 1.05]] }),
+  chair: it('의자', 'seat', 'deco', 1, 1, 1, 15, 1, { look: [['Chair_1', 0, 0, 0]] }),
+  bench: it('걸상', 'seat', 'bench', 3, 1, 2, 30, 2),
+  pot: it('솥', 'kitchen', 'pot', 2, 2, 1, 0, 1, { cook: 1 }),
+  hearth: it('장작 화덕', 'kitchen', 'pot', 2, 2, 2, 150, 3, { cook: 1.3 }),
+  kitchen: it('큰 부엌', 'kitchen', 'pot', 2, 2, 3, 250, 6, { cook: 1.6 }),
+  candle: it('촛대', 'light', 'deco', 1, 1, 1, 10, 1, { look: [['Stool', 0, 0, 0, 0, 1.05], ['CandleStick_Triple', 0, 0.62, 0]] }),
+  lantern: it('벽걸이 등불', 'light', 'deco', 1, 1, 2, 25, 2, { hang: true, look: [['Lantern_Wall', 0, 0, 0]] }),
+  crate: it('나무 상자', 'store', 'deco', 1, 1, 1, 15, 1, { look: [['Crate_Wooden', 0, 0, 0, 0, 0.8]] }),
+  chest: it('궤짝', 'store', 'deco', 2, 1, 1, 30, 2, { look: [['Chest_Wood', 0, 0, 0]] }),
+  cabinet: it('찬장', 'store', 'deco', 2, 1, 2, 70, 3, { look: [['Cabinet', 0, 0, 0]] }),
+  bookcase: it('책장', 'store', 'deco', 2, 1, 2, 80, 3, { look: [['Bookcase_2', 0, 0, 0]] }),
+  weapons: it('무기 걸이', 'store', 'deco', 2, 1, 3, 180, 5, { look: [['WeaponStand', 0, 0, 0]] }),
+  pegs: it('옷걸이', 'wall', 'deco', 1, 1, 1, 15, 1, { look: [['Peg_Rack', 0, 0, 0]] }),
+  banner_red: it('빨간 깃발', 'wall', 'deco', 1, 1, 2, 30, 2, { look: [['Banner_1', 0, 0, 0]] }),
+  banner_blue: it('파란 깃발', 'wall', 'deco', 1, 1, 2, 30, 2, { look: [['Banner_2', 0, 0, 0]] }),
+  shield: it('둥근 방패', 'wall', 'deco', 1, 1, 2, 40, 2, { look: [['Shield_Wooden', 0, 0, 0]] }),
+  mat: it('짚 깔개', 'rug', 'deco', 2, 2, 1, 10, 1, { tint: 0xd8bf7a }),
+  rug_red: it('빨간 무늬 양탄자', 'rug', 'deco', 3, 2, 2, 60, 3, { tint: 0xa8423a }),
+  rug_blue: it('파란 무늬 양탄자', 'rug', 'deco', 3, 2, 2, 60, 3, { tint: 0x3d5f8f }),
+  rug_green: it('초록 무늬 양탄자', 'rug', 'deco', 3, 2, 2, 60, 3, { tint: 0x5b7d43 }),
+  bigrug: it('큰 동그란 양탄자', 'rug', 'deco', 4, 4, 3, 150, 6, { tint: 0x8c4a6b }),
+  plant_red: it('빨간 꽃 화분', 'deco', 'deco', 1, 1, 1, 15, 1, flower(0xd8443a)),
+  plant_yellow: it('노란 꽃 화분', 'deco', 'deco', 1, 1, 1, 15, 1, flower(0xf0c43a)),
+  apples: it('사과 통', 'deco', 'deco', 1, 1, 2, 25, 2, { look: [['Barrel_Apples', 0, 0, 0, 0, 0.8]] }),
+  vase: it('꽃병', 'deco', 'deco', 1, 1, 2, 30, 2, { look: [['Vase_4', 0, 0, 0, 0, 1.4]] }),
+} satisfies Record<string, Item>;
+export type ItemId = keyof typeof ITEMS;
+export const isItem = (k: unknown): k is ItemId => typeof k === 'string' && Object.hasOwn(ITEMS, k);
+// 처음 물건 셋. places.ts의 home 가구 bed, pot, small 자리에 차례로 놓인다
+export const FIRST: ItemId[] = ['straw', 'pot', 'smalltable'];
+// 깔개와 벽에 거는 것은 바닥 칸을 막지 않는다
+export const flat = (k: ItemId) => ITEMS[k].sort === 'rug' || !!(ITEMS[k] as Item).hang;
+
+// 벽지와 바닥재. ''는 모양(STYLES)대로
+export type Paint = { name: string; tier: number; price: number; pretty: number; color?: number; hue?: number; light?: number };
+export const WALLS: Record<string, Paint> = {
+  '': { name: '모양대로', tier: 1, price: 0, pretty: 0 },
+  cream: { name: '크림색 벽', tier: 1, price: 40, pretty: 2, color: 0xf1e4c8 },
+  sage: { name: '쑥색 벽', tier: 2, price: 60, pretty: 3, color: 0xa9bc94 },
+  rose: { name: '분홍 벽', tier: 2, price: 60, pretty: 3, color: 0xe2b3ad },
+  stone: { name: '흰 돌벽', tier: 3, price: 120, pretty: 5, color: 0xe8e6e0 },
+};
+export const FLOORS: Record<string, Paint> = {
+  '': { name: '모양대로', tier: 1, price: 0, pretty: 0 },
+  oak: { name: '밝은 참나무', tier: 1, price: 40, pretty: 2, hue: 34, light: 52 },
+  walnut: { name: '짙은 호두나무', tier: 2, price: 80, pretty: 3, hue: 22, light: 26 },
+  tile: { name: '붉은 타일', tier: 3, price: 120, pretty: 5, hue: 12, light: 40 },
+};
