@@ -2,11 +2,11 @@
 // 크게 싸움(feud): 싸운다 → 이튿날 착하거나 느긋한 쪽이 사과하거나, 아니면 서로 피한다. 내가 달랠 수도 있다
 // 붙어 다님(pal): 서로 곁에 가고, 한 사람이 다치면 다른 사람이 국을 들고 간다
 import type { Npc } from '../data/folk';
-import { PLACES, wild } from '../data/places';
+import { wild } from '../data/places';
 import { asleep, beside, stop, travel, walkTo } from './act';
 import { approach, busy, goHide } from './live';
 import { note, voiceOf, type Voice } from './news';
-import { J, bond, has, homeOf, hour, living, log, mate, nameOf, rel, rnd, say, type Id, type Person, type World } from './world';
+import { J, bond, has, homeOf, hour, living, log, mate, nameOf, rel, rnd, say, sizeOf, type Id, type Person, type World } from './world';
 
 export type ArcK = 'feud' | 'pal';
 // fought: 싸운 날, sorry: 사과하러 간다, shun: 서로 피한다, on: 붙어 다닌다, fed: 국까지 갖다줬다, done: 끝났다
@@ -160,7 +160,7 @@ export function pull(w: World, p: Person): Want[] {
 // 피한다: 주점이면 나가고(저녁이면 일찍 집에 들어간다), 마을이면 먼 데로 간다
 function shun(w: World, p: Person, q: Person): boolean {
   if (p.place === 'tavern') { travel(w, p, 'village'); if (hour(w) >= 17) p.steps.push({ k: 'do', run: () => goHide(w, p, 'home') }); return true; }
-  const { w: W, h: H } = PLACES[p.place];
+  const [W, H] = sizeOf(w, p.place); // 숲(아직 안 연 땅)은 빼고 고른다
   const cells: [number, number][] = Array.from({ length: 8 }, () => [Math.floor(rnd(w) * W), Math.floor(rnd(w) * H)]);
   cells.sort((a, b) => Math.hypot(b[0] - q.x, b[1] - q.z) - Math.hypot(a[0] - q.x, a[1] - q.z));
   return cells.some((c) => Math.hypot(c[0] - q.x, c[1] - q.z) > SHY + 2 && walkTo(w, p, c));

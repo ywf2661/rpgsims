@@ -2,12 +2,12 @@
 import { CROPS } from '../data/crops';
 import { CAST, COMERS, type Npc } from '../data/folk';
 import { HOPE, RAISE } from '../data/lines';
-import { DOORS, LOTS } from '../data/places';
+import { DOORS, LOTS, WIDE, type Wide } from '../data/places';
 import { at, find, go, stop, travel, walkTo } from './act';
 import { crops, list } from './farm';
 import { marked } from './event';
 import { FIRE } from '../data/events';
-import { J, fact, has, hour, living, log, me, nameOf, pick, rnd, say, type Furn, type Person, type World } from './world';
+import { J, fact, has, hour, living, log, me, nameOf, opened, opensAt, pick, rnd, say, type Furn, type Person, type World } from './world';
 
 export type Build = 'bakery' | 'smithy' | 'inn';
 export type Built = { k: Build; at: number; open: boolean }; // at: 짓기 시작한 때(t), open: 다 지어 문을 열었다
@@ -106,6 +106,16 @@ export function found(w: World, k: Build): void {
   around(w, 6).slice(0, 2).forEach((p, i) => { p.later = { t: 0.6 + i * 1.6, text: RAISE[p.id as Npc], to: 'me', tone: 1 }; });
   raise(w);
 }
+// 숲을 걷어 낸 땅에 쉼터 벤치를 놓는다. 새로 놓은 땅의 차례를 돌려준다(저장을 열 때도 부른다)
+export function widen(w: World): number[] {
+  const fresh: number[] = [];
+  WIDE.slice(0, opened(w)).forEach((r, i) => {
+    if (w.furn.some((f) => f.id === 950 + i)) return;
+    w.furn.push({ id: 950 + i, place: 'village', kind: 'bench', x: r.bench[0], z: r.bench[1], r: 0, by: [null, null] });
+    fresh.push(i);
+  });
+  return fresh;
+}
 const meeting = (w: World) => !!me(w) && !!w.town.due && w.day >= w.town.due && hour(w) >= OPEN && hour(w) < SHUT;
 // 틱마다: 다 지은 건물을 열고, 모이는 날이면 알리고 묻는다
 export function growTown(w: World): void {
@@ -117,6 +127,11 @@ export function growTown(w: World): void {
     const [name, who] = [SHOP[b.k].name, keeper(w, b.k)];
     log(w, `${J(name, '이', '가')} 문을 열었다. ${J(nameOf(who), '이', '가')} 일을 맡았다.`, ['me'], 1);
     w.note = `${J(name, '이', '가')} 문을 열었어요!`;
+  }
+  for (const i of widen(w)) {
+    log(w, `마을 ${WIDE[i].side} 숲을 걷어 내고 집터를 닦았다.`, ['me'], 1);
+    fact(w, 'wide');
+    w.note = `마을 ${WIDE[i].side}이 넓어졌어요!`;
   }
   const m = me(w);
   if (!m || !meeting(w)) return;
@@ -137,6 +152,8 @@ export function toil(w: World, p: Person): Want[] {
   const want: Want[] = [];
   const h = hour(w);
   if (meeting(w)) want.push([65, '', () => (p.place === 'village' ? huddle(w, p) : travel(w, p, 'village'))]);
+  const r = clearing(w);
+  if (r && p.id !== 'me' && p.place === 'village' && h >= OPEN && h < 18 && w.days[`chop:${p.id}`] !== w.day) want.push([55, 'chop', () => chop(w, p, r)]);
   if (p.id === 'me' || p.place !== 'village' || h < 8 || h >= SHUT) return want;
   for (const f of w.furn.filter((q) => q.kind === 'house')) {
     const b = builtOf(w, f)!;
@@ -148,6 +165,19 @@ export function toil(w: World, p: Person): Want[] {
   const c = CAST[p.id as Npc];
   if (c.worker && !w.town.built.some((b) => b.open && b.k === c.shop)) want.push([34 + rnd(w) * 16, 'fix', () => mend(w, p)]);
   return want;
+}
+// 오늘 고른 건물 몫의 숲. 다음 날 아침에 열린다
+function clearing(w: World): Wide | null {
+  const i = w.town.built.length - 1;
+  const b = w.town.built[i];
+  return b && i < WIDE.length && w.t < opensAt(b.at) && Math.floor(b.at / DAY) === Math.floor(w.t / DAY) ? WIDE[i] : null;
+}
+// 숲 가장자리에서 한 시간 나무를 벤다. 사람마다 자리가 다르다
+function chop(w: World, p: Person, r: Wide): boolean {
+  const [stand, [fx, fz]] = r.chop[Math.max(0, living(w).indexOf(p.id as Npc)) % r.chop.length];
+  if (!walkTo(w, p, stand)) return false;
+  p.steps.push({ k: 'stay', anim: 'use', dur: 60, mins: true, face: { x: fx + 0.5, z: fz + 0.5 }, start: () => fact(w, `chop:${p.id}`) });
+  return true;
 }
 function mend(w: World, p: Person): boolean {
   const [x, z] = DOORS[Math.floor(rnd(w) * DOORS.length)];

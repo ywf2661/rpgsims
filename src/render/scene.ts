@@ -3,7 +3,7 @@ import * as T from 'three';
 import { FOES } from '../data/foes';
 import type { Job } from '../data/hero';
 import { wearOf, type Wear } from '../data/looks';
-import { wild, type PlaceId } from '../data/places';
+import { PLACES, wild, type PlaceId } from '../data/places';
 import { asleep } from '../sim/act';
 import { LINGER, POP } from '../sim/react';
 import { band, hpOf, level, maxHpOf, me, nameOf, pk, sheet, sizeOf, type Face, type Id, type Person, type World } from '../sim/world';
@@ -16,6 +16,7 @@ import { beast, type Beast, type Monsters } from './monsters';
 import { daylight, dusk, homeKey, type Stage } from './props';
 import { buildRoom } from './room';
 import { buildVillage } from './village';
+import { wideKey } from './wilds';
 
 const CAM = new T.Vector3(16, 16.8, 16);
 const ONCE = new Set(['pick', 'hit']); // 한 번만 하는 동작
@@ -453,13 +454,14 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
     draw(w: World, dt: number, run: boolean): void {
       const my = me(w) ?? null;
       const to = my?.place ?? 'village';
-      if ((to === 'home' || to === 'upstairs') && stages[to] && stages[to].key !== homeKey(w)) { // 집을 늘렸거나 모양을 바꿨다
+      const key = to === 'home' || to === 'upstairs' ? homeKey(w) : to === 'village' ? wideKey(w) : undefined;
+      if (key !== undefined && stages[to] && stages[to].key !== key) { // 집을 늘렸거나 모양을 바꿨다. 마을은 숲을 걷어 냈다
         sc.remove(stages[to].root); // ponytail: 가구 모델과 함께 쓰는 재질이라 dispose하지 않는다. 늘리기는 판에 두 번뿐
         delete stages[to];
         if (place === to) place = null;
       }
       if (to !== place) enter(to, w);
-      dims = sizeOf(w, to);
+      dims = to === 'village' ? [PLACES.village.w, sizeOf(w, to)[1]] : sizeOf(w, to); // 마을은 숲 사이 오솔길을 걷는 나를 따라가게 좌우로는 끝까지
       for (const [id, o] of looks) if (!w.people.some((q) => q.id === id)) drop(id, o); // 다른 칸을 열었다
       drawCamera(to, look.target(w), dt);
       drawPeople(w, dt, run);

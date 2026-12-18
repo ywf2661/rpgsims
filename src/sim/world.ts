@@ -6,7 +6,7 @@ import { JOBS, type Hero, type Job, type Stat, type Trait } from '../data/hero';
 import { DEN, FOES, type FoeKind } from '../data/foes';
 import type { Mat } from '../data/mats';
 import { FIRST, ITEMS, TIERS, flat, type ItemId } from '../data/decor';
-import { DOORS, GATE, HOUSES, PLACES, type HouseId, type PlaceId, type Wild } from '../data/places';
+import { DOORS, GATE, HOUSES, PLACES, ROOM, TRAIL, WIDE, type HouseId, type PlaceId, type Wild } from '../data/places';
 import { QUIT, SULK } from '../data/lines';
 import type { Order } from './orders';
 import type { Wish } from './wish';
@@ -272,13 +272,22 @@ export function slot(f: Furn, i: number): { x: number; z: number; dir: number; c
 // 내가 자는 곳: 돌집이면 2층 침실. 내 집의 두 층
 export const bedroom = (w: World): PlaceId => (w.home.tier >= 3 ? 'upstairs' : 'home');
 export const ours = (p: PlaceId) => p === 'home' || p === 'upstairs';
-export const sizeOf = (w: World, p: PlaceId): [number, number] => (p === 'home' ? [TIERS[w.home.tier - 1].w, TIERS[w.home.tier - 1].h] : [PLACES[p].w, PLACES[p].h]);
+// 숲을 걷어 낸 땅이 열리는 때: 그 건물을 고른 다음 날 아침 6시
+export const opensAt = (at: number) => (Math.floor(at / 1440) + 1) * 1440 + 6 * 60;
+// 열린 마을 땅의 수(WIDE). 지은 건물마다 하나씩 차례대로 연다
+export const opened = (w: World) => Math.min(WIDE.length, w.town.built.filter((b) => w.t >= opensAt(b.at)).length);
+export const sizeOf = (w: World, p: PlaceId): [number, number] =>
+  p === 'home' ? [TIERS[w.home.tier - 1].w, TIERS[w.home.tier - 1].h] : p === 'village' ? [...(opened(w) ? WIDE[opened(w) - 1].size : ROOM)] : [PLACES[p].w, PLACES[p].h];
 export function grid(w: World, place: PlaceId): Grid {
   const P = PLACES[place];
   const blocked = new Uint8Array(P.w * P.h);
   const block = (x: number, z: number, a: number, b: number) => { for (let j = z; j < z + b; j++) blocked.fill(1, j * P.w + x, j * P.w + x + a); };
   const [sw, sh] = sizeOf(w, place);
   if (sw < P.w || sh < P.h) { block(sw, 0, P.w - sw, P.h); block(0, sh, sw, P.h - sh); }
+  if (place === 'village') {
+    if (sw <= TRAIL[0]) blocked.fill(0, TRAIL[1] * P.w + TRAIL[0], TRAIL[1] * P.w + TRAIL[0] + TRAIL[2]); // 숲 사이 오솔길
+    for (const r of WIDE.slice(0, opened(w))) block(...r.spot);
+  }
   for (const s of P.solid) block(...s);
   if (place === 'home') for (const s of TIERS[w.home.tier - 1].solid ?? []) block(...s);
   for (const f of w.furn) if (f.place === place && !(f.item && flat(f.item))) block(f.x, f.z, ...size(f));

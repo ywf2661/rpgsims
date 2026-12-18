@@ -58,7 +58,7 @@ test('밀면 그 자리에 머물고 장소 밖으로 나가지 않는다. 내�
   expect(l.target(w)).toEqual({ x: 12, z: 7 });
   l.pan({ x: 10, z: 10 }, 1, 1, 'village'); // 그리기 전에 또 밀어도 이어서 움직인다
   expect(l.target(w)).toEqual({ x: 13, z: 8 });
-  l.pan({ x: 12, z: 7 }, 100, -100, 'village');
+  l.pan({ x: 12, z: 7 }, 100, -100, 'village', [28, 23]); // 열린 땅까지
   expect(l.target(w)).toEqual({ x: 28, z: 0 });
   m.place = 'farm';
   expect([l.target(w), l.away()]).toEqual([m, false]);

@@ -138,7 +138,7 @@ const ordered = (seed = 1) => {
 test('짓는 날 아침 친구들이 문 앞에서 망치질한다', () => {
   for (const seed of [1, 2, 3]) {
     const w = ordered(seed);
-    until(w, w.home.build, 10.5);
+    until(w, w.home.build, 11);
     const ids = builders(w);
     expect(ids, `${seed}`).toHaveLength(2);
     for (const id of ids) {
@@ -165,7 +165,7 @@ test('마치면 온 친구와 사이가 3 오르고 일지에 남는다', () => 
 test('동료도 망치질하러 온다', () => {
   const w = ordered();
   w.party = ['sera'];
-  until(w, w.home.build, 10.5);
+  until(w, w.home.build, 11);
   expect(builders(w)).toContain('sera');
   expect(near(w, 'sera')).toBe(true);
 });

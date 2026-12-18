@@ -1,7 +1,7 @@
 import { settle } from './home';
 import { TIERS } from '../data/decor';
 import { expect, test } from 'vitest';
-import { DOORS, GATE, HOUSES, PLACES } from '../data/places';
+import { DOORS, GATE, HOUSES, PLACES, TRAIL } from '../data/places';
 import { HOMES } from '../data/homes';
 import { KINDS } from '../data/furniture';
 import { beside, near, step, travel } from './act';
@@ -17,7 +17,7 @@ test('모든 자리에 걸어갈 수 있고 가구가 겹치지 않는다', () =
     const g = grid(w, id);
     const here = w.furn.filter((f) => f.place === id);
     const cells = here.reduce((n, f) => n + size(f)[0] * size(f)[1], 0) + [...P.solid, ...(id === 'home' ? TIERS[tier - 1].solid ?? [] : [])].reduce((n, [, , a, b]) => n + a * b, 0) + // 돌집은 계단 칸도
-       P.w * P.h - sizeOf(w, id)[0] * sizeOf(w, id)[1]; // 내 집은 지금 단계 밖도 막힌다
+       P.w * P.h - sizeOf(w, id)[0] * sizeOf(w, id)[1] - (id === 'village' ? TRAIL[2] : 0); // 내 집은 지금 단계 밖, 마을은 숲이 막힌다(오솔길은 빼고)
     expect(g.blocked.reduce((a, b) => a + b, 0)).toBe(cells); // 겹치면 모자란다
     const must = [...here.flatMap((f) => f.by.map((_, i) => slot(f, i).cell)), ...P.exits.filter((e) => (e.tier ?? 0) <= tier).map((e) => e.cell), ...(id === 'village' ? [...DOORS, GATE] : []), ...(id in HOMES ? Object.values(HOMES[id as keyof typeof HOMES].spots).map((s) => s.cell) : [])];
     for (const c of must) expect(findPath(g, P.exits[0].cell, c), `${id} ${tier} ${c}`).not.toBeNull();

@@ -8,6 +8,7 @@ import { burnt, phase } from '../sim/town';
 import { pad } from './meadow';
 import { DEEP, LOOK, frame, goods, pile, stakes } from './shop';
 import { box, buildFurniture, canvas, color, daylight, homeKey, tintGlass, woods, type Stage } from './props';
+import { buildWilds, paths, wideKey } from './wilds';
 
 const { w: W, h: H, solid, exits } = PLACES.village;
 const WEST = exits.find((e) => e.to === 'farm')!.cell[1];
@@ -42,6 +43,7 @@ export function buildVillage(m: Models, w: World): Stage {
       ...DOORS.map(([x, z]): [number[][], number] => [[[x, z], [x, 6], [x - 1, 10]], 1.3]),
       [[[18, 10], [18.5, 13.5], [26, 14]], 1.4],
       [[[10, 17], [15.6, 20.8], [26, 21.4]], 1.3], // 새 건물 앞길
+      ...paths(w), // 숲을 걷어 낸 땅
     ];
     g.lineCap = g.lineJoin = 'round';
     // 테두리를 먼저 다 긋고 그 위에 길을 덮어야 갈림길이 깨끗하다
@@ -383,7 +385,7 @@ export function buildVillage(m: Models, w: World): Stage {
     });
     flames.forEach((o, i) => { o.visible = big; o.scale.set(1, 0.8 + Math.abs(Math.sin(blaze * 7 + i * 1.9)) * 0.8, 1); });
   }
-  // 나무와 덤불은 마을 밖에만 둔다. 앞쪽은 시야를 가리지 않게 낮은 덤불만
+  // 나무와 덤불은 마을 밖에만 둔다. 앞쪽은 시야를 가리지 않게 낮은 덤불만. 아직 안 연 땅의 숲은 wilds.ts
   const { r, blob, tree } = woods(root, 9);
   for (let i = -3; i < W + 8; i += 2.3) { tree(i + r(), -1.8 - r()); tree(i + r() * 2, -4.6 - r() * 2); }
   for (let i = 1; i < H + 8; i += 2.3) if (Math.abs(i - WEST) > 1.8) { tree(-1.8 - r(), i + r()); tree(-4.6 - r() * 2, i + r() * 2); }
@@ -401,8 +403,9 @@ export function buildVillage(m: Models, w: World): Stage {
   for (const z of [WEST - 1, WEST + 2]) box(0.3, 1.5, 0.3, -0.5, 0.75, z, timber, field);
   field.add(m.prop('FarmCrate_Carrot', -0.6, 0, WEST + 2.7, 0.3, 0.8), pad(-1, WEST + 0.5));
   root.add(field);
-  root.add(m.prop('Prop_WoodenFence_Single', 20.5, 0, 11.9), m.prop('Prop_WoodenFence_Extension1', 22.5, 0, 11.9), m.prop('Prop_WoodenFence_Extension1', 24.5, 0, 11.9), m.prop('Prop_Wagon', 30.6, 0, 14.5, 2.6, 0.8));
+  root.add(m.prop('Prop_WoodenFence_Single', 20.5, 0, 11.9), m.prop('Prop_WoodenFence_Extension1', 22.5, 0, 11.9), m.prop('Prop_WoodenFence_Extension1', 24.5, 0, 11.9));
   buildFurniture(m, root, w.furn, 'village');
+  buildWilds(w, root);
   const lamp = new T.PointLight(0xffc070, 0, 14, 1.3);
   lamp.position.set(14.5, 3, 11);
   const inn = new T.PointLight(0xffa850, 0, 9, 1.4);
@@ -411,6 +414,7 @@ export function buildVillage(m: Models, w: World): Stage {
 
   return {
     root,
+    key: wideKey(w),
     update(w, me, dt) {
       const night = 1 - daylight(w);
       lamp.intensity = night * 24;

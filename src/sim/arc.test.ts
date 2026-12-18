@@ -60,10 +60,12 @@ test('이튿날 착하거나 느긋한 쪽이 먼저 찾아가 사과하면 풀�
 });
 test('둘 다 사과할 사람이 아니면 이튿날부터 서로 피한다', () => {
   let far = 0;
-  for (let seed = 1; seed <= 6; seed++) { // 곁에 세우고 4초 뒤 5칸 넘게 떨어졌나. 서른 번에 스무 번 남짓이고, 사이가 보통이면 열네 번쯤이다
+  for (let seed = 1; seed <= 6; seed++) { // 곁에 세우고 4초 뒤 5칸 넘게 떨어졌나. 서른 번에 스물네 번쯤이고, 사이가 보통이면 열네 번쯤이다
     const w = two('dorga', 'azel', -40, 'tavern', 18, seed);
     run(w, 1);
     nextDay(w, 9);
+    alone(w); // 모험이나 대왕슬라임을 잡으러 어귀로 걷는 사람은 피하는 것과 상관없이 멀어진다
+    w.wish = {};
     expect(texts(w)).toContain('도르가와 아젤은 서로 피한다.');
     expect(arcOf(w, 'feud', 'dorga', 'azel')?.step).toBe('shun');
     for (let i = 0; i < 5; i++) {
@@ -91,9 +93,10 @@ test('싸운 둘 가운데 한 사람과 내가 친구면 달래서 화해시킬
   w.rel[pk('me', 'azel')] = 30;
   expect(c()?.why).toBeNull();
   expect(order(w, c()!.order)).toBeNull();
-  run(w, 12);
+  for (let i = 0; i < 120 && !texts(w).includes('내 말에 도르가와 아젤이 화해했다.'); i++) run(w, 0.1);
   expect(texts(w)).toContain('내 말에 도르가와 아젤이 화해했다.');
-  expect(rel(w, 'dorga', 'azel')).toBeGreaterThanOrEqual(-12);
+  expect(rel(w, 'dorga', 'azel')).toBeGreaterThanOrEqual(-12); // 화해한 때. 그 뒤로 말을 섞다 틀어질 수는 있다
+  run(w, 12);
   expect(w.news.some((n) => n.k === 'calm' && n.a === 'me')).toBe(true);
   expect(arcOf(w, 'feud', 'dorga', 'azel')?.step).toBe('done');
   expect(choices(w, { p: az }).some((x) => x.order.k === 'deal' && x.order.d === 'soothe')).toBe(false);
