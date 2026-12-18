@@ -3,7 +3,7 @@ import type { Voice } from './folk';
 import type { Trait } from './hero';
 
 // 드문 것부터: 사람 > 마을 > 곳 > 때 > 몸. 이 차례로 먼저 고른다. 곳부터는 가끔만 한다(scene.ts의 COMMON)
-export const SCENES = ['friend', 'delve', 'hurt', 'dry', 'slime', 'fire', 'theft', 'fixed', 'built', 'grew', 'came', 'field', 'meal', 'out', 'morning', 'dusk', 'late', 'hungry', 'sleepy'] as const;
+export const SCENES = ['friend', 'delve', 'hurt', 'dry', 'slime', 'fire', 'theft', 'fixed', 'built', 'grew', 'came', 'guest', 'field', 'meal', 'out', 'morning', 'dusk', 'late', 'hungry', 'sleepy'] as const;
 export type Scene = (typeof SCENES)[number];
 // 궂은 일: 듣는 사람이 안타까워한다
 export const SAD_SCENES: Scene[] = ['hurt', 'dry', 'slime', 'fire', 'theft'];
@@ -24,6 +24,8 @@ export const SCENE: Record<Scene, Record<Voice, string[]>> = {
   grew: { ban: ['마을이 커졌어!', '마을이 점점 커지네'], yo: ['마을이 많이 커졌어요', '마을이 좋아졌어요'], old: ['마을이 몰라보게 컸구먼', '이리 커질 줄 몰랐네'] },
   // 새 사람이 마을에 온 날, 이웃끼리
   came: { ban: ['새 얼굴이 보이던데', '마을에 사람이 늘었네'], yo: ['새로 오신 분이 있대요', '마을이 더 북적해졌어요'], old: ['새 식구가 왔구먼', '마을에 사람이 느는구먼'] },
+  // 남의 집에 놀러 갔을 때
+  guest: { ban: ['집이 아늑하네', '여기 오면 마음이 편해'], yo: ['집이 참 아늑해요', '불러 줘서 고마워요'], old: ['집이 아늑하구먼', '불러 줘서 고맙네'] },
   field: { ban: ['흙냄새 좋다', '밭일도 꽤 할 만하네'], yo: ['싹이 잘 자라고 있어요', '흙이 보드랍네요'], old: ['흙을 만지면 편하다네', '올해 농사는 잘되겠구먼'] },
   meal: { ban: ['여기 고기가 최고야', '밥은 역시 여기서지'], yo: ['여기 스프가 맛있어요', '따뜻한 밥이 좋네요'], old: ['여기 음식은 늘 맛있네', '천천히 씹어야 한다네'] },
   out: { ban: ['여긴 바람이 세네', '괴물 냄새가 나는데'], yo: ['여긴 마을보다 넓네요', '발밑을 조심해야겠어요'], old: ['바깥바람이 매섭구먼', '멀리 오니 숨이 차네'] },

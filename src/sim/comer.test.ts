@@ -19,7 +19,7 @@ const bram = (w: World) => w.people.find((p) => p.id === 'bram');
 
 test('새 사람은 오기 전에는 마을에 없다', () => {
   const w = createWorld(3, hero);
-  until(w, 3, 8.9);
+  until(w, 2, 23.9); // 사흘째 아침에는 내가 초원에 나가며 시간을 건너뛰어 9시를 넘길 수 있다
   expect(bram(w)).toBeUndefined();
   expect(living(w)).toEqual(FOLK);
 });

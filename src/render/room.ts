@@ -1,6 +1,7 @@
-// 실내(내 집, 주점): 두 벽과 바닥만 있는 인형의 집
+// 실내(내 집, 주점, 마을 사람의 집): 두 벽과 바닥만 있는 인형의 집. 마을 사람의 집 꾸밈은 homes.ts
 import * as T from 'three';
-import { PLACES } from '../data/places';
+import { PLACES, isHouse, type HouseId } from '../data/places';
+import { HOMES } from '../data/homes';
 import { center, type World } from '../sim/world';
 import type { Models } from './models';
 import { box, buildFurniture, canvas, color, daylight, flicker, tintGlass, windowAt, type Stage } from './props';
@@ -11,9 +12,9 @@ const LOOK = {
   tavern: { wall: 0xf0cdae, floor: 22, windows: [[2.5, 0], [7.2, 0]], side: [1.6, 6.2] },
 };
 
-export function buildRoom(m: Models, w: World, place: 'home' | 'tavern'): Stage {
+export function buildRoom(m: Models, w: World, place: 'home' | 'tavern' | HouseId): Stage {
   const { w: W, h: H, exits: [exit] } = PLACES[place];
-  const look = LOOK[place];
+  const look = isHouse(place) ? { ...HOMES[place], windows: HOMES[place].windows.map((x) => [x, 0]) } : LOOK[place];
   const root = new T.Group();
   const wood = color(0x6b4029);
   const dark = color(0x4f2d1f);
@@ -75,6 +76,12 @@ export function buildRoom(m: Models, w: World, place: 'home' | 'tavern'): Stage 
     rug.position.set(5, 0.012, 4.5);
     rug.receiveShadow = true;
     root.add(rug, p('Banner_1', 4.9, 2.35, 0.2, 0, 0.75), p('Shelf_Small_Bottles', 0.05, 1.75, 3.9, Math.PI / 2), p('Lantern_Wall', 9.4, 1.5, 0.05, 0, 0.8), p('Lantern_Wall', 0.05, 1.4, 4.9, Math.PI / 2, 0.8));
+  } else if (isHouse(place)) {
+    const cloth = color(0x7f8a5a);
+    for (const [name, x, y, z, r, s] of HOMES[place].deco) {
+      if (name !== 'mat') { root.add(p(name, x, y, z, r, s)); continue; }
+      box(0.95, 0.05, 0.95, x, 0.026, z, cloth, root).castShadow = false; // 깔개
+    }
   } else {
     root.add(p('Chest_Wood', 0.75, 0, 5.9, Math.PI / 2, 0.8), p('Peg_Rack', 4.8, 1.8, 0.05), p('Shelf_Small_Bottles', 0.05, 1.75, 2.8, Math.PI / 2), p('Book_Stack_1', 0.4, 0, 6.6, 0.4, 1.2));
   }

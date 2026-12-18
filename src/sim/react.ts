@@ -1,7 +1,7 @@
 // 반응: 내가 사람에게 하는 일을 시도 → 뜸 → 터짐 → 여운으로 흘리고, 결과를 넷으로 가른다
 import { CAST, type Npc } from '../data/folk';
 import { FEEL, MOODS, REACT } from '../data/lines';
-import { at } from './act';
+import { asleep, at } from './act';
 import { feudOf } from './arc';
 import { note } from './news';
 import { findPath } from './path';
@@ -18,6 +18,7 @@ export const WAIT = { talk: 0.75, rest: 1.5 }; // ② 뜸
 export const POP = 2.5; // ③ 터짐
 export const LINGER = 2.25; // ④ 여운
 const FAR = '멀리 가 버렸어요.';
+export const ASLEEP = '자고 있어요.';
 const EMO: Record<Try, string> = { talk: '😆', gift: '😍', meal: '😋', ask: '🤩', argue: '🤗' };
 const emoji = (k: Try, t: Tier) => (t === 'best' ? EMO[k] : t === 'good' ? '😊' : t === 'flat' ? '😐' : k === 'argue' ? '😠' : '😒');
 const plusOf = (d: number) => Math.sign(d) * (!d ? 0 : Math.abs(d) < 5 ? 1 : Math.abs(d) < 10 ? 2 : 3);
@@ -91,7 +92,7 @@ export function scene(w: World, m: Person, q: Person, k: Try, land: () => { t: T
   const held = q.steps[0];
   q.later = { t: TRY, text: '…', to: m.id, tone: 0 };
   m.steps = [{ k: 'stay', anim: 'talk', dur: wait, face: q }, { k: 'do', run() {
-    if (q.hidden || q.place !== m.place) { if (q.later?.text === '…') q.later = null; if (w.busy) w.note = FAR; return; }
+    if (q.hidden || q.place !== m.place || asleep(q)) { if (q.later?.text === '…') q.later = null; if (w.busy) w.note = asleep(q) ? ASLEEP : FAR; return; }
     const after: Person['steps'][number] = { k: 'stay', anim: 'idle', dur: POP, face: q };
     m.steps.push(after);
     if (hold && q.steps[0] === held) q.steps.shift();

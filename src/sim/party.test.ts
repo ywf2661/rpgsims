@@ -4,7 +4,7 @@ import type { Npc } from '../data/folk';
 import { DRAFT, type Hero } from '../data/hero';
 import type { PlaceId } from '../data/places';
 import { decode, encode } from '../save';
-import { stop } from './act';
+import { asleep, stop } from './act';
 import { away } from './live';
 import { choices, order, type Deal } from './orders';
 import { run, until } from './testkit';
@@ -147,8 +147,8 @@ test('밤에는 자기 집에서 자고, 내가 집에 있으면 마을에서 �
   order(w, { k: 'go', to: 'home' });
   for (let i = 0; i < 300 && m.place !== 'home'; i++) run(w, 0.1); // 집에 닿은 때(놔두면 곧 다시 나갈 수 있다)
   expect([m.place, q.place]).toEqual(['home', 'village']);
-  until(w, 3, 1);
-  expect(q.hidden).toBe('home');
+  until(w, 3, 4);
+  expect([q.place, asleep(q)]).toEqual(['house1', true]);
 });
 test('동료도 배가 고프면 밥을 먹는다', () => {
   const { w, q } = meet('dorga');

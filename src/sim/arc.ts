@@ -3,7 +3,7 @@
 // 붙어 다님(pal): 서로 곁에 가고, 한 사람이 다치면 다른 사람이 국을 들고 간다
 import type { Npc } from '../data/folk';
 import { PLACES, wild } from '../data/places';
-import { beside, stop, travel, walkTo } from './act';
+import { asleep, beside, stop, travel, walkTo } from './act';
 import { approach, busy, goHide } from './live';
 import { note, voiceOf, type Voice } from './news';
 import { J, bond, has, homeOf, hour, living, log, mate, nameOf, rel, rnd, say, type Id, type Person, type World } from './world';
@@ -141,7 +141,7 @@ export function pull(w: World, p: Person): Want[] {
   for (const x of w.arcs) {
     if (x.a !== id && x.b !== id) continue;
     const q = by(w, other(x, id));
-    if (q.hidden || wild(q.place)) continue;
+    if (q.hidden || asleep(q) || wild(q.place)) continue; // 자는 사람은 찾아가지 않는다
     const same = q.place === p.place;
     if (x.k === 'feud' && x.step === 'sorry' && (has(w, p, 'kind') || has(w, p, 'easy'))) {
       if (!same) want.push([40, '', () => travel(w, p, q.place)]);

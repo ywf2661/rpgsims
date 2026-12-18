@@ -1,7 +1,7 @@
 // 바람: 마을 사람마다 지금 원하는 것 하나. 아침에 생기고, 며칠에 걸쳐 스스로 좇고, 이루면 소식이 된다
 import { CAST, type Npc } from '../data/folk';
 import { wild } from '../data/places';
-import { find, go, stop, travel, walkTo } from './act';
+import { asleep, find, go, stop, travel, walkTo } from './act';
 import { approach, busy, canWork, chat, metLately, work } from './live';
 import { note } from './news';
 import { offToday } from './errand';
@@ -69,7 +69,7 @@ export function drive(w: World, p: Person): Want[] {
   }
   if (h.k === 'slay') return [];
   const q = w.people.find((x) => x.id === h.to)!;
-  if (q.hidden || wild(q.place) || q.place === 'home') return [];
+  if (q.hidden || asleep(q) || wild(q.place) || q.place === 'home') return [];
   if (q.place !== p.place) return [[22, '', () => travel(w, p, q.place)]];
   if (busy(q) || metLately(w, p, q)) return [];
   return [[50, 'chat', () => approach(w, p, q, () => chat(w, p, q, h.k === 'mend' ? 10 : 6))]]; // 화해하려면 먼저 숙이고 들어간다

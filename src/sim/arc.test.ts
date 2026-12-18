@@ -4,7 +4,7 @@ import type { Npc } from '../data/folk';
 import { DRAFT } from '../data/hero';
 import type { PlaceId } from '../data/places';
 import { decode, encode } from '../save';
-import { stop } from './act';
+import { asleep, stop } from './act';
 import { LINES, arcOf } from './arc';
 import { choices, order } from './orders';
 import { alone, reply, run, settled, until } from './testkit';
@@ -59,20 +59,22 @@ test('이튿날 착하거나 느긋한 쪽이 먼저 찾아가 사과하면 풀�
   expect(n).toBeGreaterThanOrEqual(6);
 });
 test('둘 다 사과할 사람이 아니면 이튿날부터 서로 피한다', () => {
-  const w = two('dorga', 'azel', -40);
-  run(w, 1);
-  nextDay(w, 9);
-  expect(texts(w)).toContain('도르가와 아젤은 서로 피한다.');
-  expect(arcOf(w, 'feud', 'dorga', 'azel')?.step).toBe('shun');
   let far = 0;
-  for (let i = 0; i < 5; i++) {
-    put(w, at(w, 'dorga'), 'village', 12, 10);
-    put(w, at(w, 'azel'), 'village', 15, 10);
-    run(w, 25);
-    const [p, q] = [at(w, 'dorga'), at(w, 'azel')];
-    if (p.place !== q.place || Math.hypot(p.x - q.x, p.z - q.z) > 8) far++;
+  for (let seed = 1; seed <= 6; seed++) { // 곁에 세우고 4초 뒤 5칸 넘게 떨어졌나. 서른 번에 스무 번 남짓이고, 사이가 보통이면 열네 번쯤이다
+    const w = two('dorga', 'azel', -40, 'tavern', 18, seed);
+    run(w, 1);
+    nextDay(w, 9);
+    expect(texts(w)).toContain('도르가와 아젤은 서로 피한다.');
+    expect(arcOf(w, 'feud', 'dorga', 'azel')?.step).toBe('shun');
+    for (let i = 0; i < 5; i++) {
+      put(w, at(w, 'dorga'), 'village', 12, 10);
+      put(w, at(w, 'azel'), 'village', 15, 10);
+      run(w, 4);
+      const [p, q] = [at(w, 'dorga'), at(w, 'azel')];
+      if (p.place !== q.place || Math.hypot(p.x - q.x, p.z - q.z) > 5) far++;
+    }
   }
-  expect(far).toBeGreaterThanOrEqual(4);
+  expect(far).toBeGreaterThanOrEqual(19);
 });
 test('싸운 둘 가운데 한 사람과 내가 친구면 달래서 화해시킬 수 있다', () => {
   const w = two('dorga', 'azel', -40, 'village', 12);
@@ -116,7 +118,7 @@ test('아주 친한 둘은 붙어 다니고 일지에 남는다', () => {
       put(w, q, 'village', 22, 16);
       for (let i = 0; i < 2400; i++) {
         run(w, 0.1);
-        if (p.hidden || q.hidden) continue;
+        if (p.hidden || q.hidden || asleep(p) || asleep(q)) continue; // 깨어 있는 동안만 센다
         n++;
         if (p.place === q.place && Math.hypot(p.x - q.x, p.z - q.z) < 5) k++;
       }

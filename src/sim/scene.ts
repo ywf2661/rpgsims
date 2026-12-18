@@ -1,12 +1,12 @@
 // 상황 대사: 지금 맞는 상황이 있으면 그 말을 먼저 한다. 같은 사람이 같은 상황의 말은 하루에 한 번
 import { VOICE, type Npc } from '../data/folk';
 import { TRAITS, type Trait } from '../data/hero';
-import { wild } from '../data/places';
+import { isHouse, wild } from '../data/places';
 import { FRIEND_REPLY, SAD_SCENES, SCENE, SCENES, TRAIT_SCENE, type Scene } from '../data/scenes';
 import { EVK } from './event';
 import { HUNGRY, TIRED } from './live';
 import { LINES, voiceOf } from './news';
-import { fact, has, hour, pick, rnd, type Person, type World } from './world';
+import { fact, has, hour, houseOf, pick, rnd, type Person, type World } from './world';
 
 // 흔한 상황(곳, 때, 몸)은 사람마다 하루 한 번, 이만큼의 확률로 끼어든다. 늘 끼어들면 자기 말보다 많아진다
 export const COMMON = 1 / 3;
@@ -23,6 +23,7 @@ export function scenes(w: World, p: Person, q: Person): Scene[] {
     hurt: q.id !== 'me' && !!w.hurt,
     dry: evToday(w, 'dry'), slime: evToday(w, 'slime'), fire: evToday(w, 'fire'), theft: evToday(w, 'theft'),
     fixed: today(w, 'fixed'), built: today(w, 'built'), grew: today(w, 'grew'), came: today(w, 'came') && w.came[p.id as Npc] !== w.day,
+    guest: isHouse(p.place) && houseOf(p.id) !== p.place,
     field: p.place === 'farm', meal: p.place === 'tavern', out: wild(p.place),
     morning: h < 10, dusk: h >= 17 && h < 20, late: h >= 21,
     hungry: p.food < HUNGRY, sleepy: p.sleep < TIRED,
