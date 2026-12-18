@@ -39,7 +39,7 @@ test('모자란 것을 줄마다 알려 준다', () => {
   w.gold = 640;
   w.mats = { scrap: 9 };
   expect(lacks(w)).toEqual([
-    { text: '북적이는 마을이 되면', ok: false },
+    { text: '북적이는 마을 되기', ok: false },
     { text: '은화 640/1000닢', ok: false },
     { text: '낡은 쇠붙이 9/15개', ok: false },
     { text: '친구 0/2명', ok: false },

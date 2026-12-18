@@ -21,7 +21,7 @@ export function lacks(w: World): Lack[] | null {
   const mats = Object.entries(c.mats) as [Mat, number][];
   const pals = friendsOf(w).length;
   return [
-    { text: `${J(STAGE[c.stage], '이', '가')} 되면`, ok: w.town.stage >= c.stage },
+    { text: `${STAGE[c.stage]} 되기`, ok: w.town.stage >= c.stage },
     { text: `은화 ${w.gold}/${c.gold}닢`, ok: w.gold >= c.gold },
     ...mats.map(([k, n]) => ({ text: `${MATS[k].name} ${w.mats[k] ?? 0}/${n}${MATS[k].unit}`, ok: (w.mats[k] ?? 0) >= n })),
     { text: `친구 ${pals}/${c.hands}명`, ok: pals >= c.hands },
