@@ -22,7 +22,7 @@ export function scenes(w: World, p: Person, q: Person): Scene[] {
     delve: today(w, `delve:${p.id}`),
     hurt: q.id !== 'me' && !!w.hurt,
     dry: evToday(w, 'dry'), slime: evToday(w, 'slime'), fire: evToday(w, 'fire'), theft: evToday(w, 'theft'),
-    fixed: today(w, 'fixed'), built: today(w, 'built'), grew: today(w, 'grew'), came: today(w, 'came') && w.came[p.id as Npc] !== w.day,
+    fixed: today(w, 'fixed'), built: today(w, 'built'), grew: today(w, 'grew'), wide: today(w, 'wide'), came: today(w, 'came') && w.came[p.id as Npc] !== w.day,
     guest: isHouse(p.place) && houseOf(p.id) !== p.place,
     field: p.place === 'farm', meal: p.place === 'tavern', out: wild(p.place),
     morning: h < 10, dusk: h >= 17 && h < 20, late: h >= 21,

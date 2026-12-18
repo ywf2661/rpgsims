@@ -11,7 +11,7 @@ import { PLACES, type PlaceId } from './data/places';
 import { at } from './sim/act';
 import { LUNCHES, POTIONS, WEAR } from './sim/kit';
 import { newFarm, type Farm } from './sim/farm';
-import { NEED, SHOP, newTown, raise, type Town } from './sim/town';
+import { NEED, SHOP, newTown, raise, widen, type Town } from './sim/town';
 import { KINDS, NEWS_MAX, type News, type NewsK } from './sim/news';
 import { WISHES, type Wish, type WishK } from './sim/wish';
 import { ARCS, STEPS, type Arc, type ArcK, type Step } from './sim/arc';
@@ -161,6 +161,7 @@ export function decode(raw: string): World | null {
   w.hp = hp ?? maxHp(w);
   spawn(w);
   raise(w);
+  widen(w); // 숲을 걷어 낸 땅의 쉼터
   const people: Person[] = [];
   for (const p of d.people) {
     if (!obj(p) || !isId(p.id) || people.some((q) => q.id === p.id) || !Object.hasOwn(PLACES, String(p.place)) || !['', 'home', 'away'].includes(p.hidden as string) || (p.id === 'me' && p.hidden)) return null;
