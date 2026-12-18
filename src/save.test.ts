@@ -51,7 +51,7 @@ test.each([
   ['손댄 캐릭터', bent((d) => { d.hero.silver = 9999; })], ['캐릭터 없음', bent((d) => { d.hero = null; })],
   ['은화가 음수', bent((d) => { d.gold = -1; })], ['은화가 글', bent((d) => { d.gold = 'x'; })], ['은화가 소수', bent((d) => { d.gold = 1.5; })],
   ['한 명 모자람', bent((d) => { d.people.pop(); })], ['같은 사람 둘', bent((d) => { d.people[1] = d.people[0]; })], ['모르는 사람', bent((d) => { d.people[0].id = 'toString'; })],
-  ['모르는 장소', bent((d) => { d.people[0].place = 'moon'; })], ['장소 밖', bent((d) => { d.people[0].x = 1e9; })], ['내가 사라짐', bent((d) => { d.people[6].hidden = 'home'; })],
+  ['모르는 장소', bent((d) => { d.people[0].place = 'moon'; })], ['장소 밖', bent((d) => { d.people[0].x = 1e9; })], ['내가 사라짐', bent((d) => { d.people.find((p: { id: string }) => p.id === 'me').hidden = 'home'; })],
   ['욕구가 범위 밖', bent((d) => { d.people[0].food = 999; })], ['모르는 사이', bent((d) => { d.rel['fin-ghost'] = 3; })], ['사이가 범위 밖', bent((d) => { d.rel['azel-fin'] = 500; })],
   ['일지가 글이 아님', bent((d) => { d.log[0].text = { a: 1 }; })], ['날짜와 시각이 안 맞음', bent((d) => { d.day = 50; })],
 ])('이상한 저장은 null: %s', (_, raw) => expect(decode(raw)).toBeNull());

@@ -11,6 +11,7 @@ import { check, dare, drive, earn, hope } from './wish';
 import { arcs, pull } from './arc';
 import { cheer, greet } from './react';
 import { chestLeft, feud, peek } from './den';
+import { arrive, welcome } from './comer';
 import { tend } from './farm';
 import { stock } from './kit';
 import { broach, excuse, offToday } from './errand';
@@ -414,7 +415,8 @@ export function tick(w: World): void {
     if (!p.steps.length && !(p.id === 'me' && next(w, p))) decide(w, p);
     step(p, min);
   }
-  if (my) { peek(w, my); feud(w, my); meet(w, my); sickbed(w, my); }
+  arrive(w);
+  if (my) { peek(w, my); feud(w, my); meet(w, my); sickbed(w, my); if (!w.ask) welcome(w, my); }
   growTown(w);
   stir(w);
   check(w);

@@ -5,11 +5,11 @@ import { DRAFT } from '../data/hero';
 import { decode, encode } from '../save';
 import { stop } from './act';
 import { choices, order, type Order } from './orders';
-import { alone, run, until, watch } from './testkit';
+import { alone, run, settled, until, watch } from './testkit';
 import { createWorld, me, type World } from './world';
 
 const DAY = 1440;
-const fresh = (seed = 1) => { const w = createWorld(seed, { ...DRAFT, name: '나린', traits: ['brave', 'kind'], silver: 200 }); w.t = 600; return alone(w); };
+const fresh = (seed = 1) => { const w = createWorld(seed, { ...DRAFT, name: '나린', traits: ['brave', 'kind'], silver: 200 }); w.t = 600; return settled(alone(w)); };
 
 test('처음에는 한 뙈기가 비어 있고, 심고 거둔 것은 저장해도 그대로다', () => {
   const w = fresh();

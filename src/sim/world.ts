@@ -54,7 +54,7 @@ export type Side = { foe: number | null; pick: boolean; cd: number; lag: number;
 // own: 시키지 않았는데 스스로 나선 싸움인가, wall: 막아서는 동안, won: 잡은 괴물, got: 주운 은화
 // cover: 내가 대신 막아 주는 동료, hold: 버티라고 한 동료
 export type Fight = { side: Partial<Record<Id, Side>>; own: boolean; guard: number; cool: number; wall: number; won: FoeKind[]; got: number; cover: Npc | null; hold: Npc | null };
-export type Ask = 'chest' | 'lair' | 'share' | 'quarrel' | 'meet' | 'build' | 'errand' | 'event' | 'thief'; // 보물 상자 앞, 던전 주인의 방 앞, 돌아와서 은화 나누기, 동료끼리 다툼, 바깥에서 다른 일행을 만남, 마을에 무엇을 지을지, 동료가 빠지고 싶어 함, 뜻밖의 일, 잡은 도둑이 마을 사람
+export type Ask = 'chest' | 'lair' | 'share' | 'quarrel' | 'meet' | 'build' | 'errand' | 'event' | 'thief' | 'welcome'; // 보물 상자 앞, 던전 주인의 방 앞, 돌아와서 은화 나누기, 동료끼리 다툼, 바깥에서 다른 일행을 만남, 마을에 무엇을 지을지, 동료가 빠지고 싶어 함, 뜻밖의 일, 잡은 도둑이 마을 사람, 새 사람 맞이하기
 // 동료가 된 적 있는 마을 사람의 싸움 기록. hurt: 다 나을 때(t), 0이면 멀쩡하다. soup: 내가 국을 가져다준 다침(hurt)
 export type Mate = { lv: number; xp: number; hp: number; hurt: number; soup?: number; weapon?: number; armor?: number; worn?: Worn; errand?: Errand }; // weapon, armor: 내가 사 준 장비 단계(0~2), worn: 닳은 칸, errand: 가장 최근의 사정
 // 동료의 사정: day에 생겼고, due 아직 말 안 함, off 그날 빠짐, kept 붙잡혀 함께 감
