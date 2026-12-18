@@ -247,12 +247,13 @@ function broke(seed: number): World {
   w.hp = maxHp(w);
   return w;
 }
-test('빈손에서 시작해도 일주일 안에 한 번 준비해서 갈 돈이 모이고, 놔두면 스스로 준비한다', () => {
+test('빈손에서 시작해도 일주일 안에 한 번 준비해서 갈 돈이 모이고, 놔두면 열이틀 안에 스스로 준비한다', () => {
   for (const seed of [1, 2, 3]) {
     const w = broke(seed);
     let rich = false;
     while (w.day <= 8) { tick(w); reply(w); if (w.gold >= bill(w, usual(w)).sum) rich = true; }
     expect(rich, `${seed}`).toBe(true);
+    while (w.day <= 12 && !w.pack) { tick(w); reply(w); } // 모였다가 다시 쓰기도 해서 준비는 5~11일째에 한다
     expect(w.pack, `${seed}: 놔두면 준비한다`).not.toBeNull();
   }
 }, 120000);

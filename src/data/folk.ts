@@ -12,7 +12,7 @@ export const VOICE: Record<Npc, Voice> = { dorga: 'ban', fin: 'ban', miren: 'yo'
 export type Sheet = { name: string; job: Job; color: Color; traits: Trait[]; stats: Record<Stat, number> };
 // 새 사람만: 정해 둔 겉모습, 소품 꾸러미(tools/kits.py), 종족, 싸우지 않고 마을 일을 하나(worker), 맡는 가게, 알림에 붙는 한 줄(title), 자기소개(intro)
 export type Look = { outfit: Job; color: Color | null; hair: Hair; hairColor: number; skin: number };
-export type Comer = { look: Look; kit: string; race?: 'dwarf'; worker?: true; shop?: 'bakery' | 'smithy' | 'inn'; title: string; intro: string };
+export type Comer = { look: Look; kit: string; race?: 'dwarf' | 'elf' | 'halfling'; worker?: true; shop?: 'bakery' | 'smithy' | 'inn'; title: string; intro: string };
 export const CAST: Record<Npc, Sheet & { likes: Trait; hates: Trait } & Partial<Comer>> = {
   dorga: { name: '도르가', job: 'warrior', color: 0, traits: ['brave', 'hot'], likes: 'brave', hates: 'timid', stats: { str: 7, dex: 4, wis: 3, vit: 6, cha: 4 } },
   miren: { name: '미렌', job: 'monk', color: 0, traits: ['quiet', 'easy'], likes: 'easy', hates: 'talky', stats: { str: 6, dex: 5, wis: 4, vit: 5, cha: 4 } },

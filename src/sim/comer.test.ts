@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { FOLK } from '../data/folk';
 import { DRAFT, type Hero } from '../data/hero';
 import { decode, encode } from '../save';
-import { come } from './comer';
+import { come, newly } from './comer';
 import { choose } from './den';
 import { tick } from './live';
 import { scenes } from './scene';
@@ -86,7 +86,6 @@ test('사흘째 낮에 마을 어귀로 걸어 들어와 자기소개를 하고,
   expect(hour(w)).toBeLessThan(18);
   expect(Math.hypot(b.x - GATE[0] - 0.5, b.z - GATE[1] - 0.5)).toBeLessThan(1);
   expect(w.log[0].text).toBe('떠돌던 대장장이 브람이 마을에 왔다.');
-  expect(w.note).toBe('떠돌던 대장장이 브람이 마을에 왔어요!');
   let said = false;
   for (let i = 0; i < 600 && !said; i++) { tick(w); if (w.ask) w.ask = null; said = b.say === '브람이다. 쇠를 다룬다'; }
   expect(said).toBe(true);
@@ -106,8 +105,10 @@ test('가까이 가면 어떻게 맞을지 묻고, 고른 대로 사이가 오�
     const w = createWorld(3, hero);
     const b = wait(w);
     const m = me(w)!;
-    Object.assign(m, { place: b.place, x: b.x + 1, z: b.z, steps: [] });
-    for (let i = 0; i < 300 && (w.ask as string) !== 'welcome'; i++) { tick(w); if (w.ask && (w.ask as string) !== 'welcome') w.ask = null; }
+    Object.assign(m, { place: b.place, x: b.x + 1, z: b.z, steps: [{ k: 'stay', anim: 'idle', dur: 999 }] });
+    run(w, 1);
+    expect(w.ask as string | null).not.toBe('welcome'); // 걸어 들어와 자기소개를 마칠 때까지는 묻지 않는다
+    for (let i = 0; i < 1500 && (w.ask as string) !== 'welcome'; i++) { if (!b.steps.length) Object.assign(m, { x: b.x + 1, z: b.z }); tick(w); if (w.ask && (w.ask as string) !== 'welcome') w.ask = null; }
     expect(w.ask as string).toBe('welcome');
     const [r, t] = [w.rel[pk('me', 'bram')] ?? 0, w.t];
     choose(w, c);
@@ -159,4 +160,12 @@ test('대장간이 없으면 브람은 낮에 마을 곳곳을 무릎 꿇고 고
   let n = 0;
   watch(w, w.day + 3, 'bram', () => { const b = bram(w)!; if (!b.hidden && b.place === 'village' && b.anim === 'kneel') n++; });
   expect(n).toBeGreaterThan(300);
+});
+
+test('누르면 새로 온 지 며칠째인지 사흘 동안 보인다', () => {
+  const w = createWorld(3, hero);
+  expect(newly(w, 'dorga')).toBe('');
+  until(w, 2, 12);
+  come(w, 'bram');
+  expect([2, 3, 4, 5].map((d) => newly({ ...w, day: d }, 'bram'))).toEqual(['오늘 마을에 새로 왔어요.', '마을에 온 지 이틀째예요.', '마을에 온 지 사흘째예요.', '']);
 });

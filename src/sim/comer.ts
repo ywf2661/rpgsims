@@ -33,15 +33,15 @@ export function arrive(w: World): void {
   const c = CAST[id];
   fact(w, 'came');
   log(w, `${c.title} ${J(c.name, '이', '가')} 마을에 왔다.`, ['me', id], 1); // 알림이 뜨는 일이라 어디 있든 적는다
-  w.note = `${c.title} ${J(c.name, '이', '가')} 마을에 왔어요!`;
   if (walkTo(w, p, SQUARE)) p.steps.push({ k: 'stay', anim: 'talk', dur: 4, start: () => say(p, c.intro!, 4) });
+  p.steps.push({ k: 'do', run: () => fact(w, `in:${id}`) }); // 자기소개를 마쳤다
 }
-// 아직 맞이하지 않은 새 사람 곁에 가면 어떻게 맞을지 묻는다. 맞이한 날은 told에 적는다(저장된다)
+// 아직 맞이하지 않은 새 사람 곁에 가면 어떻게 맞을지 묻는다. 온 날에는 자기소개를 마친 뒤에. 맞이한 날은 told에 적는다(저장된다)
 const unmet = (w: World) => COMERS.find((id) => w.came[id] !== undefined && w.told[`welcome:${id}`] === undefined);
 export function welcome(w: World, m: Person): void {
   const id = unmet(w);
   const p = id && w.people.find((q) => q.id === id);
-  if (!p || p.hidden || w.fight || p.place !== m.place || Math.hypot(p.x - m.x, p.z - m.z) > 2) return;
+  if (!p || (w.came[id!] === w.day && w.days[`in:${id}`] !== w.day) || p.hidden || w.fight || p.place !== m.place || Math.hypot(p.x - m.x, p.z - m.z) > 2) return;
   w.ask = 'welcome';
 }
 export function greetNew(w: World, c: keyof typeof WELCOME): void {
@@ -53,3 +53,8 @@ export function greetNew(w: World, c: keyof typeof WELCOME): void {
   if (c === 'tour') { w.t += TOUR; log(w, `${nameOf(id)}에게 마을을 구경시켜 주었다.`, ['me', id], 1); }
 }
 export const welcomeTitle = (w: World): [string, string] => { const c = CAST[unmet(w)!]; return [`${J(c.name, '이', '가')} 마을에 왔어요.`, `${c.title}래요. 어떻게 맞을까요?`]; };
+// 누르면 보이는 한 줄. 온 날부터 사흘 동안
+export const newly = (w: World, id: Npc): string => {
+  const d = w.came[id] === undefined ? 9 : w.day - w.came[id]!;
+  return d === 0 ? '오늘 마을에 새로 왔어요.' : d < 3 ? `마을에 온 지 ${['', '이틀', '사흘'][d]}째예요.` : '';
+};

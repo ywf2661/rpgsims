@@ -1,7 +1,7 @@
 // 사는 화면: 누르면 하고, 놔두면 산다
 import { CROPS } from '../data/crops';
 import { FOES } from '../data/foes';
-import type { Npc } from '../data/folk';
+import { CAST, type Npc } from '../data/folk';
 import { KINDS } from '../data/furniture';
 import { GOALS, JOBS, NEEDS, STATS, TRAITS, keys, type Goal, type Need } from '../data/hero';
 import { wearOf } from '../data/looks';
@@ -20,6 +20,7 @@ import { rumors } from '../sim/news';
 import { label, status } from '../sim/town';
 import { mind } from '../sim/wish';
 import { mood } from '../sim/react';
+import { newly } from '../sim/comer';
 import { atlas, cancel, choices, nameOfOrder, order, walkHere, type Target } from '../sim/orders';
 import { J, clock, level, living, me, nameOf, rel, sheet, stat, wornOf, type World } from '../sim/world';
 import { el, refill, tabs } from './el';
@@ -155,19 +156,29 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     const line = el('p', { className: 'stack' }, el('b', {}, K.title(w)[0]), el('small', {}, on.step === 'act' ? '수습하는 중이에요.' : '가 보면 어떻게 할지 고를 수 있어요.'));
     return on.step === 'on' ? [line, el('button', { type: 'button', onclick: () => { close(); give(order(w, { k: 'look' })); } }, '가 보기')] : [line];
   }
-  // 일이 벌어지면 위쪽에 작은 카드를 띄운다. 시간은 안 멈추고 8초 뒤 저절로 닫힌다
+  // 일이 벌어지거나 새 사람이 오면 위쪽에 작은 카드를 띄운다. 시간은 안 멈추고 8초 뒤 저절로 닫힌다
   let told: On | null = null;
   let card: HTMLElement | null = null;
+  let cardOn: On | null = null; // 벌어진 일의 카드면 그 일
   let shut = 0;
-  function drop(): void { card?.remove(); card = null; clearTimeout(shut); }
-  function alert(on: On): void {
+  function drop(): void { card?.remove(); card = cardOn = null; clearTimeout(shut); }
+  function pop(title: string, sub: string, go: () => void, on: On | null = null): void {
     drop();
-    const K = EVENTS[on.k];
-    if (!K) return;
-    card = el('div', { className: 'happen', role: 'status' }, el('b', {}, K.title(w)[0]),
-      el('div', {}, el('button', { type: 'button', onclick: () => { drop(); give(order(w, { k: 'look' })); } }, '가 보기'), el('button', { type: 'button', onclick: () => drop() }, '나중에')));
+    card = el('div', { className: 'happen', role: 'status' }, el('b', {}, title), sub ? el('small', {}, sub) : null,
+      el('div', {}, el('button', { type: 'button', onclick: () => { drop(); go(); } }, '가 보기'), el('button', { type: 'button', onclick: () => drop() }, '나중에')));
+    cardOn = on;
     root.append(card);
     shut = setTimeout(drop, 8000);
+  }
+  function alert(on: On): void {
+    const K = EVENTS[on.k];
+    if (K) pop(K.title(w)[0], '', () => give(order(w, { k: 'look' })), on); else drop();
+  }
+  // 새 사람: 마을에 있으면 따라가며 보고, 다른 곳이면 마을로 간다
+  let comers = Object.keys(w.came).length;
+  function arrived(id: Npc): void {
+    const c = CAST[id];
+    pop('새 사람이 마을에 왔어요!', `${c.title} ${c.name}`, () => (me(w)!.place === 'village' ? view.follow(id) : give(order(w, { k: 'go', to: 'village' }))));
   }
   // 마을 살림: 지금 얼마나 컸고 무엇을 하면 되는지
   function ledger(): void {
@@ -207,7 +218,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     const { p, f: id, exit, foe } = view.hit(w, x, y);
     const q = w.foes.find((f) => f.id === foe);
     if (q) return open(x, y, FOES[q.kind].name, `체력 ${q.hp}/${FOES[q.kind].hp}`, { foe: q });
-    if (p) return open(x, y, nameOf(p.id), level(rel(w, 'me', p.id)), { p }, p.id === 'me' ? '' : mind(w, p.id), p.id === 'me' ? '' : mood(w, p.id).text); // 기분과 속마음
+    if (p) return open(x, y, nameOf(p.id), level(rel(w, 'me', p.id)), { p }, p.id === 'me' ? '' : [newly(w, p.id), mind(w, p.id)].filter(Boolean).join(' '), p.id === 'me' ? '' : mood(w, p.id).text); // 새로 왔는지, 기분과 속마음
     const f = w.furn.find((q) => q.id === id);
     if (f && choices(w, { f }).length) { const [name, note] = label(w, f) ?? [KINDS[f.kind].name, '']; return note.length > 10 ? open(x, y, name, '', { f }, note) : open(x, y, name, note, { f }); }
     if (exit) return open(x, y, my.place === 'home' || my.place === 'tavern' ? '문' : PLACES[exit].name, '', { exit });
@@ -338,7 +349,8 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
       if (w.ask && !menu) den();
       const on = w.ev.on;
       if (on?.step === 'on' && on !== told) { told = on; alert(on); }
-      if (card && (on?.step !== 'on' || w.ask)) drop(); // 묻는 창이 뜨면 닫는다
+      if (Object.keys(w.came).length > comers) { comers = Object.keys(w.came).length; arrived(Object.keys(w.came).at(-1) as Npc); }
+      if (card && ((cardOn && on?.step !== 'on') || w.ask)) drop(); // 벌어진 일이 끝났거나 묻는 창이 뜨면 닫는다
       if (w.note) { tell(w.note); w.note = ''; }
       if (my.place !== place) { place = my.place; if (place === 'meadow' && w.lv === 1 && !w.xp) tell('놔두면 알아서 괴물을 찾아 싸워요. 괴물을 누르면 그 녀석부터 쳐요.'); else if (place === 'cave1' && !w.party.length) tell('던전의 괴물은 강해요. 동료와 함께 오면 든든해요.'); canvas.animate([{ opacity: 0 }, { opacity: 1 }], 350); save(); }
       if (morning(w) !== day) { day = morning(w); save(); }
