@@ -25,7 +25,8 @@ export type Models = {
 };
 
 const SCALE = 0.62;
-const DWARF = [1.14, 0.8]; // 드워프: 폭과 키. 머리는 원래 모양을 지킨다
+export const RACE = { dwarf: [1.14, 0.8], elf: [0.92, 1.08], halfling: [0.96, 0.7] }; // 종족의 폭과 키. 머리는 원래 모양을 지킨다
+const EAR = '#b48c66'; // 엘프 귀: 피부색을 안 골랐으면 원래 그림의 살색쯤
 const bytes = (s: B64) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const s16 = (s: B64, k: number) => Float32Array.from(new Int16Array(bytes(s).buffer), (v) => v / k);
 const s8 = (s: B64) => Float32Array.from(new Int8Array(bytes(s).buffer), (v) => v / 127);
@@ -206,6 +207,7 @@ export async function loadModels(base: string): Promise<Models> {
         ...(hair ? [[hair, 'H', `${hair}H ${hue} ${skin} ${dyed && wear.hairColor}`, hue === null && !skin && !dyed ? null : { hue, skin, hair: dyed ? HAIR_COLORS[wear.hairColor!] : null, lum: d.hairLum[hair], tan: hair === 'Monk' }, null, 1] as Part] : []),
         ...(kit?.W ? [[`kit:${wear.kit}`, 'W', 'kit', null, null, 1] as Part] : d.chars[arms].W ? [[arms, 'W', `${arms}W`, null, edge, GROW[wear.weapon] ?? 1] as Part] : []),
         ...(['B', 'K'] as const).flatMap((t) => (kit?.[t] ? [[`kit:${wear.kit}`, t, 'kit', null, null, 1] as Part] : [])),
+        ...(wear.race === 'elf' && d.kits?.elf ? [['kit:elf', 'B', 'kit', null, skin ?? EAR, 1] as Part] : []), // 뾰족한 귀(흰 칸에 피부색을 곱한다)
         ...(wear.armor && METAL[wear.armor] ? [[pads, 'S', pads, null, METAL[wear.armor], 1] as Part] : []),
       ];
       let weapon: T.Object3D | undefined;
@@ -214,7 +216,7 @@ export async function loadModels(base: string): Promise<Models> {
         const src = from.startsWith('kit:') ? 'kit' : tag === 'W' ? `${from}W` : from;
         if (!maps[look]) maps[look] = paint ? dye(maps[src], paint) : maps[src];
         const shade = new T.Color(1.75, 1.7, 1.65); // 원래 그림이 어두워서 밝힌다
-        if (tint) shade.multiply(new T.Color(tint)).multiplyScalar(2.4); // 쇠와 금빛
+        if (tint) shade.multiply(new T.Color(tint)).multiplyScalar(from === 'kit:elf' ? 1 : 2.4); // 쇠와 금빛(귀는 피부색 그대로)
         const m = new T.SkinnedMesh(skinGeo(from, tag, model, grow), mat(`skin ${look} ${tint}`, { map: maps[look], color: shade }));
         m.normalizeSkinWeights();
         m.castShadow = m.receiveShadow = true;
@@ -224,9 +226,10 @@ export async function loadModels(base: string): Promise<Models> {
         if (tag === 'W') weapon = m;
         if (tag === 'K') sheath = m;
       }
-      if (wear.race === 'dwarf') {
-        root.scale.set(DWARF[0], DWARF[1], DWARF[0]);
-        bones.find((b) => b.name === 'Head')!.scale.set(1 / DWARF[0], 1 / DWARF[1], 1 / DWARF[0]); // 머리뼈는 위를 본다. 동작은 크기를 건드리지 않는다
+      if (wear.race) {
+        const [w, h] = RACE[wear.race];
+        root.scale.set(w, h, w);
+        bones.find((b) => b.name === 'Head')!.scale.set(1 / w, 1 / h, 1 / w); // 머리뼈는 위를 본다. 동작은 크기를 건드리지 않는다
       }
       return { root, weapon, sheath, bone: Object.fromEntries(bones.map((b) => [b.name, b])), mixer: new T.AnimationMixer(body) };
     },
