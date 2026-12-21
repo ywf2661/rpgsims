@@ -16,6 +16,7 @@ import { newFarm, type Farm } from './farm';
 import { SHOP, newTown, type Build, type Built, type Town } from './town';
 import { SHOP_ROOMS } from '../data/shops';
 import { newEvents, type Events } from './event';
+import { BASE_PLAN, type Plan } from '../data/plan';
 import type { Guest } from './guests';
 import type { Cell, Grid } from './path';
 
@@ -103,6 +104,7 @@ export type World = {
   // 내 집 단계(1~3), 집 짓는 날(0이면 없음), 창고(물건 id, 산 벽지·바닥재는 wall:<id>·floor:<id>), 벽지, 바닥재, 집에서 개운하게 일어난 날
   home: { tier: number; build: number; bag: Record<string, number>; wall: string; floor: string; rested: number };
   mats: Partial<Record<Mat, number>>; haul: Partial<Record<Mat, number>>; // 가진 재료, 이번 나들이에 챙긴 재료(저장하지 않는다)
+  plan: Plan; // 던전 작전
   // 저마다 바라는 일, 마지막으로 바람을 이룬 날 // 이번에 함께 싸우는 다른 일행, 마주친 일행, 마지막으로 마주친 날, 일행마다 오늘 잡은 괴물
   mates: Partial<Record<Npc, Mate>>; cheer: [day: number, n: number]; // cheer: 오늘 함께 이긴 횟수(사이가 오르는 것은 하루 세 번까지)
   shots: (Spot & { tx: number; tz: number; job: Job })[]; // 날아가는 것(화면이 비운다)
@@ -116,7 +118,7 @@ export function bare(seed = 7): World {
   let id = 1;
   const furn = (Object.keys(PLACES) as PlaceId[]).flatMap((place) => PLACES[place].furn.map(([kind, x, z, r], i): Furn => ({ id: id++, place, kind, x, z, r, by: KINDS[kind].slots.map(() => null), ...(place === 'home' ? { item: FIRST[i] } : {}) })));
   return { seed, t: 17.4 * 60, day: 1, people: [], furn, rel: {}, log: [], told: {}, met: {}, recent: [], beat: 0, hero: null, gold: 0, spent: 0, closet: [], farm: newFarm(), town: newTown(), ev: newEvents(1), orders: [], busy: false, idle: 0, note: '',
-    hp: 0, lv: 1, xp: 0, up: {}, hurt: 0, foes: [], slain: [], dawn: 0, fight: null, calm: 0, trip: 0, drops: [], pops: [], shots: [], gear: { weapon: 0, armor: 0 }, potion: 0, worn: { weapon: 0, armor: 0 }, delve: false, lunch: 0, pack: null, party: [], gift: {}, asked: {}, mates: {}, cheer: [0, 0], plea: null, pled: false, ties: [], ask: null, errand: null, thief: null, seen: [], loot: -9, soup: 0, call: null, been: ['home', 'tavern', 'village', 'farm'], went: [], days: {}, cut: null, feud: null, feudDay: 0, news: [], guests: [], band: null, greet: 0, bag: { day: 0, n: [] }, wish: {}, wished: {}, arcs: [], came: {}, nest: {}, vis: [], home: { tier: 1, build: 0, bag: {}, wall: '', floor: '', rested: 0 }, mats: {}, haul: {} };
+    hp: 0, lv: 1, xp: 0, up: {}, hurt: 0, foes: [], slain: [], dawn: 0, fight: null, calm: 0, trip: 0, drops: [], pops: [], shots: [], gear: { weapon: 0, armor: 0 }, potion: 0, worn: { weapon: 0, armor: 0 }, delve: false, lunch: 0, pack: null, party: [], gift: {}, asked: {}, mates: {}, cheer: [0, 0], plea: null, pled: false, ties: [], ask: null, errand: null, thief: null, seen: [], loot: -9, soup: 0, call: null, been: ['home', 'tavern', 'village', 'farm'], went: [], days: {}, cut: null, feud: null, feudDay: 0, news: [], guests: [], band: null, greet: 0, bag: { day: 0, n: [] }, wish: {}, wished: {}, arcs: [], came: {}, nest: {}, vis: [], home: { tier: 1, build: 0, bag: {}, wall: '', floor: '', rested: 0 }, mats: {}, haul: {}, plan: { ...BASE_PLAN } };
 }
 export const person = (id: Id, place: PlaceId, [x, z]: Cell): Person => ({
   id, place, x: x + 0.5, z: z + 0.5, dir: 0, food: 60, sleep: 80, social: 50, steps: [], on: null, seat: null, anim: 'idle', hold: null, bowl: false,

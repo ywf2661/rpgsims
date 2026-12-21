@@ -3,6 +3,7 @@ import { ALL, COMERS, type Npc } from './data/folk';
 import { CROPS, isOdd } from './data/crops';
 import { FOES } from './data/foes';
 import { MATS } from './data/mats';
+import { BASE_PLAN, PLAN, type Plan } from './data/plan';
 import { FLOORS, ITEMS, TIERS, WALLS, isItem } from './data/decor';
 import { furnish, homeItems, raiseHome, settle, type Placed } from './sim/home';
 import { JOBS, STATS, isHero, type Job } from './data/hero';
@@ -28,7 +29,7 @@ const IDS: Id[] = [...ALL, 'me'];
 export function encode(w: World): string {
   return JSON.stringify({
     v: VERSION, seed: w.seed, t: w.t, day: w.day, hero: w.hero, closet: w.closet, gold: w.gold, spent: w.spent, rel: w.rel, log: w.log, told: w.told, met: w.met,
-    hp: w.hp, lv: w.lv, xp: w.xp, up: w.up, hurt: w.hurt, slain: w.slain, dawn: w.dawn, trip: w.trip, gear: w.gear, potion: w.potion, worn: w.worn, delve: w.delve, lunch: w.lunch, pack: w.pack, party: w.party, gift: w.gift, asked: w.asked, mates: w.mates, loot: w.loot, soup: w.soup, been: w.been, farm: w.farm, town: w.town, ev: w.ev, news: w.news, wish: w.wish, wished: w.wished, arcs: w.arcs, came: w.came, nest: w.nest, home: { ...w.home, items: homeItems(w) }, mats: w.mats,
+    hp: w.hp, lv: w.lv, xp: w.xp, up: w.up, hurt: w.hurt, slain: w.slain, dawn: w.dawn, trip: w.trip, gear: w.gear, potion: w.potion, worn: w.worn, delve: w.delve, lunch: w.lunch, pack: w.pack, party: w.party, gift: w.gift, asked: w.asked, mates: w.mates, loot: w.loot, soup: w.soup, been: w.been, farm: w.farm, town: w.town, ev: w.ev, news: w.news, wish: w.wish, wished: w.wished, arcs: w.arcs, came: w.came, nest: w.nest, home: { ...w.home, items: homeItems(w) }, mats: w.mats, plan: w.plan,
     people: w.people.map(({ id, place, x, z, hidden, food, sleep, social, jobs, treat }) => ({ id, place, x, z, hidden, food, sleep, social, jobs, treat })),
   });
 }
@@ -138,6 +139,9 @@ export function decode(raw: string): World | null {
   if (items !== undefined && (!Array.isArray(items) || !items.every((i) => obj(i) && (i.place === 'home' || i.place === 'upstairs') && int(i.r, 0, 3) && int(i.x, 0, PLACES[i.place].w - 1) && int(i.z, 0, PLACES[i.place].h - 1)))) return null;
 
   // 재료가 생기기 전의 저장에는 없는 값. 표에서 빠진 재료는 버린다
+  // 던전 작전이 생기기 전의 저장에는 없다. 빠진 열쇠는 기본값
+  const { plan = {} } = d;
+  if (!obj(plan) || !Object.entries(plan).every(([k, v]) => Object.hasOwn(PLAN, k) && typeof v === 'string' && Object.hasOwn(PLAN[k as keyof Plan].opts, v))) return null;
   const { mats = {} } = d;
   if (!obj(mats) || !Object.entries(mats).every(([k, v]) => !Object.hasOwn(MATS, k) || int(v, 0, 99999))) return null;
 
@@ -165,7 +169,7 @@ export function decode(raw: string): World | null {
   const w = createWorld(1, d.hero);
   // 옷장이 생기기 전의 저장에는 없다. 모르는 옷은 버리고, 내 직업 옷과 입은 옷은 늘 있다
   w.closet = [...new Set([d.hero.job, ...(Array.isArray(d.closet) ? d.closet : []).filter((j): j is Job => Object.hasOwn(JOBS, String(j))), d.hero.outfit])];
-  Object.assign(w, { seed: d.seed, t, day, gold: d.gold, spent: d.spent, rel: d.rel, log: d.log as Log[], told: d.told, met: d.met, lv, xp, up, hurt, slain, trip, gear, potion, worn, delve, lunch, pack, party, gift, asked, mates, loot, soup, been: [...new Set([...been, 'farm'])], farm: farm as Farm, town: town as Town, ev: { ...ev, on }, news: news as News[], wish: wish as Partial<Record<Npc, Wish>>, wished: wished as Partial<Record<Npc, number>>, arcs: arcs as Arc[], came: came as Partial<Record<Npc, number>>, nest: nest as Partial<Record<Npc, Nest>>, home: { tier: home.tier, build: home.build, bag: Object.fromEntries(Object.entries(bag).filter(([k]) => stocked(k))) as Record<string, number>, wall: Object.hasOwn(WALLS, wall) ? wall : '', floor: Object.hasOwn(FLOORS, floor) ? floor : '', rested }, mats: Object.fromEntries(Object.entries(mats).filter(([k]) => Object.hasOwn(MATS, k))) });
+  Object.assign(w, { seed: d.seed, t, day, gold: d.gold, spent: d.spent, rel: d.rel, log: d.log as Log[], told: d.told, met: d.met, lv, xp, up, hurt, slain, trip, gear, potion, worn, delve, lunch, pack, party, gift, asked, mates, loot, soup, been: [...new Set([...been, 'farm'])], farm: farm as Farm, town: town as Town, ev: { ...ev, on }, news: news as News[], wish: wish as Partial<Record<Npc, Wish>>, wished: wished as Partial<Record<Npc, number>>, arcs: arcs as Arc[], came: came as Partial<Record<Npc, number>>, nest: nest as Partial<Record<Npc, Nest>>, home: { tier: home.tier, build: home.build, bag: Object.fromEntries(Object.entries(bag).filter(([k]) => stocked(k))) as Record<string, number>, wall: Object.hasOwn(WALLS, wall) ? wall : '', floor: Object.hasOwn(FLOORS, floor) ? floor : '', rested }, mats: Object.fromEntries(Object.entries(mats).filter(([k]) => Object.hasOwn(MATS, k))), plan: { ...BASE_PLAN, ...(plan as Partial<Plan>) } });
   w.dawn = sun ?? dawn(w);
   if (hp !== undefined && !num(hp, 0, maxHp(w))) return null;
   w.hp = hp ?? maxHp(w);
