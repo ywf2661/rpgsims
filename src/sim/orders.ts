@@ -1,5 +1,6 @@
 // 시킨 일. 줄을 세워 하나씩 하고, 다 끝나면 잠시 뒤에 스스로 움직인다
 import { note } from './news';
+import { depthOf, isCave, type Cave } from './floor';
 import { feudOf } from './arc';
 import type { Npc } from '../data/folk';
 import { FOES } from '../data/foes';
@@ -64,7 +65,7 @@ const FAR = '멀리 가 버렸어요.';
 const SHUT = '다들 자고 있어요.';
 const ACT: Record<Kind, UseAct | null> = { bed: 'sleep', long: 'sit', small: 'sit', bench: 'sit', pot: 'eat', counter: 'eat', dummy: 'train', stall: 'browse', board: 'work', keg: null, plot: null, barn: null, house: null, cottage: null, deco: null, oven: null, anvil: null, rack: 'browse', desk: null };
 const NAME: Record<UseAct, string> = { sit: '앉아 있기', eat: '밥 먹기', sleep: '잠자기', train: '훈련하기', work: '일하기', browse: '구경하기', help: '짓는 일 거들기' };
-const GO: Record<PlaceId, string> = { home: '집에 들어가기', upstairs: '2층으로 올라가기', tavern: '주점에 들어가기', village: '마을로 나가기', farm: '밭으로 나가기', meadow: '초원으로 나가기', cave1: '던전에 들어가기', cave2: '2층으로 내려가기', house1: '들어가기', house2: '들어가기', house3: '들어가기', nest1: '들어가기', nest2: '들어가기', nest3: '들어가기', nest4: '들어가기', nest5: '들어가기', shop1: '들어가기', shop2: '들어가기' };
+const GO: Record<PlaceId, string> = { home: '집에 들어가기', upstairs: '2층으로 올라가기', tavern: '주점에 들어가기', village: '마을로 나가기', farm: '밭으로 나가기', meadow: '초원으로 나가기', cave1: '던전에 들어가기', cave2: '2층으로 내려가기', cave3: '3층으로 내려가기', cave4: '4층으로 내려가기', cave5: '5층으로 내려가기', house1: '들어가기', house2: '들어가기', house3: '들어가기', nest1: '들어가기', nest2: '들어가기', nest3: '들어가기', nest4: '들어가기', nest5: '들어가기', shop1: '들어가기', shop2: '들어가기' };
 
 const furn = (w: World, id: number) => w.furn.find((f) => f.id === id);
 const other = (w: World, id: Npc) => w.people.find((p) => p.id === id)!;
@@ -76,6 +77,7 @@ function why(w: World, o: Order): string | null {
   if (o.k === 'look') return w.ev.on?.step === 'on' ? null : '지금 벌어진 일이 없어요.';
   if (o.k === 'go') {
     if (wild(o.to) && w.hurt) return '다친 데가 나을 때까지는 쉬어야 해요.';
+    if (isCave(o.to) && shut(w, o.to)) return CLOSED;
     if (isShop(o.to) && shut(w, o.to)) return shopAt(w, o.to)?.open ? FIRE.shut : '아직 문을 열지 않았어요.';
     const r = isHouse(o.to) ? residents(w, o.to).filter((q) => !q.hidden) : [];
     return r.length && r.every(asleep) ? SHUT : null;
@@ -134,7 +136,7 @@ export function nameOfOrder(w: World, o: Order): string {
   if (o.k === 'buy') return `${o.item === 'potion' ? '물약' : GOODS[o.item]} 사기`;
   if (o.k === 'go' && o.to === 'village' && wild(me(w)!.place)) return '마을로 돌아가기';
   if (o.k === 'go' && o.to === 'meadow' && me(w)!.place === 'cave1') return '던전에서 나가기';
-  if (o.k === 'go' && o.to === 'cave1' && me(w)!.place === 'cave2') return '1층으로 올라가기';
+  if (o.k === 'go' && isCave(o.to) && isCave(me(w)!.place) && depthOf(o.to) < depthOf(me(w)!.place as Cave)) return `${depthOf(o.to)}층으로 올라가기`;
   if (o.k === 'go' && o.to === 'home' && me(w)!.place === 'upstairs') return '1층으로 내려가기';
   if (o.k === 'deal') {
     const n = nameOf(o.to);
@@ -210,12 +212,13 @@ function feast(w: World, n: number): void {
   log(w, `주점에서 한턱냈다. ${J(names.join(', '), '과', '와')} 함께 먹었다.`, ['me', ...all.map((p) => p.id)], 1);
   note(w, 'treat', 'me', { b: all[0].id, to: all.map((p) => p.id) });
 }
-// 지도에서 고를 수 있는 곳. 가 본 곳만 가고, 던전 2층은 걸어서만 간다
+const CLOSED = '아직 길이 열리지 않았어요.';
+// 지도에서 고를 수 있는 곳. 가 본 곳만 가고, 던전 2층부터는 걸어서만 간다. 열리지 않은 층은 지도에 없다
 export function atlas(w: World): { to: PlaceId; why: string | null }[] {
   const m = me(w)!;
-  return (Object.keys(PLACES) as PlaceId[]).filter((to) => !isHouse(to) && !isShop(to) && to !== 'upstairs').map((to) => ({
+  return (Object.keys(PLACES) as PlaceId[]).filter((to) => !isHouse(to) && !isShop(to) && to !== 'upstairs' && !(isCave(to) && shut(w, to))).map((to) => ({
     to,
-    why: to === m.place ? '지금 여기 있어요.' : !w.been.includes(to) ? '아직 가 본 적이 없어요.' : to === 'cave2' ? '걸어서만 갈 수 있어요.' : why(w, { k: 'go', to }),
+    why: to === m.place ? '지금 여기 있어요.' : !w.been.includes(to) ? '아직 가 본 적이 없어요.' : isCave(to) && to !== 'cave1' ? '걸어서만 갈 수 있어요.' : why(w, { k: 'go', to }),
   }));
 }
 // 줄에 넣는다. 못 넣으면 이유를 돌려준다

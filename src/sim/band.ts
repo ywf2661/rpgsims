@@ -1,10 +1,11 @@
-// 다른 파티: 모험을 떠난 마을 사람 둘이 바깥에 나와 괴물을 잡는다. 같은 곳에서 마주치면 멈추고 묻는다
+// 다른 파티: 모험을 떠난 마을 사람 둘이 바깥에 나와 괴물을 잡는다. 같은 곳에서 마주치면 싸우는 태도대로 한다
 import { note } from './news';
 import { CAST, FOLK, type Npc } from '../data/folk';
 import { JOBS } from '../data/hero';
 import { wild, type Wild } from '../data/places';
 import { travel, walkTo } from './act';
 import type { Meet } from './den';
+import type { Mood } from '../data/plan';
 import { order } from './orders';
 import { CUE } from '../data/lines';
 import { J, bond, hour, log, lvOf, nameOf, pick, rnd, say, sheet, statOf, type Foe, type Person, type World } from './world';
@@ -63,16 +64,17 @@ function hit(w: World, p: Person, f: Foe): void {
   count(w, id, kills(w, id) + 1);
 }
 
-// 모험을 나온 일행이 괴물을 잡는 곳에서 곁에 가면 하루 한 번 멈추고 묻는다. 지나가는 길에서는 묻지 않는다
+// 모험을 나온 일행이 괴물을 잡는 곳에서 곁에 가면 하루 한 번 싸우는 태도대로 한다. 지나가는 길에서는 그냥 지나간다
 export function meet(w: World, m: Person): void {
   if (w.fight || w.ask || w.plea || w.greet === w.day || !wild(m.place)) return;
   const out = (p: Person) => p.id !== 'me' && !p.hidden && p.place === m.place && m.place === ground(w) && away(w, p.id as Npc) && !w.guests.includes(p.id as Npc);
   const q = w.people.find((p) => out(p) && Math.hypot(p.x - m.x, p.z - m.z) < MEET);
   if (!q) return;
   const band = w.people.filter((p) => out(p) && pairOf(p.id as Npc) === pairOf(q.id as Npc)).map((p) => p.id as Npc);
-  Object.assign(w, { greet: w.day, band, ask: 'meet' });
-  say(q, pick(w, CUE[q.id as Npc].out), 3.2, 'me');
+  Object.assign(w, { greet: w.day, band });
+  greet(w, BY_MOOD[w.plan.mood]);
 }
+const BY_MOOD: Record<Mood, Meet> = { careful: 'greet', normal: 'join', rush: 'race' }; // 묻지 않고 싸우는 태도대로
 // 도르가와 핀, 도르가
 export const bandName = (ids: Npc[]) => (ids.length > 1 ? `${J(nameOf(ids[0]), '과', '와')} ${nameOf(ids[1])}` : nameOf(ids[0]));
 // 고른 대로 한다

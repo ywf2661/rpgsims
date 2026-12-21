@@ -8,6 +8,7 @@ import { newEvents } from './sim/event';
 import { createWorld, grid, me, type World } from './sim/world';
 import { furnish, homeItems } from './sim/home';
 import { FIRST } from './data/decor';
+import { BASE_PLAN } from './data/plan';
 
 const hero: Hero = { ...DRAFT, name: '<b>나', traits: ['kind', 'talky'], silver: 40 };
 const some = (): World => { const w = createWorld(4, hero); until(w, 3, 12); return w; };
@@ -214,4 +215,21 @@ test('방 밖 자리의 물건이 든 저장은 거절된다', () => {
   const d = JSON.parse(encode(fresh()));
   d.home.items.push({ k: 'crate', place: 'home', x: 16, z: 5, r: 0 });
   expect(decode(JSON.stringify(d))).toBeNull();
+});
+test('작전은 저장되고, 없는 예전 저장은 기본 작전이고, 모르는 값이면 못 연다', () => {
+  const w = some();
+  w.plan = { ...BASE_PLAN, mood: 'rush', share: 'keep' };
+  expect(decode(encode(w))!.plan).toEqual(w.plan);
+  expect(decode(bent((d) => { delete d.plan; }))!.plan).toEqual(BASE_PLAN);
+  expect(decode(bent((d) => { d.plan = { mood: 'careful' }; }))!.plan).toEqual({ ...BASE_PLAN, mood: 'careful' });
+  expect(decode(bent((d) => { d.plan = { ...BASE_PLAN, mood: 'x' }; }))).toBeNull();
+  expect(decode(bent((d) => { d.plan = 3; }))).toBeNull();
+});
+test('판의 고정 시드(던전 층 모양)는 저장되고, 없는 예전 저장은 그때의 시드로 읽는다', () => {
+  const w = some();
+  w.root = 1234;
+  expect(decode(encode(w))!.root).toBe(1234);
+  const old = decode(bent((d) => { delete d.root; }))!;
+  expect(old.root).toBe(old.seed);
+  expect(decode(bent((d) => { d.root = 'x'; }))).toBeNull();
 });

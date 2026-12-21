@@ -28,6 +28,7 @@ import { atlas, cancel, choices, nameOfOrder, order, walkHere, type Target } fro
 import { J, clock, level, living, me, nameOf, ours, placeName, rel, sheet, stat, wornOf, type World } from '../sim/world';
 import { el, refill, tabs } from './el';
 import { createEdit } from './edit';
+import { planBox } from './plan';
 import type { Floor } from '../sim/home';
 
 const LOW = 25;
@@ -93,6 +94,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     el('h2', {}, '스탯'), growth, stats, kit,
     el('h2', {}, '내 집'), homeBox,
     el('h2', {}, '인생 목표'), goal, goalNote,
+    el('h2', {}, '던전 작전'), planBox(w, save),
     el('h2', {}, '마을 사람들과의 사이'), ties, newsHead, news);
   const panel = el('div', { className: 'body' }, map, journal, info);
   const sheetBox = el('section', { className: 'sheet' }, el('div', { className: 'bar' }, bar.bar, el('div', { className: 'gears', role: 'group', 'aria-label': '시간' }, ...gears)), panel);

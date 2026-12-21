@@ -2,13 +2,15 @@
 import { expect, test } from 'vitest';
 import type { Npc } from '../data/folk';
 import { DRAFT, type Hero, type Trait } from '../data/hero';
+import type { Mood, Plan } from '../data/plan';
 import { PLACES } from '../data/places';
 import { step, travel } from './act';
 import { decode, encode } from '../save';
 import { choose, options, type Choice } from './den';
 import { maxHp, maxHpOf, retreat, spawn } from './fight';
 import { order } from './orders';
-import { alone, run } from './testkit';
+import { alone, beside, run } from './testkit';
+import { chestOf } from './floor';
 import { createWorld, grid, me, type World } from './world';
 
 const hero = (traits: Trait[], more: Partial<Hero> = {}): Hero => ({ ...DRAFT, name: '나린', traits, ...more });
@@ -28,6 +30,13 @@ function at(seed: number, place: 'meadow' | 'cave1' | 'cave2', x: number, z: num
   return w;
 }
 const finish = (w: World) => { for (let i = 0; i < 1200 && w.fight; i++) run(w, 0.5); };
+// 오늘 1층의 첫 괴물(주인 말고) 곁에 나와 동료를 세운다
+function byFoe(seed: number, mates: Npc[] = []): World {
+  const w = at(seed, 'cave1', 1, 6, mates);
+  const f = w.foes.find((q) => q.place === 'cave1')!;
+  for (const p of w.people) if (p.place === 'cave1') Object.assign(p, beside(w, f, 2));
+  return w;
+}
 
 test('던전 2층에서 마을까지 걸어서 돌아간다', () => {
   const w = at(1, 'cave2', 1, 7);
@@ -47,8 +56,8 @@ test('모든 길이 서로 이어지고 벽에 막힌 칸이 없다', () => {
   }
 });
 test('괴물은 제 장소에서만 덤빈다', () => {
-  const w = at(2, 'cave1', 4, 12);
-  run(w, 8);
+  const w = byFoe(2);
+  for (let i = 0; i < 80 && !w.fight; i++) run(w, 0.1);
   expect(w.fight).not.toBeNull();
   const mad = w.foes.filter((f) => f.mad);
   expect(mad.length).toBeGreaterThan(0);
@@ -67,7 +76,7 @@ test('던전에 있는 동안은 아침 8시가 지나도 괴물이 되살아나
   expect(w.slain).toContain(id);
 });
 test('괴물도 사람도 벽을 뚫고 가지 않는다', () => {
-  const w = at(4, 'cave1', 6, 13, ['dorga']);
+  const w = byFoe(4, ['dorga']);
   const g = grid(w, 'cave1');
   const bad: string[] = [];
   for (let i = 0; i < 1200; i++) {
@@ -80,17 +89,19 @@ test('괴물도 사람도 벽을 뚫고 가지 않는다', () => {
   expect(bad).toEqual([]);
 });
 test('후퇴하면 이 층의 들어온 길로 물러난다', () => {
-  const w = at(5, 'cave1', 4, 12);
+  const w = byFoe(5);
   run(w, 8);
   expect(w.fight).not.toBeNull();
   retreat(w);
-  run(w, 4);
+  for (let i = 0; i < 300 && me(w)!.x >= 2; i++) run(w, 0.1); // 층이 넓어 입구까지 몇 초 걸린다
   expect([w.fight, me(w)!.place]).toEqual([null, 'cave1']);
   expect(me(w)!.x).toBeLessThan(2);
 });
 // 용 앞에 서서 싸운다
 function dragon(seed: number, mates: Npc[], lv: number): World {
-  const w = at(seed, 'cave2', 9, 7, mates, ['brave', 'kind'], { stats: { str: 6, dex: 6, wis: 6, vit: 6, cha: 3 } });
+  const w = at(seed, 'cave2', 1, 6, mates, ['brave', 'kind'], { stats: { str: 6, dex: 6, wis: 6, vit: 6, cha: 3 } });
+  const boss = w.foes.find((f) => f.kind === 'dragon')!;
+  for (const p of w.people) if (p.place === 'cave2') Object.assign(p, { x: boss.x - 3, z: boss.z }); // 주인 자리는 늘 문 줄이라 왼쪽 세 칸은 바닥
   w.lv = lv;
   w.hp = 20 + 6 * 5 + lv * 4;
   for (const id of mates) { w.mates[id] = { lv, xp: 0, hp: 0, hurt: 0 }; w.mates[id]!.hp = maxHpOf(w, id); }
@@ -113,7 +124,7 @@ test('1레벨 혼자서는 용을 못 이기고, 3레벨 셋이면 자주 이긴
   expect(high).toBeLessThanOrEqual(16);
 }, 30000);
 test('던전에서 다 쓰러지면 집에서 깨고 이번에 번 은화의 절반을 잃는다', () => {
-  const w = at(6, 'cave1', 4, 12);
+  const w = byFoe(6);
   w.trip = 40;
   w.gold = 100;
   run(w, 8);
@@ -130,76 +141,69 @@ test('초원에서 던전 1층으로 가도 이번에 번 은화는 그대로 �
   expect([me(w)!.place, w.trip]).toEqual(['cave1', 25]);
 });
 
-// ── 멈추고 묻는 순간: 상자 앞, 주인의 방 앞 ──
-// 상자 바로 옆에 선다. 1층 괴물은 다 치웠다
-function chest(seed: number, dex = 3): World {
-  const w = at(seed, 'cave1', 13, 13, [], ['brave', 'kind'], { stats: { ...DRAFT.stats, dex } });
+// ── 상자 앞, 주인의 방 앞: 묻지 않고 작전대로 ──
+// 상자 바로 옆에 선다. 1층 괴물은 다 치웠다. 연 데까지 돌린다
+function chest(seed: number, dex = 3, mood: Mood = 'normal'): World {
+  const w = at(seed, 'cave1', 1, 6, [], ['brave', 'kind'], { stats: { ...DRAFT.stats, dex } });
+  const [sx, sz] = chestOf(w)!.stand;
+  Object.assign(me(w)!, { x: sx + 0.5, z: sz + 0.5 });
+  w.plan.mood = mood;
   w.foes = w.foes.filter((f) => f.place !== 'cave1');
   w.gold = 0;
-  for (let i = 0; i < 100 && !w.ask; i++) run(w, 0.1);
+  for (let i = 0; i < 100 && w.loot !== w.dawn; i++) run(w, 0.1);
   return w;
 }
-test('상자 곁에 가면 시간이 멈추고 묻는다', () => {
+test('상자 곁에 가면 묻지 않고 연다', () => {
   const w = chest(1);
-  expect(w.ask).toBe('chest');
-  const t = w.t;
-  run(w, 2);
-  expect(w.t).toBe(t);
+  expect([w.ask, w.loot]).toEqual([null, w.dawn]);
+  expect(w.gold).toBeGreaterThanOrEqual(35);
 });
-test('조심히 열면 30분이 들고 함정에 안 걸린다', () => {
+test('조심이면 살펴서 열어 함정에 안 걸린다', () => {
   for (let s = 1; s <= 10; s++) {
-    const w = chest(s);
-    const [t, hp] = [w.t, w.hp];
-    expect(choose(w, 'careful')).toBe(true);
-    expect([w.ask, Math.round(w.t - t), w.hp, w.loot]).toEqual([null, 30, hp, w.dawn]);
-    expect(w.gold).toBeGreaterThanOrEqual(35);
-    expect(w.log[0].text).toMatch(/^한참 살펴보고 상자를 열었다\. 은화 \d+닢(과 물약 한 병)?을 찾았다\.$/);
+    const w = chest(s, 3, 'careful');
+    expect(w.hp, `${s}`).toBe(maxHp(w));
+    expect(w.log.find((l) => l.text.includes('상자'))!.text).toMatch(/^한참 살펴보고 상자를 열었다\. 은화 \d+닢(과 물약 한 병)?을 찾았다\.$/);
   }
 });
-test('바로 열면 민첩이 낮을수록 함정에 자주 걸린다', () => {
-  const traps = (dex: number) => { let n = 0; for (let s = 1; s <= 40; s++) { const w = chest(s, dex); const hp = w.hp; choose(w, 'quick'); if (w.hp < hp) n++; } return n; };
+test('몰아치기면 바로 열고, 민첩이 낮을수록 함정에 자주 걸린다', () => {
+  const traps = (dex: number) => { let n = 0; for (let s = 1; s <= 40; s++) if (chest(s, dex, 'rush').log.some((l) => l.text.startsWith('상자를 바로 열다가 함정'))) n++; return n; };
   const [clumsy, deft] = [traps(3), traps(8)];
   expect(clumsy).toBeGreaterThan(deft + 6);
   expect(deft).toBeGreaterThan(0);
 });
-test('두고 가면 이번에 나와서는 다시 묻지 않고, 다음에 나오면 또 묻는다', () => {
-  const w = chest(2);
-  choose(w, 'leave');
-  w.orders = [];
-  w.foes = [];
-  const m = me(w)!;
-  Object.assign(m, { x: 12.5, z: 13.5, steps: [{ k: 'stay', anim: 'idle', dur: 20 }] });
-  run(w, 3);
-  expect(w.ask).toBeNull();
-  expect(w.loot).not.toBe(w.dawn);
-  order(w, { k: 'go', to: 'village' });
-  for (let i = 0; i < 600 && m.place !== 'village'; i++) run(w, 0.5);
-  expect(w.seen).toEqual([]);
+test('보통이면 함정 걱정이 적을 때(민첩 8)만 바로 연다', () => {
+  expect(chest(1, 8).log.some((l) => l.text.startsWith('한참 살펴보고'))).toBe(false);
+  expect(chest(1, 3).log.some((l) => l.text.startsWith('한참 살펴보고'))).toBe(true);
 });
-test('던전 2층에 들어서면 묻는다. 돌아가면 1층으로, 쉬면 한 시간 뒤 체력이 오른다', () => {
-  const w = at(3, 'cave1', 22, 3, ['dorga']);
+// 1층 끝에서 주인의 방으로 들어간다
+function lair(seed: number, hp: number, back: Plan['back'] = 'low'): World {
+  const w = at(seed, 'cave1', 29, 7, ['dorga']); // 주인 방의 문 줄, 계단 가까이
+  w.plan.back = back;
   w.foes = w.foes.filter((f) => f.place !== 'cave1');
-  w.hp = 20;
-  w.mates.dorga = { lv: 1, xp: 0, hp: 10, hurt: 0 };
+  w.hp = hp;
+  w.mates.dorga = { lv: 1, xp: 0, hp: maxHpOf(w, 'dorga'), hurt: 0 };
   order(w, { k: 'go', to: 'cave2' });
-  for (let i = 0; i < 100 && !w.ask; i++) run(w, 0.1);
-  expect([w.ask, me(w)!.place]).toEqual(['lair', 'cave2']);
-  const t = w.t;
-  expect(choose(w, 'rest')).toBe(true);
-  expect(Math.round(w.t - t)).toBe(60);
-  expect(w.hp).toBeGreaterThan(20);
-  expect(w.mates.dorga!.hp).toBeGreaterThan(10);
-  const b = at(3, 'cave1', 22, 3);
-  b.foes = b.foes.filter((f) => f.place !== 'cave1');
-  order(b, { k: 'go', to: 'cave2' });
-  for (let i = 0; i < 100 && !b.ask; i++) run(b, 0.1);
-  choose(b, 'back');
-  run(b, 3);
-  expect([b.ask, me(b)!.place, b.fight]).toEqual([null, 'cave1', null]);
+  for (let i = 0; i < 100 && !w.seen.includes('lair'); i++) run(w, 0.1);
+  return w;
+}
+test('주인의 방에 들어설 때 많이 다친 사람이 있으면 한 시간 쉬고 들어간다', () => {
+  const w = lair(3, 8); // 많이 다치면: 2분의 1 아래
+  expect([w.ask, me(w)!.place]).toEqual([null, 'cave2']);
+  expect(w.hp).toBeGreaterThan(8);
+  expect(w.log.map((l) => l.text)).toContain('주인의 방 앞에서 한 시간 쉬었다.');
+  const fine = lair(3, maxHp(lair(3, 1)));
+  expect(fine.log.map((l) => l.text)).not.toContain('주인의 방 앞에서 한 시간 쉬었다.');
+  const rested = (back: Plan['back']) => lair(3, 15, back).log.some((l) => l.text === '주인의 방 앞에서 한 시간 쉬었다.'); // 체력 10분의 4쯤
+  expect([rested('half'), rested('never')]).toEqual([true, false]);
+});
+test('쉬고도 기준 아래면 들어가지 않고 1층으로 돌아간다', () => {
+  const w = lair(3, 1, 'half');
+  run(w, 3);
+  expect([w.ask, me(w)!.place, w.fight]).toEqual([null, 'cave1', null]);
+  expect(w.log.map((l) => l.text)).toContain('주인의 방 앞에서 돌아섰다.');
 });
 test('상자를 연 날과 던전에 있는 것은 저장된다', () => {
   const w = chest(4);
-  choose(w, 'careful');
   const b = decode(encode(w))!;
   expect([b.loot, me(b)!.place]).toEqual([w.loot, 'cave1']);
   const d = JSON.parse(encode(w));
@@ -213,6 +217,7 @@ test('놔두면 동료와 함께일 때 던전에도 가고, 혼자서는 안 �
       const w = createWorld(s, hero(['brave', 'hot']));
       w.lv = 3;
       w.party = mates;
+      if (!mates.length) w.plan.mood = 'careful'; // 보통이면 마주친 일행과 함께 싸우다 그 일행과 들어가기도 한다
       for (const id of mates) w.mates[id] = { lv: 3, xp: 0, hp: 60, hurt: 0 };
       const m = me(w)!;
       let was = '';

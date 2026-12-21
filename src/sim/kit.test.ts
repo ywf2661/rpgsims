@@ -4,10 +4,9 @@ import type { Npc } from '../data/folk';
 import { DRAFT, type Hero, type Trait } from '../data/hero';
 import { maxHp, spawn } from './fight';
 import { bill, buy, fixCost, prepWhy, usual, wear, type Pack } from './kit';
-import { choose } from './den';
 import { tick } from './live';
 import { choices, order } from './orders';
-import { alone, reply, run } from './testkit';
+import { alone, beside, reply, run } from './testkit';
 import { createWorld, edgeOf, mate, me, setHp, type World } from './world';
 
 const hero = (traits: Trait[], more: Partial<Hero> = {}): Hero => ({ ...DRAFT, name: '나린', traits, ...more });
@@ -98,7 +97,7 @@ function brawlOnce(w: World, place: 'meadow' | 'cave1'): void {
   const f = w.foes.find((q) => q.place === place && q.kind !== 'king')!;
   w.foes = [f];
   f.hp = 1;
-  Object.assign(me(w)!, { x: f.x + 0.8, z: f.z });
+  Object.assign(me(w)!, beside(w, f));
   for (let i = 0; i < 200 && w.foes.length; i++) run(w, 0.1);
   run(w, 0.5);
   expect(w.foes.length).toBe(0);
@@ -207,6 +206,7 @@ function venture(seed: number, geared: boolean, deep: boolean, p: Pack, lv = dee
   w.t = 1440 + 9 * 60;
   w.foes = w.foes.filter((f) => f.place !== 'meadow'); // 초원에서 번 돈은 세지 않는다
   w.gold = 300;
+  w.plan.share = 'keep';
   buy(w, p);
   const start = 300;
   expect(order(w, { k: 'go', to: 'cave1' })).toBeNull();
@@ -214,7 +214,7 @@ function venture(seed: number, geared: boolean, deep: boolean, p: Pack, lv = dee
   let been = false;
   for (let i = 0; i < 60000; i++) {
     tick(w);
-    if (w.ask === 'share') choose(w, 'keep'); else reply(w);
+    reply(w);
     const at = me(w)!.place;
     if (at === 'cave1') been = true;
     if (been && (at === 'village' || at === 'home') && !w.ask) break;

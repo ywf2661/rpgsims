@@ -2,11 +2,13 @@
 import { LUNCH, LUNCHES, POTION, POTIONS, bill, fixCost, prepWhy, usual, type Pack } from '../sim/kit';
 import type { World } from '../sim/world';
 import { el, refill } from './el';
+import { planBox } from './plan';
 
 // done(p, go): p는 살 것(안 사면 null), go는 던전으로 떠나는가
 export function prepPanel(w: World, from: 'stall' | 'map', done: (p: Pack | null, go: boolean) => void): HTMLElement {
   let p = usual(w);
   const box = el('div', { className: 'menu ask prep', role: 'dialog', 'aria-label': '던전 준비' });
+  const plan = planBox(w, () => {}); // 다시 그려도 고른 것이 남게 한 번만 만든다
   const draw = () => {
     const no = prepWhy(w, p);
     const fix = fixCost(w);
@@ -20,6 +22,7 @@ export function prepPanel(w: World, from: 'stall' | 'map', done: (p: Pack | null
     };
     refill(box,
       el('p', { className: 'stack' }, el('b', {}, '던전 준비'), el('small', {}, '동료 몫까지 내가 내요.')),
+      plan,
       step('lunch', `도시락 · 하나에 ${LUNCH}닢`, `가진 것 ${w.lunch}개`, LUNCHES),
       step('potion', `물약 · 한 병에 ${POTION}닢`, `가진 것 ${w.potion}병`, POTIONS),
       el('button', { type: 'button', 'data-k': 'fix', 'aria-pressed': p.fix, disabled: !fix, onclick: () => { p = { ...p, fix: !p.fix }; draw(); } },

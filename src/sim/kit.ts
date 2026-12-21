@@ -4,6 +4,7 @@ import { crops } from './farm';
 import { pop } from './fight';
 import { go } from './act';
 import { DEN_LV, HUNGRY } from './live';
+import { isCave } from './floor';
 import { COUNT } from './tale';
 import { offToday } from './errand';
 import { J, WEAR, gearOf, hour, hpOf, log, mate, maxHpOf, of, setHp, wornOf, type Id, type Pack, type Person, type World } from './world';
@@ -44,7 +45,7 @@ export function wear(w: World, n: number): void {
 // ── 도시락 ──
 // 던전에서 이긴 뒤 배가 고프거나 많이 다친 사람이 하나씩 먹는다
 export function snack(w: World, team: Person[]): void {
-  if (team[0]?.place !== 'cave1' && team[0]?.place !== 'cave2') return;
+  if (!isCave(team[0]?.place ?? null)) return;
   for (const p of team) {
     if (!w.lunch) return;
     if (p.food >= HUNGRY && hpOf(w, p.id) >= maxHpOf(w, p.id) / 2) continue;

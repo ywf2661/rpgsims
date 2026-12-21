@@ -24,7 +24,17 @@ const LOOK: Record<FoeKind, Look> = {
   king: { kit: 'slime', size: 0.72, lift: 0, turn: -Math.PI / 2, high: 2.25, tint: { Body: 0xe07a9a }, rest: 'Idle', walk: 'Walk' },
   bat: { kit: 'bat', size: 0.26, lift: 0.55, turn: 0, high: 1.95, rest: 'Flying', walk: 'Flying' },
   skeleton: { kit: 'skeleton', size: 0.33, lift: 0, turn: 0, high: 2.05, rest: 'Idle', walk: 'Running' },
+  captain: { kit: 'skeleton', size: 0.5, lift: 0, turn: 0, high: 3.1, tint: { Skeleton: 0xb5794a }, rest: 'Idle', walk: 'Running' }, // 녹슨 빛 큰 해골
   dragon: { kit: 'dragon', size: 0.85, lift: 0.45, turn: 0, high: 3.6, rest: 'Flying', walk: 'Flying' },
+  // 깊은 층의 변종: 색과 크기만 바꾼다
+  moss: { kit: 'slime', size: 0.37, lift: 0, turn: -Math.PI / 2, high: 1.05, tint: { Body: 0x6f8f3a }, rest: 'Idle', walk: 'Walk' },
+  venom: { kit: 'bat', size: 0.28, lift: 0.55, turn: 0, high: 2.0, tint: { Main: 0x2f5a1c, Belly: 0x9acd32 }, rest: 'Flying', walk: 'Flying' },
+  mossKing: { kit: 'slime', size: 0.8, lift: 0, turn: -Math.PI / 2, high: 2.5, tint: { Body: 0x55702a }, rest: 'Idle', walk: 'Walk' },
+  dark: { kit: 'skeleton', size: 0.35, lift: 0, turn: 0, high: 2.15, tint: { Skeleton: 0x45414d }, rest: 'Idle', walk: 'Running' },
+  knight: { kit: 'skeleton', size: 0.56, lift: 0, turn: 0, high: 3.4, tint: { Skeleton: 0x2c2833 }, rest: 'Idle', walk: 'Running' }, // 큰 검은 해골
+  blaze: { kit: 'bat', size: 0.28, lift: 0.55, turn: 0, high: 2.0, tint: { Main: 0x9c2414, Belly: 0xffa030 }, rest: 'Flying', walk: 'Flying' },
+  fire: { kit: 'slime', size: 0.4, lift: 0, turn: -Math.PI / 2, high: 1.1, tint: { Body: 0xe8572a }, rest: 'Idle', walk: 'Walk' },
+  red: { kit: 'dragon', size: 0.98, lift: 0.5, turn: 0, high: 4.1, tint: { Main: 0x9a1a10, Belly: 0xe0a030 }, rest: 'Flying', walk: 'Flying' },
 };
 const ONCE = new Set(['Attack', 'Hit', 'Death']);
 const crownMat = new T.MeshBasicMaterial({ color: 0xffd34d });
@@ -60,7 +70,7 @@ export function beast(kind: FoeKind, kits: Monsters): Beast {
     };
     o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material);
   });
-  if (kind === 'king') { // 왕관
+  if (kind === 'king' || kind === 'mossKing') { // 왕관
     const crown = new T.Group();
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * Math.PI * 2;
