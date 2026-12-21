@@ -6,7 +6,7 @@ import { JOBS, type Job, type Stat } from '../data/hero';
 import { BACK, FLEE, LOOT, RUN, START } from '../data/lines';
 import { PLACES, wild, type PlaceId } from '../data/places';
 import { stop, walkTo } from './act';
-import { walkable, type Grid } from './path';
+import { findPath, seeThrough, walkable, type Grid } from './path';
 import { listed, wrap } from './tale';
 import { note } from './news';
 import { slewWith } from './wish';
@@ -166,6 +166,18 @@ function fall(w: World, team: Person[], f: Foe): void {
 }
 
 // 곧장 다가간다. 벽에 막히면 벽을 따라 미끄러진다
+// 둘 사이에 바위가 없나(벽 너머로는 보지도 치지도 못한다)
+export function clear(g: Grid, a: { x: number; z: number }, b: { x: number; z: number }): boolean {
+  const n = Math.ceil(dist(a, b) / 0.25);
+  for (let i = 1; i < n; i++) if (!seeThrough(g, Math.floor(a.x + ((b.x - a.x) * i) / n), Math.floor(a.z + ((b.z - a.z) * i) / n))) return false;
+  return true;
+}
+// 보이면 곧장, 가려 있으면 길을 찾아 한 칸씩 다가간다
+function chase(p: { x: number; z: number; dir: number }, to: { x: number; z: number }, d: number, g: Grid): void {
+  if (clear(g, p, to)) return toward(p, to, d, g);
+  const path = findPath(g, [Math.floor(p.x), Math.floor(p.z)], [Math.floor(to.x), Math.floor(to.z)]);
+  toward(p, path && path.length > 1 ? { x: path[1][0] + 0.5, z: path[1][1] + 0.5 } : to, d, g);
+}
 function toward(p: { x: number; z: number; dir: number }, to: { x: number; z: number }, d: number, g: Grid): void {
   const n = dist(p, to);
   if (n < 0.01) return;
@@ -194,7 +206,7 @@ export function brawl(w: World, m: Person): boolean {
   const g = grid(w, m.place);
   const here = w.foes.filter((f) => f.place === m.place);
   const see = MOOD[w.plan.mood].see;
-  if (!w.calm) for (const f of here) if (!f.mad && team.some((p) => dist(f, p) < see)) { f.mad = true; if (!w.fight) begin(w, team); }
+  if (!w.calm) for (const f of here) if (!f.mad && team.some((p) => dist(f, p) < see && clear(g, f, p))) { f.mad = true; if (!w.fight) begin(w, team); }
   for (const f of here) if (!f.mad) roam(w, f, g);
   if (!w.fight) return false;
   for (const p of team) if (p.id !== 'me' && !w.went.includes(p.id as Npc)) w.went.push(p.id as Npc); // 나눌 때 몫을 받는다
@@ -211,7 +223,7 @@ export function brawl(w: World, m: Person): boolean {
     f.cd -= DT;
     const t = target(w, f, up());
     if (!t) continue;
-    if (dist(f, t) > 1.2) { toward(f, t, FOES[f.kind].speed * DT, g); continue; }
+    if (dist(f, t) > 1.2 || !clear(g, f, t)) { chase(f, t, FOES[f.kind].speed * DT, g); continue; }
     f.dir = Math.atan2(t.x - f.x, t.z - f.z);
     if (f.cd > 0) continue;
     f.cd = FOES[f.kind].every;
@@ -261,12 +273,12 @@ function act(w: World, m: Person, S: Side, g: Grid): void {
   m.anim = S.hurtT ? 'hit' : 'idle';
   if (S.lag) return;
   const ward = m.id === 'me' && F.cover && w.people.find((p) => p.id === F.cover);
-  if (ward && dist(m, ward) > 1.2) { toward(m, ward, run, g); m.anim = 'run'; return; } // 막아선 동료 곁으로 간다
+  if (ward && dist(m, ward) > 1.2) { chase(m, ward, run, g); m.anim = 'run'; return; } // 막아선 동료 곁으로 간다
   // 욕심이 많으면 싸우다가도 은화부터 줍는다. 괴물 발밑의 은화는 괴물을 치운 뒤에
   const coin = has(w, m, 'greedy') && w.drops.find((d) => !mad(w).some((f) => dist(f, d) < 1.5));
   if (coin) {
     if (m.say !== LOOT && m.id === 'me') say(m, LOOT, 1.5);
-    toward(m, coin, run, g);
+    chase(m, coin, run, g);
     m.anim = 'run';
     if (dist(m, coin) < 0.3) take(w, coin);
     return;
@@ -278,12 +290,12 @@ function act(w: World, m: Person, S: Side, g: Grid): void {
   if (!f) { f = aimAt(w, m, foes, job); S.pick = false; }
   if (!f) return;
   S.foe = f.id;
-  if (dist(f, m) > (far(job) ? 5 : 1.5)) { toward(m, f, run, g); m.anim = 'run'; return; }
+  if (dist(f, m) > (far(job) ? 5 : 1.5) || !clear(g, m, f)) { chase(m, f, run, g); m.anim = 'run'; return; }
   m.dir = Math.atan2(f.x - m.x, f.z - m.z);
   if (!S.hurtT) m.anim = job === 'warrior' ? 'sword' : far(job) ? 'spell' : 'punch';
   if (S.cd) return;
   S.cd = EVERY * MOOD[w.plan.mood].every * (F.guard ? 2 : 1);
-  const all = S.skill ? null : skill(w, m, f);
+  const all = S.skill ? null : skill(w, m, f)?.filter((q) => clear(g, m, q)) ?? null; // 재주도 벽 너머로는 닿지 않는다
   if (all) { S.skill = SKILL; pop(w, m.x, m.z, TRICK[job], true); }
   for (const q of all ?? [f]) strike(w, m, q, all && job === 'rogue' ? 2 : 1);
   if (all && job === 'monk') { const d = dist(f, m) || 1; const to = { x: f.x + ((f.x - m.x) / d) * 9, z: f.z + ((f.z - m.z) / d) * 9 }; for (let i = 0; i < 5; i++) toward(f, to, 0.5, g); f.dir += Math.PI; f.cd += 0.8; } // 밀쳐내도 벽 너머로는 안 간다

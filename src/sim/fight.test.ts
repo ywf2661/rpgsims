@@ -226,3 +226,51 @@ test('스스로 나선 싸움에서는 용감하지 않으면 많이 다치기 �
     expect(near(['brave', 'kind']).hurt, `시드 ${s}`).toBeGreaterThan(0);
   }
 });
+
+// ── 벽 너머 ──
+import { clear } from './fight';
+import { floorOf } from './floor';
+import { grid } from './world';
+// 오늘 1층에서 4칸 안인데 바위에 가린 두 바닥 칸
+function hidden(w: World): [[number, number], [number, number]] {
+  const g = grid(w, 'cave1');
+  const open = (x: number, z: number) => !g.blocked[z * g.w + x];
+  for (let z = 0; z < g.h; z++) for (let x = 2; x < g.w - 2; x++) for (let b = 0; b < g.h; b++) for (let a = x + 2; a < Math.min(g.w, x + 4); a++)
+    if (open(x, z) && open(a, b) && Math.hypot(a - x, b - z) < 4 && !clear(g, { x: x + 0.5, z: z + 0.5 }, { x: a + 0.5, z: b + 0.5 })) return [[x, z], [a, b]];
+  throw Error('없다');
+}
+function behind(seed: number, job: Job): World {
+  const w = createWorld(seed, hero(['brave', 'kind'], { job }));
+  w.t = 1440 + 600;
+  w.day = 2;
+  const [[x, z], [a, b]] = hidden(w);
+  Object.assign(me(w)!, { place: 'cave1', x: x + 0.5, z: z + 0.5, steps: [] });
+  spawn(w);
+  const f = w.foes.find((q) => q.place === 'cave1' && q.kind === 'skeleton')!;
+  Object.assign(f, { x: a + 0.5, z: b + 0.5, home: { x: a + 0.5, z: b + 0.5 }, to: { x: a + 0.5, z: b + 0.5 } });
+  w.foes = [f];
+  alone(w);
+  return w;
+}
+test('벽 너머 괴물은 덤비지 않고, 시켜서 싸우면 마법사도 벽 너머로 치지 않고 돌아가서 친다', () => {
+  for (const seed of [1, 2, 3]) {
+    const w = behind(seed, 'wizard');
+    const f = w.foes[0];
+    const g = grid(w, 'cave1');
+    run(w, 1);
+    expect(f.mad, `시드 ${seed}`).toBe(false);
+    expect(order(w, { k: 'fight', foe: f.id })).toBeNull();
+    let hp = f.hp;
+    for (let i = 0; i < 1200 && w.foes.length && w.fight !== undefined; i++) {
+      run(w, 0.1);
+      if (f.hp < hp) expect(clear(g, me(w)!, f), `시드 ${seed}`).toBe(true);
+      hp = f.hp;
+      if (!w.foes.includes(f)) break;
+    }
+    expect(w.foes.includes(f), `시드 ${seed}`).toBe(false); // 돌아가서 잡았다
+  }
+});
+test('층마다 이어진 조각이 다르다(괴물 자리도 층이 정한다)', () => {
+  const w = createWorld(1, hero(['brave', 'kind']));
+  expect(floorOf(w, 'cave1').pieces.length).toBeGreaterThanOrEqual(3);
+});

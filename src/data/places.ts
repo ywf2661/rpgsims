@@ -81,19 +81,18 @@ export const PLACES: Record<PlaceId, Place> = {
   },
   meadow: {
     name: '초원', w: 28, h: 20, solid: [],
-    exits: [{ to: 'village', cell: [0, 10], arrive: [39, 10] }, { to: 'cave1', cell: [27, 10], arrive: [0, 9] }],
+    exits: [{ to: 'village', cell: [0, 10], arrive: [39, 10] }, { to: 'cave1', cell: [27, 10], arrive: [0, 6] }],
     furn: [],
   },
-  // 방 셋. 벽 틈으로 잇는다. 상자는 가운데 방 구석에 있다
+  // 던전의 층. 막힌 칸은 그날 이은 방 조각이 정한다(sim/floor.ts). 들어오는 문은 왼쪽, 내려가는 계단은 오른쪽 끝
   cave1: {
-    name: '던전 1층', w: 24, h: 18, solid: [[8, 0, 1, 8], [8, 11, 1, 7], [16, 0, 1, 3], [16, 6, 1, 12], [14, 15, 1, 1]],
-    exits: [{ to: 'meadow', cell: [0, 9], arrive: [27, 10] }, { to: 'cave2', cell: [23, 3], arrive: [0, 7] }],
+    name: '던전 1층', w: 32, h: 14, solid: [],
+    exits: [{ to: 'meadow', cell: [0, 6], arrive: [27, 10] }, { to: 'cave2', cell: [31, 6], arrive: [0, 6] }],
     furn: [],
   },
-  // 던전 주인인 작은 용의 방. 기둥 넷
   cave2: {
-    name: '던전 2층', w: 16, h: 14, solid: [[5, 3, 1, 1], [5, 10, 1, 1], [10, 3, 1, 1], [10, 10, 1, 1]],
-    exits: [{ to: 'cave1', cell: [0, 7], arrive: [23, 3] }],
+    name: '던전 2층', w: 32, h: 14, solid: [],
+    exits: [{ to: 'cave1', cell: [0, 6], arrive: [31, 6] }],
     furn: [],
   },
   house1: house('house1', [[7, 0, 1, 1], [0, 7, 1, 1]]),
@@ -108,6 +107,5 @@ export const isHouse = (p: PlaceId | null): p is Dwelling => HOUSES.includes(p a
 export const isShop = (p: PlaceId | null): p is ShopId => SHOPS.includes(p as ShopId);
 export const indoor = (p: PlaceId | null) => p === 'home' || p === 'upstairs' || p === 'tavern' || isHouse(p) || isShop(p); // 인형의 집으로 그리는 실내
 export const wild = (p: PlaceId | null): p is Wild => p === 'meadow' || p === 'cave1' || p === 'cave2'; // 괴물이 사는 바깥
-export const CHEST: { place: 'cave1'; cell: Cell; stand: Cell } = { place: 'cave1', cell: [14, 15], stand: [14, 14] }; // stand: 여는 사람이 서는 칸
 export const GATE: Cell = [39, 10]; // 모험을 떠나고 돌아오는 길. 숲이 막혀 있어도 오솔길(TRAIL)로 닿는다
 

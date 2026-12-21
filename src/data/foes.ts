@@ -12,9 +12,7 @@ export const FOES: Record<FoeKind, { name: string; hp: number; hit: number; spee
   captain: { name: '해골 대장', hp: 240, hit: 10, speed: 1.3, every: 1.6, silver: [30, 45], xp: 60, drops: [['scrap', 1]] }, // 1층 주인
   dragon: { name: '작은 용', hp: 650, hit: 14, speed: 1.0, every: 1.8, silver: [80, 110], xp: 120, drops: [['scale', 1]] },
 };
-// 줄 번호가 괴물의 번호다. 초원은 입구(왼쪽)에서 멀수록 세다
+// 초원의 괴물. 줄 번호가 괴물의 번호다. 입구(왼쪽)에서 멀수록 세다. 던전의 괴물은 그날의 층이 세운다(sim/floor.ts)
 export const DEN: [kind: FoeKind, place: Wild, x: number, z: number][] = [
   ['slime', 'meadow', 9, 8], ['slime', 'meadow', 13, 14], ['bat', 'meadow', 15, 6], ['slime', 'meadow', 18, 11], ['bat', 'meadow', 21, 16], ['king', 'meadow', 24, 6],
-  ['skeleton', 'cave1', 5, 14], ['skeleton', 'cave1', 12, 5], ['skeleton', 'cave1', 12, 12], ['bat', 'cave1', 10, 15], ['skeleton', 'cave1', 20, 10], ['bat', 'cave1', 21, 15],
-  ['dragon', 'cave2', 12, 7],
 ];

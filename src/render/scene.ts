@@ -10,6 +10,7 @@ import { LINGER, POP } from '../sim/react';
 import { band, hpOf, level, maxHpOf, me, nameOf, pk, sheet, sizeOf, type Face, type Id, type Person, type World } from '../sim/world';
 import { RACE, type Body, type Models } from './models';
 import { buildCave } from './cave';
+import { floorKey, isCave } from '../sim/floor';
 import { buildField } from './field';
 import { indoor, lens, widths, type Dims } from './lens';
 import { buildMeadow } from './meadow';
@@ -22,7 +23,6 @@ import { wideKey } from './wilds';
 const CAM = new T.Vector3(16, 16.8, 16);
 const ONCE = new Set(['pick', 'hit']); // 한 번만 하는 동작
 const outside = (p: PlaceId | null) => p === 'village' || p === 'farm' || p === 'meadow';
-const cave = (p: PlaceId | null): p is 'cave1' | 'cave2' => p === 'cave1' || p === 'cave2';
 const SEAT = -0.02;
 const NEAR = 3.5; // 이 안에서 하는 말은 글로 보인다
 const PAIR = ['#ff9e7a', '#6fc3f7', '#b79cff', '#7fd68a', '#f2c94c']; // 한 대화의 두 사람이 같이 쓰는 테두리 색
@@ -72,7 +72,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
   let dims: Dims = [1, 1]; // 지금 장소의 쓰는 크기(그릴 때마다 sizeOf로)
   function enter(to: PlaceId, w: World): void {
     if (place) stages[place]!.root.visible = false;
-    const s = (stages[to] ??= to === 'village' ? buildVillage(m, w) : to === 'meadow' ? buildMeadow(m) : to === 'farm' ? buildField(m, w) : cave(to) ? buildCave(m, to) : buildRoom(m, w, to));
+    const s = (stages[to] ??= to === 'village' ? buildVillage(m, w) : to === 'meadow' ? buildMeadow(m) : to === 'farm' ? buildField(m, w) : isCave(to) ? buildCave(m, w, to) : buildRoom(m, w, to));
     for (const [id, o] of mobs) scrap(id, o); // 다른 곳의 괴물
     s.root.visible = true;
     sc.add(s.root);
@@ -429,7 +429,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
     const day = daylight(w);
     sky.color.copy(a.set(0xa8b8e8).lerp(b.set(0xfff4e4), day));
     sky.intensity = outside(place) ? 0.95 + day * 1.15 : 1.45 + day * 0.6;
-    if (cave(place)) { sky.color.set(0x9a94b8); sky.intensity = 0.8; sun.color.set(0x8f9ad8); sun.intensity = 0.55; sun.target.position.copy(at); sun.position.copy(at).add(v.set(7, 15, 5.5)); return; } // 던전은 낮에도 어둡다
+    if (isCave(place)) { sky.color.set(0x9a94b8); sky.intensity = 0.8; sun.color.set(0x8f9ad8); sun.intensity = 0.55; sun.target.position.copy(at); sun.position.copy(at).add(v.set(7, 15, 5.5)); return; } // 던전은 낮에도 어둡다
     sun.color.copy(a.set(0x9fb2ff).lerp(b.set(0xffe9c8), day).lerp(b.set(0xffab6b), dusk(w) * 0.6));
     sun.intensity = 1.1 + day * 1.3;
     sun.target.position.copy(at);
@@ -462,8 +462,8 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
     draw(w: World, dt: number, run: boolean): void {
       const my = me(w) ?? null;
       const to = my?.place ?? 'village';
-      const key = to === 'home' || to === 'upstairs' ? homeKey(w) : to === 'village' ? wideKey(w) : undefined;
-      if (key !== undefined && stages[to] && stages[to].key !== key) { // 집을 늘렸거나 모양을 바꿨다. 마을은 숲을 걷어 냈다
+      const key = to === 'home' || to === 'upstairs' ? homeKey(w) : to === 'village' ? wideKey(w) : isCave(to) ? floorKey(w, to) : undefined;
+      if (key !== undefined && stages[to] && stages[to].key !== key) { // 집을 늘렸거나 모양을 바꿨다. 마을은 숲을 걷어 냈다. 던전은 층이 바뀌었다
         sc.remove(stages[to].root); // ponytail: 가구 모델과 함께 쓰는 재질이라 dispose하지 않는다. 늘리기는 판에 두 번뿐
         delete stages[to];
         if (place === to) place = null;

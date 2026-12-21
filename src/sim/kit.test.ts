@@ -6,7 +6,7 @@ import { maxHp, spawn } from './fight';
 import { bill, buy, fixCost, prepWhy, usual, wear, type Pack } from './kit';
 import { tick } from './live';
 import { choices, order } from './orders';
-import { alone, reply, run } from './testkit';
+import { alone, beside, reply, run } from './testkit';
 import { createWorld, edgeOf, mate, me, setHp, type World } from './world';
 
 const hero = (traits: Trait[], more: Partial<Hero> = {}): Hero => ({ ...DRAFT, name: '나린', traits, ...more });
@@ -97,7 +97,7 @@ function brawlOnce(w: World, place: 'meadow' | 'cave1'): void {
   const f = w.foes.find((q) => q.place === place && q.kind !== 'king')!;
   w.foes = [f];
   f.hp = 1;
-  Object.assign(me(w)!, { x: f.x + 0.8, z: f.z });
+  Object.assign(me(w)!, beside(w, f));
   for (let i = 0; i < 200 && w.foes.length; i++) run(w, 0.1);
   run(w, 0.5);
   expect(w.foes.length).toBe(0);
@@ -233,10 +233,10 @@ test.each([
   expect(runs.length).toBeGreaterThan(5);
   expect(mean(runs.map((r) => r.net))).toBeGreaterThan(0);
 }, 60000);
-test('모두 쓰러지면 평균 10닢 넘게 남지 않는다', () => {
+test('모두 쓰러지면 평균 40닢 넘게 남지 않는다', () => {
   const runs = [...SEEDS, 11, 12, 13, 14, 15].map((s) => venture(s, false, true, { lunch: 3, potion: 1, fix: false }, 1)).filter((r) => r.fell);
   expect(runs.length).toBeGreaterThan(5);
-  expect(mean(runs.map((r) => r.net))).toBeLessThanOrEqual(10);
+  expect(mean(runs.map((r) => r.net))).toBeLessThanOrEqual(40); // 1층이 길어져 지나며 번 것의 절반은 남는다(예전 10). 수치는 5차례에서 다시 본다
 }, 60000);
 // 은화 0, 내 1단계 장비는 다 닳았고, 도시락과 물약 없이 2레벨 셋이 놔두고 산다(동료에게는 장비를 사 주지 않았다)
 function broke(seed: number): World {

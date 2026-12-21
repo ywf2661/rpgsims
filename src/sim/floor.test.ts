@@ -56,3 +56,45 @@ test('같은 날은 같은 층이고, 이레 안에 같은 층의 조각 조합�
   const days = new Set(Array.from({ length: 7 }, (_, d) => floorOf({ root: 1, dawn: d }, 'cave1').pieces.join()));
   expect(days.size).toBe(7);
 });
+
+// ── 층을 쓰는 규칙 ──
+import { DRAFT } from '../data/hero';
+import { decode, encode } from '../save';
+import { at as cellAt } from './act';
+import { tick } from './live';
+import { createWorld, grid as gridOf, me, type World } from './world';
+import { walkable } from './path';
+
+const rockOf = (w: World): Cell => { const f = floorOf(w, 'cave1'); return f.rocks.find(([x, z]) => x > 0 && z > 0)!; };
+const onFloor = (w: World, id: string) => { const p = w.people.find((q) => q.id === id)!; return walkable(gridOf(w, p.place), ...cellAt(p)); };
+test('1층에는 그날의 괴물과 주인 자리에 해골 대장이 있다', () => {
+  const w = createWorld(4, { ...DRAFT, name: '나린', traits: ['brave', 'kind'] });
+  const f = floorOf(w, 'cave1');
+  const cave = w.foes.filter((q) => q.place === 'cave1');
+  expect(cave.map((q) => q.kind)).toEqual(f.foes.map(([k]) => k));
+  const boss = cave.at(-1)!;
+  expect([boss.kind, boss.x, boss.z]).toEqual(['captain', f.foes.at(-1)![1] + 0.5, f.foes.at(-1)![2] + 0.5]);
+  expect(w.foes.filter((q) => q.place === 'cave2').at(-1)!.kind).toBe('dragon');
+  expect(new Set(w.foes.map((q) => q.id)).size).toBe(w.foes.length);
+});
+test('아침에 층이 바뀌면 동굴 안에서 벽 속에 있게 된 사람은 가까운 바닥으로 옮겨진다', () => {
+  const w = createWorld(4, { ...DRAFT, name: '나린', traits: ['brave', 'kind'] });
+  const d = w.people.find((p) => p.id === 'dorga')!;
+  w.t = 1440 + 7.9 * 60;
+  for (let i = 0; i < 5; i++) tick(w);
+  const next = floorOf({ root: w.root, dawn: w.dawn + 1 }, 'cave1');
+  const [x, z] = next.rocks.find(([a, b]) => a > 0 && b > 0)!;
+  w.t = 1440 + 8 * 60 - 0.01;
+  Object.assign(d, { place: 'cave1', x: x + 0.5, z: z + 0.5, hidden: '', steps: [] });
+  tick(w); // 층이 바뀌는 바로 그 틱
+  expect([floorOf(w, 'cave1').key, d.place]).toEqual([next.key, 'cave1']);
+  expect(onFloor(w, 'dorga')).toBe(true);
+});
+test('예전 저장을 열 때 동굴 안 벽 속에 있으면 바닥에 선다', () => {
+  const w = createWorld(4, { ...DRAFT, name: '나린', traits: ['brave', 'kind'] });
+  const [x, z] = rockOf(w);
+  Object.assign(me(w)!, { place: 'cave1', x: x + 0.5, z: z + 0.5 });
+  const b = decode(encode(w))!;
+  expect(me(b)!.place).toBe('cave1');
+  expect(onFloor(b, 'me')).toBe(true);
+});

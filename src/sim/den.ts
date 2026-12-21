@@ -1,6 +1,7 @@
 // 묻는 창과 던전의 고비: 보물 상자 앞, 던전 주인의 방 앞은 묻지 않고 작전대로 한다(한 번 나갈 때 한 번)
 import { note } from './news';
-import { CHEST, wild } from '../data/places';
+import { wild } from '../data/places';
+import { chestOf } from './floor';
 import { stop, travel } from './act';
 import { bandName, greet } from './band';
 import { answer, errandWhy, offToday } from './errand';
@@ -59,8 +60,9 @@ const REST = 60;
 export const chestLeft = (w: World) => w.loot !== w.dawn && !w.seen.includes('chest');
 // 상자 곁에 서면 연다. 싸우는 중에는 안 연다
 export function peek(w: World, m: Person): void {
-  if (m.place !== CHEST.place || w.fight || !chestLeft(w)) return;
-  const [x, z] = CHEST.cell;
+  const chest = chestOf(w);
+  if (m.place !== 'cave1' || !chest || w.fight || !chestLeft(w)) return;
+  const [x, z] = chest.cell;
   if (Math.hypot(m.x - x - 0.5, m.z - z - 0.5) > 1.6) return;
   w.seen.push('chest');
   const { mood } = w.plan; // 묻지 않고 싸우는 태도대로 연다. 보통이면 함정 걱정이 적을 때만 바로

@@ -110,6 +110,7 @@ test('누구와 친해지길 바라면 그 사람을 찾아가 말을 걸고, �
   until(w, 2, 8);
   w.hurt = 1e6;
   w.rel[pk('sera', 'rowen')] = 5;
+  w.rel[pk('me', 'sera')] ??= 0; // 아는 사람의 일이어야 들은 소식도 일지에 남는다
   give(w, 'sera', { k: 'friend', to: 'rowen', n: 0, day: 2 });
   until2(w, () => !w.wish.sera || w.wish.sera.k !== 'friend', 4);
   expect(rel(w, 'sera', 'rowen')).toBeGreaterThanOrEqual(25);

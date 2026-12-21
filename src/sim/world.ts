@@ -19,6 +19,7 @@ import { newEvents, type Events } from './event';
 import { BASE_PLAN, type Plan } from '../data/plan';
 import type { Guest } from './guests';
 import type { Cell, Grid } from './path';
+import { CAVES, MOB_MAX, depthOf, floorOf, isCave } from './floor';
 
 export const DT = 0.1; // 한 틱(실제 초)
 export type Id = Npc | 'me';
@@ -192,7 +193,9 @@ export const hpOf = (w: World, id: Id) => (id === 'me' ? w.hp : mate(w, id).hp);
 export function setHp(w: World, id: Id, v: number): void { const n = Math.max(0, Math.min(maxHpOf(w, id), v)); if (id === 'me') w.hp = n; else mate(w, id).hp = n; }
 // 오늘 잡지 않은 괴물을 제자리에 둔다
 export function spawn(w: World): void {
-  w.foes = DEN.flatMap(([kind, place, a, b], id): Foe[] => {
+  const all: [FoeKind, Wild, number, number, number][] = DEN.map(([kind, place, x, z], id) => [kind, place, x, z, id]);
+  for (const place of CAVES) floorOf(w, place).foes.forEach(([kind, x, z], i) => all.push([kind, place, x, z, DEN.length + (depthOf(place) - 1) * MOB_MAX + i])); // 던전은 층과 자리로 번호를 매긴다
+  w.foes = all.flatMap(([kind, place, a, b, id]): Foe[] => {
     const [x, z] = [a + 0.5, b + 0.5];
     return w.slain.includes(id) ? [] : [{ id, kind, place, x, z, hp: FOES[kind].hp, dir: 0, home: { x, z }, to: { x, z }, cd: 1 + (id % 6) * 0.7, hitT: 0, mad: false }];
   });
@@ -321,10 +324,24 @@ export const opensAt = (at: number) => (Math.floor(at / 1440) + 1) * 1440 + 6 * 
 export const opened = (w: World) => Math.min(WIDE.length, w.town.built.filter((b) => w.t >= opensAt(b.at)).length);
 export const sizeOf = (w: World, p: PlaceId): [number, number] =>
   p === 'home' ? [TIERS[w.home.tier - 1].w, TIERS[w.home.tier - 1].h] : p === 'village' ? [...(opened(w) ? WIDE[opened(w) - 1].size : ROOM)] : [PLACES[p].w, PLACES[p].h];
+// 막힌 칸에 서 있으면 가장 가까운 걸을 수 있는 칸으로 옮긴다(예전 저장, 아침에 바뀐 던전 층)
+export function stand(w: World, p: Person): void {
+  const g = grid(w, p.place);
+  const [cx, cz] = [Math.max(0, Math.min(g.w - 1, Math.floor(p.x))), Math.max(0, Math.min(g.h - 1, Math.floor(p.z)))];
+  if (!g.blocked[cz * g.w + cx]) return;
+  const [x, z] = [p.x, p.z];
+  let best = Infinity;
+  g.blocked.forEach((b, i) => {
+    const [a, c] = [(i % g.w) + 0.5, Math.floor(i / g.w) + 0.5];
+    const e = Math.hypot(a - x, c - z);
+    if (!b && e < best) { best = e; p.x = a; p.z = c; }
+  });
+}
 export function grid(w: World, place: PlaceId): Grid {
   const P = PLACES[place];
   const blocked = new Uint8Array(P.w * P.h);
   const block = (x: number, z: number, a: number, b: number) => { for (let j = z; j < z + b; j++) blocked.fill(1, j * P.w + x, j * P.w + x + a); };
+  if (isCave(place)) blocked.set(floorOf(w, place).blocked); // 그날 이은 방 조각
   const [sw, sh] = sizeOf(w, place);
   if (sw < P.w || sh < P.h) { block(sw, 0, P.w - sw, P.h); block(0, sh, sw, P.h - sh); }
   if (isNest(place)) for (const r of nestLook(w, place).solid) block(...r); // 사는 사람의 꾸밈

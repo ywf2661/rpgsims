@@ -5,7 +5,9 @@ import { blocked, choose, options, type Choice } from './den';
 import { tick } from './live';
 import { come } from './comer';
 import { COMERS } from '../data/folk';
-import { hour, type Id, type Person, type World } from './world';
+import { clear } from './fight';
+import { grid, hour, type Id, type Person, type World } from './world';
+import type { PlaceId } from '../data/places';
 
 export const run = (w: World, sec: number) => { for (let i = 0; i < Math.round(sec * 10); i++) tick(w); };
 // 멈추고 묻는 것에는 고를 수 있는 것 가운데 맨 앞의 것을 고른다(놔두고 오래 돌릴 때). 다른 일행을 만나면 인사만 한다
@@ -35,4 +37,14 @@ export function watch(w: World, days: number, who?: Id, each?: () => void): { lo
     }
   }
   return { low: low / n, stuck };
+}
+// 괴물 곁의 걸을 수 있고 괴물이 보이는 칸 가운데. 던전 층은 날마다 바뀌므로 자리를 층에서 읽는다
+export function beside(w: World, f: { x: number; z: number; place: PlaceId }, far = 1): { x: number; z: number } {
+  const g = grid(w, f.place);
+  const [fx, fz] = [Math.floor(f.x), Math.floor(f.z)];
+  for (let r = far; r <= far + 3; r++) for (const [a, b] of [[-r, 0], [r, 0], [0, -r], [0, r], [-r, -r], [r, r], [-r, r], [r, -r]]) {
+    const [x, z] = [fx + a, fz + b];
+    if (x >= 0 && z >= 0 && x < g.w && z < g.h && !g.blocked[z * g.w + x] && clear(g, f, { x: x + 0.5, z: z + 0.5 })) return { x: x + 0.5, z: z + 0.5 };
+  }
+  throw Error('곁에 설 칸이 없다');
 }

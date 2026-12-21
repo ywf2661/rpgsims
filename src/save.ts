@@ -10,7 +10,6 @@ import { JOBS, STATS, isHero, type Job } from './data/hero';
 import { fixLook } from './data/looks';
 import { PLACES, SITES, type PlaceId } from './data/places';
 import { raiseNests } from './sim/nest';
-import { at } from './sim/act';
 import { LUNCHES, POTIONS, WEAR } from './sim/kit';
 import { newFarm, type Farm } from './sim/farm';
 import { NEED, SHOP, newTown, raise, widen, type Town } from './sim/town';
@@ -18,7 +17,7 @@ import { KINDS, NEWS_MAX, type News, type NewsK } from './sim/news';
 import { WISHES, type Wish, type WishK } from './sim/wish';
 import { ARCS, STEPS, type Arc, type ArcK, type Step } from './sim/arc';
 import { EVK, newEvents, type Events, type EvK } from './sim/event';
-import { LOG_MAX, createWorld, dawn, grid, living, log, maxHp, person, pk, spawn, type Id, type Log, type Nest, type Person, type World } from './sim/world';
+import { LOG_MAX, createWorld, dawn, living, stand, log, maxHp, person, pk, spawn, type Id, type Log, type Nest, type Person, type World } from './sim/world';
 
 const VERSION = 1;
 const KEY = 'rpgsims';
@@ -202,18 +201,6 @@ export function decode(raw: string): World | null {
   return w;
 }
 // 의자나 침대에 있던 사람은 가장 가까운 빈 칸에 세운다
-function stand(w: World, p: Person): void {
-  const g = grid(w, p.place);
-  const [cx, cz] = at(p);
-  if (!g.blocked[cz * g.w + cx]) return;
-  const [x, z] = [p.x, p.z];
-  let best = Infinity;
-  g.blocked.forEach((b, i) => {
-    const [a, c] = [(i % g.w) + 0.5, Math.floor(i / g.w) + 0.5];
-    const e = Math.hypot(a - x, c - z);
-    if (!b && e < best) { best = e; p.x = a; p.z = c; }
-  });
-}
 
 // 브라우저가 저장을 막았거나 꽉 찼어도 게임은 돌아가야 해서, 던지지 않고 false나 null로 알린다
 // 저장소를 꺼내는 것부터 막혀 있을 수 있어서 쓸 때마다 꺼낸다

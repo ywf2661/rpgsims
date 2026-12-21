@@ -50,6 +50,8 @@ export function comboOf(root: number, day: number, depth: number): Piece[] {
   return COMBOS[(hash(root, depth) + day * step) % N];
 }
 
+// 1층 상자. 오늘 층에 상자가 없으면 null
+export const chestOf = (w: { root: number; dawn: number }) => floorOf(w, 'cave1').chest;
 export const floorKey = (w: { root: number; dawn: number }, place: Cave) => `${w.root}:${w.dawn}:${place}`;
 const cache = new Map<string, Floor>();
 export function floorOf(w: { root: number; dawn: number }, place: Cave): Floor {

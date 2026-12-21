@@ -3,7 +3,7 @@ import { CAST, VOICE, type Npc } from '../data/folk';
 import type { Kind } from '../data/furniture';
 import type { Goal, Need } from '../data/hero';
 import { CUE, INVITE, MINE, SOUP, TALK, THANK, type Cue } from '../data/lines';
-import { CHEST, GATE, PLACES, isHouse, isShop, wild, type ShopId } from '../data/places';
+import { GATE, PLACES, isHouse, isShop, wild, type ShopId } from '../data/places';
 import { BREAD, BREAD_FILL } from '../data/shops';
 import { meet, venture } from './band';
 import { note, topic } from './news';
@@ -12,6 +12,7 @@ import { check, dare, drive, earn, hope } from './wish';
 import { arcs, pull } from './arc';
 import { cheer, greet } from './react';
 import { chestLeft, feud, peek } from './den';
+import { chestOf, isCave } from './floor';
 import { arrive, welcome } from './comer';
 import { tend } from './farm';
 import { stock } from './kit';
@@ -27,7 +28,7 @@ import { evening } from './mishap';
 import { brawl, crew, limit, low, mend } from './fight';
 import { next } from './orders';
 import { asleep, at, beside, find, go, near, seat, step, stop, travel, walkTo } from './act';
-import { DT, J, jitter, bedIn, bedroom, bond, dawn, fact, has, homeIn, homeOf, houseOf, hour, openShop, living, log, maxHp, me, nameOf, of, pick, pk, rel, rnd, say, setHp, hpOf, maxHpOf, ours, sheet, sizeOf, slot, spawn, stat, type Act, type Foe, type Furn, type Person, type Tone, type World } from './world';
+import { DT, J, jitter, stand, bedIn, bedroom, bond, dawn, fact, has, homeIn, homeOf, houseOf, hour, openShop, living, log, maxHp, me, nameOf, of, pick, pk, rel, rnd, say, setHp, hpOf, maxHpOf, ours, sheet, sizeOf, slot, spawn, stat, type Act, type Foe, type Furn, type Person, type Tone, type World } from './world';
 
 export const HUNGRY = 62; // 이 아래로 내려가면 먹을 생각을 한다
 export const TIRED = 25; // 이 아래로 내려가면 낮에도 집에 가서 눈을 붙인다
@@ -197,7 +198,8 @@ function outside(w: World, p: Person): void {
   if (p.food < 15 || p.sleep < 15 || team.some((q) => low(w, q.id, 'trip')) || h >= HUNT_END) { travel(w, p, 'village'); return; } // 물러날 때 작전: 누구라도 기준 아래면 돌아간다
   const f = prey(w, p);
   if (w.calm || (f && !walkTo(w, p, [Math.floor(f.x), Math.floor(f.z)]))) { p.steps.push({ k: 'stay', anim: 'idle', dur: 3 }); return; }
-  if (f || (p.place === CHEST.place && chestLeft(w) && walkTo(w, p, CHEST.stand))) return;
+  const chest = chestOf(w);
+  if (f || (p.place === 'cave1' && chest && chestLeft(w) && walkTo(w, p, chest.stand))) return;
   const pals = team.length > 1 && team.every((q) => hpOf(w, q.id) >= maxHpOf(w, q.id) * (limit(w, 'trip') + 0.1)); // 넉넉할 때만 더 깊이
   const deeper = p.place === 'meadow' ? pals && w.lv >= DEN_LV && h < HUNT_END - 2 && 'cave1' : p.place === 'cave1' ? pals && w.lv >= LAIR_LV && !w.seen.includes('lair') && 'cave2' : false;
   travel(w, p, deeper || 'village');
@@ -487,7 +489,10 @@ export function tick(w: World): void {
   const day = Math.floor(w.t / 1440) + 1;
   if (day > w.day) { w.day = day; w.spent = 0; for (const p of w.people) p.jobs = 0; daily(w); }
   const my = me(w);
-  if (my && !wild(my.place) && dawn(w) !== w.dawn) { w.dawn = dawn(w); w.slain = []; spawn(w); } // 바깥에 있는 동안은 되살아나지 않는다
+  if (my && !wild(my.place) && dawn(w) !== w.dawn) { // 바깥에 있는 동안은 되살아나지 않고 던전 층도 그대로다
+    w.dawn = dawn(w); w.slain = []; spawn(w);
+    for (const p of w.people) if (isCave(p.place)) { p.steps = []; stand(w, p); } // 그날의 층으로 바뀌어 길이 달라졌다
+  }
   if (w.hurt && w.t >= w.hurt) { w.hurt = 0; log(w, '다친 데가 다 나았다.', ['me'], 1); }
   mend(w);
   for (const p of w.people) {
