@@ -178,7 +178,9 @@
       .ledger p + p { font-size: 15px; }
       .menu button:disabled { opacity: 1; color: #8fb0ae; }
       .menu.ask { left: 0; right: 0; margin-inline: auto; top: 28%; min-width: 240px; } /* 멈추고 묻는 창은 가운데 */
-      .menu.prep { top: 12%; }
+      .menu.prep { top: 3%; max-height: 94%; overflow-y: auto; } /* 작전 줄까지 있어 작은 화면에서는 넘친다 */
+      .plan { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px 10px; }
+      .prep .plan { gap: 4px 10px; } .prep .plan select { min-height: 40px; }
       .prep .step { display: grid; grid-template-columns: 1fr 40px 2ch 40px; align-items: center; gap: 6px; padding-left: 4px; }
       .prep .step span { display: grid; } .prep .step b { text-align: center; } .prep .step button { text-align: center; padding: 6px 0; }
       .prep button[aria-pressed="true"] { background: var(--cream); color: var(--ink); }
