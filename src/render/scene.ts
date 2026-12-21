@@ -1,4 +1,6 @@
 // 한 장면: 카메라, 빛, 지금 있는 장소, 사람, 말풍선. 세계를 읽어 그리기만 한다
+import type { Npc } from '../data/folk';
+import { bundle } from '../sim/depart';
 import * as T from 'three';
 import { FOES } from '../data/foes';
 import type { Job } from '../data/hero';
@@ -29,7 +31,9 @@ const PAIR = ['#ff9e7a', '#6fc3f7', '#b79cff', '#7fd68a', '#f2c94c']; // 한 대
 const pairColor = (a: Id, b: Id) => PAIR[[...pk(a, b)].reduce((n, c) => n + c.charCodeAt(0), 0) % PAIR.length];
 const WARD: Wear = { outfit: 'warrior', color: null, hair: 'warrior', hairColor: null, skin: null, arms: 'warrior', weapon: 0, armor: 0 };
 
-type Look = Body & { x: number; y: number; z: number; dir: number; cur: string; acts: Record<string, T.AnimationAction>; bowl: T.Group; bubble: HTMLElement; face: HTMLElement; key: string };
+const SACK = new T.SphereGeometry(0.2, 10, 8);
+const SACK_MAT = new T.MeshStandardMaterial({ color: 0x9a7b55, roughness: 0.95 });
+type Look = Body & { x: number; y: number; z: number; dir: number; cur: string; acts: Record<string, T.AnimationAction>; bowl: T.Group; sack: T.Object3D; bubble: HTMLElement; face: HTMLElement; key: string };
 export type View = ReturnType<typeof createView>;
 export type Hit = { p: Person | null; f: number | null; exit: PlaceId | null; foe: number | null }; // f: 가구 번호
 
@@ -133,6 +137,12 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
     const bowl = m.prop('Mug', 0, 0.25, 0.1, 0, 1.9);
     bowl.rotation.x = Math.PI / 2;
     body.bone.Fist_R.add(bowl);
+    const sack = new T.Mesh(SACK, SACK_MAT); // 길 떠나는 짐 보따리(새로 온 사흘, 떠날 낌새가 있을 때)
+    sack.position.set(0, 0.16, -0.34);
+    sack.scale.set(1.25, 1.35, 0.9);
+    sack.castShadow = true;
+    sack.visible = false;
+    body.bone.Torso.add(sack);
     const bubble = document.createElement('div');
     bubble.className = 'bub';
     bubble.onclick = () => { opened.set(id, performance.now() + 3500); }; // 그림 말풍선을 누르면 글로 펼친다
@@ -142,7 +152,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
     face.hidden = true;
     says.append(face);
     sc.add(body.root);
-    const o: Look = { ...body, x: q.x, y: 0, z: q.z, dir: q.dir, cur: '', acts: {}, bowl, bubble, face, key };
+    const o: Look = { ...body, x: q.x, y: 0, z: q.z, dir: q.dir, cur: '', acts: {}, bowl, sack, bubble, face, key };
     looks.set(id, o);
     return o;
   }
@@ -215,6 +225,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
       if (o.weapon) o.weapon.visible = q.hold === 'weapon';
       if (o.sheath) o.sheath.visible = q.hold !== 'weapon';
       o.bowl.visible = q.hold === 'bowl' || q.bowl;
+      o.sack.visible = q.id !== 'me' && !guest(q) && bundle(w, q.id as Npc);
       if (run) o.mixer.update(dt);
 
       const zz = asleep(q) && !q.say; // 누워서도 말은 한다

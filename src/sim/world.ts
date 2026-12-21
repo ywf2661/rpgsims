@@ -147,7 +147,7 @@ export const houseOf = (w: World, id: Id): Dwelling | null => {
   return n?.in ? NESTS[n.site] : null;
 };
 // 새 집에 사는 사람(이사한 사람)
-export const ownerOf = (w: World, h: Dwelling): Npc | null => (Object.keys(w.nest) as Npc[]).find((id) => w.nest[id]!.in && NESTS[w.nest[id]!.site] === h) ?? null;
+export const ownerOf = (w: World, h: Dwelling): Npc | null => (Object.keys(w.nest) as Npc[]).find((id) => w.nest[id]!.in && !w.gone[id] && NESTS[w.nest[id]!.site] === h) ?? null; // 떠난 사람의 집은 빈집
 // 그 집에 사는 사람(모험을 떠난 사람은 뺀다)
 export const residents = (w: World, h: Dwelling): Person[] => w.people.filter((p) => p.id !== 'me' && houseOf(w, p.id) === h && p.hidden !== 'away');
 // ── 가게 ──

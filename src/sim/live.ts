@@ -19,7 +19,7 @@ import { tend } from './farm';
 import { stock } from './kit';
 import { broach, excuse, offToday } from './errand';
 import { daily, growTown, toil } from './town';
-import { decideStay, muse } from './depart';
+import { decideStay, depart, muse, walkOut } from './depart';
 import { growNests, nestWants } from './nest';
 import { bloom, host, roam } from './guests';
 import { hammer, raiseHome } from './home';
@@ -68,6 +68,7 @@ const cue = (w: World, p: Person, c: Cue) => say(p, pick(w, CUE[p.id][c]));
 // ── 할 일 고르기 ──
 type Want = [score: number, name: string, act: () => boolean];
 function decide(w: World, p: Person): void {
+  if (p.id !== 'me' && w.gone[p.id as Npc]) { walkOut(w, p); return; } // 떠나는 사람은 어귀로 간다
   const h = hour(w);
   if (h >= bedAt(w, p) || h < wakeAt(w, p)) {
     if (p.id !== 'me') { if (!bedtime(w, p)) p.steps.push({ k: 'stay', anim: 'idle', dur: 2 }); return; }
@@ -530,6 +531,7 @@ export function tick(w: World): void {
   arrive(w);
   decideStay(w);
   muse(w);
+  depart(w);
   if (my) { peek(w, my); feud(w, my); meet(w, my); sickbed(w, my); if (!w.ask) welcome(w, my); }
   roam(w, min);
   growTown(w);

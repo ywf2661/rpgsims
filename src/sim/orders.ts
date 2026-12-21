@@ -44,7 +44,7 @@ export type Order =
   | { k: 'look' } // 뜻밖의 일이 벌어진 곳에 가 보기
   | { k: 'feast'; f: number; n: number }; // 주점에서 한턱내기. n: 값
 export type Item = 'potion' | 'weapon' | 'armor';
-export type Deal = 'meal' | 'gift' | 'ask' | 'argue' | 'part' | 'soothe'; // 사람에게 하는 일
+export type Deal = 'meal' | 'gift' | 'ask' | 'argue' | 'part' | 'soothe' | 'hold'; // 사람에게 하는 일
 export type Target = { p: Person } | { f: Furn } | { exit: PlaceId } | { foe: Foe };
 
 const MAX = 4;
@@ -140,12 +140,12 @@ export function nameOfOrder(w: World, o: Order): string {
   if (o.k === 'go' && o.to === 'home' && me(w)!.place === 'upstairs') return '1층으로 내려가기';
   if (o.k === 'deal') {
     const n = nameOf(o.to);
-    return { meal: `${J(n, '과', '와')} 같이 밥 먹기`, gift: `${n}에게 선물하기`, ask: `${n}에게 파티 제안하기`, argue: `${n}에게 따지기`, part: `${J(n, '과', '와')} 헤어지기`, soothe: `${J(n, '을', '를')} 달래기` }[o.d];
+    return { meal: `${J(n, '과', '와')} 같이 밥 먹기`, gift: `${n}에게 선물하기`, ask: `${n}에게 파티 제안하기`, argue: `${n}에게 따지기`, part: `${J(n, '과', '와')} 헤어지기`, soothe: `${J(n, '을', '를')} 달래기`, hold: `${J(n, '을', '를')} 붙잡기` }[o.d];
   }
   return o.k === 'walk' ? '걸어가기' : o.k === 'go' ? GO[o.to] : o.k === 'talk' ? `${nameOf(o.to)}에게 말 걸기` : NAME[o.act];
 }
 // 사람에게 하는 일의 낌새. 나머지는 ''
-const sense = (w: World, o: Order) => (o.k === 'talk' ? feel(w, o.to, 'talk') : o.k === 'deal' && o.d !== 'part' && o.d !== 'soothe' ? feel(w, o.to, o.d) : '');
+const sense = (w: World, o: Order) => (o.k === 'talk' ? feel(w, o.to, 'talk') : o.k === 'deal' && o.d !== 'part' && o.d !== 'soothe' && o.d !== 'hold' ? feel(w, o.to, o.d) : '');
 // 누른 것에 할 수 있는 일
 export function choices(w: World, t: Target): { text: string; order: Order; why: string | null; feel: string }[] {
   const add = (o: Order, text = nameOfOrder(w, o)) => { const no = why(w, o); return [{ text, order: o, why: no, feel: no ? '' : sense(w, o) }]; };
@@ -162,6 +162,7 @@ export function choices(w: World, t: Target): { text: string; order: Order; why:
       ...deal('gift', `선물하기 · ${GIFT}닢`),
       ...(w.party.includes(to) ? deal('part', '파티에서 헤어지기') : deal('ask', '파티 제안')),
       ...(rel(w, 'me', to) < -12 ? deal('argue', '따지기') : []),
+      ...(w.leave[to as Npc] ? deal('hold', '떠나지 말라고 붙잡기') : []),
       ...(feud ? deal('soothe', `${J(nameOf(feud.a === to ? feud.b : feud.a), '과', '와')} 화해시키기`) : []),
     ];
   }

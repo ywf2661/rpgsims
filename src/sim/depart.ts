@@ -1,8 +1,10 @@
 // 머물러 보기와 떠나기(설계: 오고 가는 사람 6절 눌러앉기, 7절). 돌아오기는 아직 없다
 import { COMERS, FOLK, VOICE, type Npc } from '../data/folk';
-import { CALL, FAR, HINT, MISFIT, WHY } from '../data/depart';
+import { BYE, CALL, FAR, HINT, KEPT, LET, MISFIT, SEE_OFF, WHY } from '../data/depart';
+import { GATE, wild } from '../data/places';
+import { at, stop, travel, walkTo } from './act';
 const FRIEND = 25; // 친구(home.ts의 FRIEND와 같다. 그쪽을 부르면 불러오는 차례가 엉킨다)
-import { J, hour, living, log, nameOf, rel, rnd, say, type Why, type World } from './world';
+import { J, hour, living, log, nameOf, rel, rnd, say, stat, type Leave, type Person, type Why, type World } from './world';
 
 const TRY = 2; // 온 날부터 이만큼 지난 날(사흘째) 저녁에 눌러앉을지 정한다
 const DUSK = 18;
@@ -24,6 +26,7 @@ const FOLK_ODDS = 1 / 15; // 그 뒤 날마다 여섯 중 하나에게 사정이
 // 낌새를 보이기 시작한다. 일지에 한 번 남는다
 export function begin(w: World, id: Npc, why: Why): void {
   w.leave[id] = { day: w.day, why };
+  w.told[`hint:${id}`] = Math.round(rel(w, 'me', id)); // 붙잡을 때 그 뒤로 내가 마음 쓴 만큼 본다
   log(w, `${J(nameOf(id), '이', '가')} 요즘 마을을 떠날 생각을 하는 것 같다.`, [id], 0);
 }
 // 아침마다 한 번: 앙숙인 날과 마을이 힘든 날을 적고, 떠날 까닭이 생긴 사람이 있으면 낌새를 보인다. 한 번에 한 사람만
@@ -76,3 +79,71 @@ export function decideStay(w: World): void {
     if (p) say(p, MISFIT[VOICE[id]], 3.2);
   }
 }
+
+// ── 붙잡기 ──
+// 사이, 매력, 서운해서라면 낌새 뒤로 내가 마음을 쓴 만큼 붙잡힌다. 하루 한 번
+export function hold(w: World, id: Npc): void {
+  const l = w.leave[id];
+  if (!l) return;
+  w.told[`hold:${id}`] = w.day;
+  const q = w.people.find((p) => p.id === id);
+  const v = VOICE[id];
+  const r = rel(w, 'me', id);
+  const mended = l.why === 'sulk' ? Math.max(0, r - (w.told[`hint:${id}`] ?? r)) / 50 : 0;
+  const odds = Math.max(0.05, Math.min(0.95, 0.25 + r / 100 + stat(w, 'cha') * 0.04 + mended));
+  if (rnd(w) < odds) {
+    delete w.leave[id];
+    w.told[`held:${id}`] = w.day;
+    if (l.why === 'sulk') delete w.told[`sore:${id}`];
+    log(w, `${J(nameOf(id), '을', '를')} 붙잡았다. 마을에 더 있기로 했다.`, ['me', id], 1);
+    if (q) { q.later = null; say(q, KEPT[v], 3, 'me', 1); }
+    return;
+  }
+  log(w, `${J(nameOf(id), '을', '를')} 붙잡지 못했다.`, ['me', id], 0);
+  if (q) { q.later = null; say(q, LET[v], 3, 'me', 0); }
+}
+
+// ── 떠나기 ──
+const WAIT = 3; // 낌새가 시작되고 이만큼 지난 날 아침에 떠난다
+const [FROM, TO] = [7, 12];
+const WAVE = 4; // 배웅하는 이웃 수
+// 틱마다: 떠날 날이 된 사람이 마을(바깥이 아닌 곳)에 있으면 떠난다. 사고, 싸움, 묻는 중에는 미룬다
+export function depart(w: World): void {
+  const h = hour(w);
+  if (h < FROM || h >= TO || w.ev.on || w.fight || w.ask || w.plea) return;
+  for (const id of Object.keys(w.leave) as Npc[]) {
+    const l = w.leave[id]!;
+    const p = w.people.find((q) => q.id === id);
+    if (w.day < l.day + WAIT || !p || p.hidden || wild(p.place)) continue;
+    leave(w, p, id, l);
+    return;
+  }
+}
+function leave(w: World, p: Person, id: Npc, l: Leave): void {
+  delete w.leave[id];
+  w.gone[id] = { day: w.day, why: l.why };
+  w.party = w.party.filter((q) => q !== id);
+  w.guests = w.guests.filter((q) => q !== id);
+  w.arcs = w.arcs.filter((a) => a.a !== id && a.b !== id);
+  for (const k of Object.keys(w.wish) as Npc[]) if (k === id || w.wish[k]!.to === id) delete w.wish[k];
+  log(w, goneLine(id, l.why), ['me', id], -1); // 알림이 뜨는 일이라 어디 있든 적는다
+  stop(w, p);
+  p.later = null;
+  say(p, BYE[VOICE[id]], 3.5, undefined, 0);
+  // 가까운 이웃이 하던 일을 멈추고 손을 흔든다
+  const near = w.people.filter((q) => q.id !== 'me' && q !== p && !w.gone[q.id as Npc] && q.place === p.place && !q.hidden && !(w.fight?.side[q.id]));
+  near.sort((a, b) => rel(w, id, b.id) - rel(w, id, a.id));
+  for (const q of near.slice(0, WAVE)) {
+    stop(w, q);
+    q.steps.push({ k: 'stay', anim: 'yes', dur: 4, face: p, start() { say(q, SEE_OFF[VOICE[q.id as Npc]], 3, id, 1); } });
+  }
+  walkOut(w, p);
+}
+// 떠난 사람은 마을 어귀로 걸어가 사라진다. 멈춰 서면 decide가 다시 부른다
+export function walkOut(w: World, p: Person): void {
+  if (p.place !== 'village') { if (!travel(w, p, 'village')) gone(w, p); return; }
+  const [x, z] = at(p);
+  if ((x === GATE[0] && z === GATE[1]) || !walkTo(w, p, GATE)) { gone(w, p); return; }
+  p.steps.push({ k: 'do', run: () => gone(w, p) });
+}
+const gone = (w: World, p: Person) => { stop(w, p); w.people = w.people.filter((q) => q !== p); };

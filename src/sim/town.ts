@@ -1,6 +1,6 @@
 // 마을 살림: 곳간에 모인 것이 쌓이면 마을이 커지고, 새 건물을 골라 짓는다. 단계는 내려가지 않는다
 import { CROPS } from '../data/crops';
-import { CAST, COMERS, POST, type Npc } from '../data/folk';
+import { CAST, COMERS, FOLK, POST, type Npc } from '../data/folk';
 import { HOPE, RAISE } from '../data/lines';
 import { DOORS, LOTS, SHOPS, WIDE, type Wide } from '../data/places';
 import { SHOP_ROOMS } from '../data/shops';
@@ -40,7 +40,8 @@ export const burnt = (w: World, i: number) => marked(w, 'burnt', (m) => m.lot ==
 export const scorched = (w: World, f: Furn) => f.kind === 'house' && burnt(w, LOTS.findIndex(([x, z]) => x === f.x && z === f.z));
 export const shop = (w: World, k: Build) => !!openShop(w, k);
 // 가게를 맡는 사람: 그 가게 일을 하는 새 사람이 살면 그 사람, 아니면 원래 사람
-export const keeper = (w: World, k: Build): Npc => living(w).find((id) => COMERS.includes(id) && CAST[id].shop === k) ?? SHOP[k].who;
+// 가게를 맡는 사람: 그 가게를 하러 온 새 사람, 없으면 원래 맡던 사람, 그 사람도 떠났으면 다른 원래 이웃
+export const keeper = (w: World, k: Build): Npc => { const at = living(w); return at.find((id) => COMERS.includes(id) && CAST[id].shop === k) ?? (at.includes(SHOP[k].who) ? SHOP[k].who : (at.find((id) => FOLK.includes(id)) ?? SHOP[k].who)); };
 export const builtOf = (w: World, f: Furn): Built | undefined => w.town.built[LOTS.findIndex(([x, z]) => x === f.x && z === f.z)];
 // 짓는 모습. 0: 뼈대, 1: 지붕 없는 벽, 2: 다 지었다
 export const phase = (w: World, b: Built): 0 | 1 | 2 => (b.open || w.t >= b.at + 2 * DAY ? 2 : w.t >= b.at + DAY ? 1 : 0);
