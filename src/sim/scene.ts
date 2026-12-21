@@ -3,6 +3,7 @@ import { VOICE, type Npc } from '../data/folk';
 import { TRAITS, type Trait } from '../data/hero';
 import { isHouse, wild } from '../data/places';
 import { FRIEND_REPLY, SAD_SCENES, SCENE, SCENES, TRAIT_SCENE, type Scene } from '../data/scenes';
+import { hint } from './depart';
 import { EVK } from './event';
 import { HUNGRY, TIRED } from './live';
 import { LINES, voiceOf } from './news';
@@ -34,6 +35,8 @@ export function scenes(w: World, p: Person, q: Person): Scene[] {
 // 오늘 아직 안 한 첫 상황의 말과 듣는 사람의 대답. 없으면 null
 export function scene(w: World, p: Person, q: Person): { text: string; tone: 0 | 1; reply: string } | null {
   if (p.id === 'me') return null;
+  // 떠날 낌새가 있으면 그 말을 하루 한 번 먼저 한다
+  if (w.leave[p.id as Npc] && !today(w, `said:${p.id}:leaving`)) { fact(w, `said:${p.id}:leaving`); return { text: hint(w, p.id as Npc), tone: 0, reply: '' }; }
   // 흔한 상황은 하루 한 번만 굴린다. 안 나와도 그날은 한 것으로 친다
   const s = scenes(w, p, q).find((s) => { const k = `said:${p.id}:${s}`; if (today(w, k)) return false; if (SCENES.indexOf(s) < RARE) return true; fact(w, k); return rnd(w) < COMMON; });
   if (!s) return null;

@@ -24,6 +24,7 @@ import { MATS, type Mat } from '../data/mats';
 import { mind } from '../sim/wish';
 import { mood } from '../sim/react';
 import { newly } from '../sim/comer';
+import { far } from '../sim/depart';
 import { atlas, cancel, choices, nameOfOrder, order, walkHere, type Target } from '../sim/orders';
 import { J, clock, level, living, me, nameOf, ours, placeName, rel, sheet, stat, wornOf, type World } from '../sim/world';
 import { el, refill, tabs } from './el';
@@ -251,7 +252,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     const { p, f: id, exit, foe } = view.hit(w, x, y);
     const q = w.foes.find((f) => f.id === foe);
     if (q) return open(x, y, FOES[q.kind].name, `체력 ${q.hp}/${FOES[q.kind].hp}`, { foe: q });
-    if (p) return open(x, y, nameOf(p.id), level(rel(w, 'me', p.id)), { p }, p.id === 'me' ? '' : [newly(w, p.id), mind(w, p.id)].filter(Boolean).join(' '), p.id === 'me' ? '' : mood(w, p.id).text); // 새로 왔는지, 기분과 속마음
+    if (p) return open(x, y, nameOf(p.id), level(rel(w, 'me', p.id)), { p }, p.id === 'me' ? '' : [newly(w, p.id), far(w, p.id), mind(w, p.id)].filter(Boolean).join(' '), p.id === 'me' ? '' : mood(w, p.id).text); // 새로 왔는지, 기분과 속마음
     const f = w.furn.find((q) => q.id === id);
     if (f && choices(w, { f }).length) { const [name, note] = label(w, f) ?? [KINDS[f.kind].name, '']; return note.length > 10 ? open(x, y, name, '', { f }, note) : open(x, y, name, note, { f }); }
     if (exit) return open(x, y, exit === 'upstairs' || my.place === 'upstairs' ? '계단' : indoor(my.place) ? '문' : placeName(w, exit), '', { exit });
