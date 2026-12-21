@@ -4,6 +4,7 @@ import { BYE, CALL, FAR, HINT, KEPT, LET, MISFIT, SEE_OFF, TALE, WB, WHY } from 
 import { GATE, wild } from '../data/places';
 import { at, stop, travel, walkTo } from './act';
 const FRIEND = 25; // 친구(home.ts의 FRIEND와 같다. 그쪽을 부르면 불러오는 차례가 엉킨다)
+import { note } from './news';
 import { room } from './comer';
 import { J, WHYS, hour, living, log, me, nameOf, person, pk, rel, rnd, say, stat, type Leave, type Person, type Why, type World } from './world';
 
@@ -19,7 +20,7 @@ const HARD = 3; // 그을린 건물이 이만큼 있으면 새 사람이 힘들�
 const HARD_ODDS = 0.3;
 const HELD = 20; // 붙잡으면 이만큼은 떠나지 않는다(날)
 const SETTLED = 5; // 새 사람은 눌러앉은 지 이만큼 지나야 사정이 생긴다(날)
-const CALL_ODDS: [lonely: number, friends: number] = [1 / 20, 1 / 40]; // 새 사람에게 날마다 사정이 생길 확률
+const CALL_ODDS: [lonely: number, friends: number] = [1 / 45, 1 / 90]; // 새 사람에게 날마다 사정이 생길 확률
 const FOLK_FROM = 10; // 원래 여섯은 이날부터
 const FOLK_GAP = 20; // 원래 여섯의 사정 사이는 이만큼 넘게 떨어진다(날)
 const FOLK_ODDS = 1 / 15; // 그 뒤 날마다 여섯 중 하나에게 사정이 생길 확률
@@ -131,6 +132,7 @@ function leave(w: World, p: Person, id: Npc, l: Leave): void {
   for (const k of Object.keys(w.wish) as Npc[]) if (k === id || w.wish[k]!.to === id) delete w.wish[k];
   if (w.ev.pal?.id === id && !w.ev.pal.over) Object.assign(w.ev.pal, { over: true, until: w.t }); // 동업도 끝난다
   log(w, goneLine(id, l.why), ['me', id], -1); // 알림이 뜨는 일이라 어디 있든 적는다
+  note(w, 'gone', id); // 배웅한 이웃이 안다
   stop(w, p);
   p.later = null;
   say(p, BYE[VOICE[id]], 3.5, undefined, 0);
@@ -171,6 +173,7 @@ export function comeBack(w: World): void {
   if (g.why === 'sulk') w.rel[pk('me', id)] = 0; // 시간이 지나 풀렸다
   w.people.splice(w.people.findIndex((q) => q.id === 'me'), 0, person(id, 'village', GATE));
   log(w, backLine(id, g.why), ['me', id], 1); // 알림이 뜨는 일이라 어디 있든 적는다
+  note(w, 'back', id);
 }
 // 돌아온 지 며칠째인가(돌아온 날이 0). 돌아온 적이 없으면 -1
 export const backFor = (w: World, id: Npc): number => (w.told[`back:${id}`] === undefined ? -1 : w.day - w.told[`back:${id}`]);

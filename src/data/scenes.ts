@@ -3,7 +3,7 @@ import type { Voice } from './folk';
 import type { Trait } from './hero';
 
 // 드문 것부터: 사람 > 마을 > 곳 > 때 > 몸. 이 차례로 먼저 고른다. 곳부터는 가끔만 한다(scene.ts의 COMMON)
-export const SCENES = ['friend', 'delve', 'hurt', 'dry', 'slime', 'fire', 'theft', 'fixed', 'built', 'grew', 'wide', 'came', 'moved', 'guest', 'field', 'meal', 'out', 'morning', 'dusk', 'late', 'hungry', 'sleepy'] as const;
+export const SCENES = ['friend', 'delve', 'back', 'left', 'hurt', 'dry', 'slime', 'fire', 'theft', 'fixed', 'built', 'grew', 'wide', 'came', 'moved', 'guest', 'field', 'meal', 'out', 'morning', 'dusk', 'late', 'hungry', 'sleepy'] as const;
 export type Scene = (typeof SCENES)[number];
 // 궂은 일: 듣는 사람이 안타까워한다
 export const SAD_SCENES: Scene[] = ['hurt', 'dry', 'slime', 'fire', 'theft'];
@@ -14,6 +14,9 @@ export const SCENE: Record<Scene, Record<Voice, string[]>> = {
   // 동료가 나와 던전에서 돌아온 날
   delve: { ban: ['아직 온몸이 얼얼해', '던전 공기는 답답해'], yo: ['던전은 정말 어두웠어요', '아직 다리가 떨려요'], old: ['던전은 늙은이한텐 벅차네', '던전 공기는 퀴퀴하구먼'] },
   // 내가 다쳐 누워 있을 때, 이웃끼리
+  // 누가 돌아온 날, 누가 떠난 지 사흘 안(scene.ts의 fillName이 이름을 넣는다. {A이}, {A을}은 받침에 맞춘다)
+  back: { ban: ['{A이} 돌아왔대!', '{A을} 다시 보니 좋다'], yo: ['{A이} 돌아왔대요', '{A을} 다시 봐서 기뻐요'], old: ['{A이} 돌아왔다네', '{A을} 다시 보니 반갑네'] },
+  left: { ban: ['{A} 없으니 허전해', '{A이} 보고 싶다'], yo: ['{A} 없으니 허전해요', '{A이} 잘 지낼까요'], old: ['{A} 없으니 허전하구먼', '{A이} 잘 지내려나'] },
   hurt: { ban: ['그 모험가 괜찮으려나', '많이 다쳤다던데'], yo: ['모험가님이 걱정돼요', '얼른 나으셔야 할 텐데요'], old: ['그 젊은이가 걱정이네', '몸조리 잘해야 할 텐데'] },
   dry: { ban: ['주점에 술이 없대', '술 없는 저녁은 싫어'], yo: ['주점에 술이 떨어졌대요', '오늘 저녁은 쓸쓸하겠어요'], old: ['술이 떨어졌다지 뭔가', '술 없는 주점이라니, 원'] },
   slime: { ban: ['밭에 슬라임이 나왔대', '밭이 엉망이 되겠어'], yo: ['슬라임이 밭에 나왔대요', '밭이 걱정이에요'], old: ['밭에 슬라임이 나왔다네', '밭이 걱정이구먼'] },

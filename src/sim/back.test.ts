@@ -5,10 +5,14 @@ import { DRAFT, type Hero } from '../data/hero';
 import { CALL, TALE } from '../data/depart';
 import { decode, encode } from '../save';
 import { arrive, come, newly, room } from './comer';
+import { SCENE } from '../data/scenes';
 import { backLine, comeBack } from './depart';
+import { tell } from './news';
+import { mood } from './react';
+import { fillName, scene, scenes } from './scene';
 import { tick } from './live';
 import { opener } from './live';
-import { alone, reply, settled } from './testkit';
+import { alone, reply, settled, watch } from './testkit';
 import { J, createWorld, living, me, ownerOf, pk, type World } from './world';
 import { NESTS } from '../data/places';
 
@@ -152,4 +156,115 @@ test('떠나 있는 판과 돌아올 날을 저장해도 이어지고, 돌아올
   raw.gone.sera.back = 'x';
   expect(decode(JSON.stringify(raw))).toBeNull();
   expect(FOLK.length + COMERS.length).toBe(16);
+});
+
+// ── 떠난 뒤와 돌아온 날의 말, 기분, 소식 ──
+test('누가 떠난 지 사흘 안에는 사이가 나쁘지 않은 이웃이 그 이름을 넣어 허전해한다', () => {
+  const w = settled(town(3));
+  away(w, 'sera', 12);
+  const [dorga, fin] = [who(w, 'dorga')!, who(w, 'fin')!];
+  w.rel[pk('dorga', 'sera')] = 10;
+  expect(scenes(w, dorga, fin)).toContain('left');
+  w.rel[pk('dorga', 'sera')] = -30;
+  expect(scenes(w, dorga, fin)).not.toContain('left');
+  w.rel[pk('dorga', 'sera')] = 10;
+  at(w, 15);
+  expect(scenes(w, dorga, fin)).not.toContain('left');
+  at(w, 14);
+  const lines = SCENE.left.ban.map((s) => fillName(s, 'sera'));
+  let said = '';
+  for (let i = 0; i < 40 && !said; i++) { delete w.days['said:dorga:left']; const s = scene(w, dorga, fin); if (s && lines.includes(s.text)) said = s.text; }
+  expect(lines).toContain(said);
+  expect(said).toContain('세라');
+});
+test('누가 돌아온 날에는 이웃이 그 이름을 넣어 반가워하고, 돌아온 사람은 그 말을 하지 않는다', () => {
+  const w = settled(town(3));
+  w.gone.fin = { day: 5, why: 'call', back: 20 };
+  w.people = w.people.filter((p) => p.id !== 'fin');
+  at(w, 20);
+  comeBack(w);
+  expect(scenes(w, who(w, 'sera')!, who(w, 'dorga')!)).toContain('back');
+  expect(scenes(w, who(w, 'fin')!, who(w, 'dorga')!)).not.toContain('back');
+  at(w, 21);
+  expect(scenes(w, who(w, 'sera')!, who(w, 'dorga')!)).not.toContain('back');
+});
+test('이름이 드는 상황 대사는 열여섯 이름 모두 조사가 맞고 14자 안이다', () => {
+  for (const s of ['left', 'back'] as const) for (const v of ['ban', 'yo', 'old'] as const) {
+    expect(SCENE[s][v].length).toBeGreaterThanOrEqual(2);
+    for (const t of SCENE[s][v]) for (const id of ALL) {
+      const line = fillName(t, id);
+      expect(line.length, line).toBeLessThanOrEqual(14);
+      expect(line).not.toMatch(/[{}]/);
+      expect(line).toContain(CAST[id].name);
+    }
+  }
+  expect(fillName('{A이} 돌아왔대!', 'fin')).toBe('핀이 돌아왔대!');
+  expect(fillName('{A을} 다시 보니 좋다', 'osk')).toBe('오스크를 다시 보니 좋다');
+});
+test('떠난 사람과 친했던 이웃은 사흘 동안 쓸쓸해 보인다', () => {
+  const w = settled(town(3));
+  w.rel[pk('dorga', 'sera')] = 40;
+  w.rel[pk('fin', 'sera')] = 0;
+  away(w, 'sera', 12);
+  for (const p of w.people) Object.assign(p, { food: 90, sleep: 90 });
+  expect(mood(w, 'dorga').text).toBe('😢 세라가 떠나서 쓸쓸해 보여요.');
+  expect(mood(w, 'fin').text).not.toContain('쓸쓸');
+  at(w, 15);
+  expect(mood(w, 'dorga').text).not.toContain('쓸쓸');
+});
+test('새 사람이 오고, 떠나고, 돌아오는 일이 소식으로 남고 14자 안의 소문이 된다', () => {
+  const w = settled(town(3));
+  w.town.stage = 1;
+  at(w, 30, 11);
+  arrive(w);
+  const comer = (Object.keys(w.came) as Npc[]).find((k) => k !== 'bram')!;
+  expect(w.news.some((n) => n.k === 'came' && n.a === comer)).toBe(true);
+  away(w, 'sera', 33);
+  expect(w.news.some((n) => n.k === 'gone' && n.a === 'sera')).toBe(true);
+  w.gone.sera!.back = 34;
+  at(w, 34);
+  comeBack(w);
+  expect(w.news.some((n) => n.k === 'back' && n.a === 'sera')).toBe(true);
+  for (const k of ['came', 'gone', 'back'] as const) for (const id of ALL) for (const v of ['ban', 'yo', 'old'] as const) {
+    const s = tell(k, { A: CAST[id].name, B: '', F: '', h: 0 }, v);
+    expect(s, `${k} ${id} ${v}`).not.toBeNull();
+  }
+  expect(tell('gone', { A: '오스크', B: '', F: '', h: 0 }, 'old')).toBe('오스크가 마을을 떠났다네');
+  expect(tell('came', { A: '핀', B: '', F: '', h: 0 }, 'yo')).toBe('핀이 마을에 새로 왔대요');
+});
+
+// ── 놔두고 40일 ──
+// 큰 마을에서 시작해 아무것도 안 시키고 40일을 산다. 사고도 일어난다
+test.each([1, 2, 3, 4, 5, 6])('놔두고 40일을 살아도 오고 가는 일이 탈 없이 흐른다(시드 %i)', (seed) => {
+  const w = createWorld(seed, hero);
+  w.town.stage = 2;
+  const hinted: Partial<Record<Npc, number>> = {}; // 낌새를 보인 첫날
+  const left: Npc[] = [];
+  let [twoOut, early, stray, most] = [0, 0, 0, 0];
+  const { stuck } = watch(w, 40, undefined, () => {
+    for (const id of Object.keys(w.leave) as Npc[]) hinted[id] ??= w.leave[id]!.day;
+    for (const id of Object.keys(w.gone) as Npc[]) {
+      if (left.includes(id)) continue;
+      left.push(id);
+      if (hinted[id] === undefined || w.gone[id]!.day - hinted[id]! < 3) early++;
+      delete hinted[id];
+    }
+    for (const id of Object.keys(hinted) as Npc[]) if (!w.leave[id] && !w.gone[id]) delete hinted[id]; // 붙잡혔다
+    if (FOLK.filter((id) => w.gone[id]).length > 1) twoOut++;
+    const here = living(w);
+    if (w.party.some((id) => !here.includes(id as Npc)) || w.guests.some((id) => !here.includes(id)) || w.arcs.some((a) => !here.includes(a.a) || !here.includes(a.b))
+      || (Object.keys(w.wish) as Npc[]).some((id) => !here.includes(id) || (w.wish[id]!.to && w.wish[id]!.to !== 'me' && !here.includes(w.wish[id]!.to as Npc)))) stray++;
+    most = Math.max(most, COMERS.filter((c) => here.includes(c)).length);
+  });
+  expect(stuck).toBeLessThan(60);
+  expect(twoOut).toBe(0);
+  expect(early).toBe(0);
+  expect(stray).toBe(0);
+  expect(most).toBeLessThanOrEqual(5);
+  for (const id of FOLK) {
+    const g = w.gone[id];
+    if (!g) continue;
+    expect(g.back).toBeDefined();
+    expect(g.back!).toBeGreaterThan(40); // 40일 안의 날이었으면 돌아와 있다
+  }
 });

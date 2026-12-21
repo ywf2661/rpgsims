@@ -59,7 +59,7 @@ test('반응 대사는 사람마다 14줄이고 모두 다르며 14자를 넘지
   for (const s of all) { expect(s.length, s).toBeLessThanOrEqual(MAX); expect(old.has(s), s).toBe(false); }
 });
 test('기분과 낌새의 글', () => {
-  expect(Object.keys(MOODS).sort()).toEqual(['feud', 'fine', 'hungry', 'low', 'sleepy', 'wish']);
+  expect(Object.keys(MOODS).sort()).toEqual(['feud', 'fine', 'hungry', 'low', 'miss', 'sleepy', 'wish']);
   expect(MOODS.feud).toContain('{N}');
   expect(FEEL).toEqual({ good: '느낌이 좋아요.', bad: '느낌이 안 좋아요.' });
 });

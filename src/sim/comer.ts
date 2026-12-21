@@ -1,4 +1,5 @@
 // 들어오는 사람(설계: 오고 가는 사람 6절). 떠나기와 돌아오기는 아직 없다
+import { note } from './news';
 import { CAST, COMERS, type Npc } from '../data/folk';
 import { CUE, REACT } from '../data/lines';
 import { GATE } from '../data/places';
@@ -47,6 +48,7 @@ export function arrive(w: World): void {
   const c = CAST[id];
   fact(w, 'came');
   log(w, `${c.title} ${J(c.name, '이', '가')} 마을에 왔다.`, ['me', id], 1); // 알림이 뜨는 일이라 어디 있든 적는다
+  note(w, 'came', id);
   if (walkTo(w, p, SQUARE)) p.steps.push({ k: 'stay', anim: 'talk', dur: 4, start: () => say(p, c.intro!, 4) });
   p.steps.push({ k: 'do', run: () => fact(w, `in:${id}`) }); // 자기소개를 마쳤다
 }
