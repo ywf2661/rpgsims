@@ -3,6 +3,7 @@ import { loadModels } from './render/models';
 import { loadMonsters } from './render/monsters';
 import { createView } from './render/scene';
 import { openSaves } from './save';
+import { come } from './sim/comer';
 import { createWorld, type World } from './sim/world';
 import { createHero } from './ui/create';
 import { createPlay } from './ui/play';
@@ -39,7 +40,7 @@ async function start(): Promise<void> {
   // 다른 칸을 고를 때까지 산다
   function live(w: World, slot: number): Promise<number> {
     saves.save(slot, w);
-    if (import.meta.env.DEV) Object.assign(window, { __w: w, __v: view });
+    if (import.meta.env.DEV) Object.assign(window, { __w: w, __v: view, __come: come }); // 화면 찍기 도구(tools/play-*.mjs)가 새 사람을 바로 오게 한다
     return new Promise((done) => {
       let on = true;
       const play = createPlay(ui, w, view, saves, slot, async () => {

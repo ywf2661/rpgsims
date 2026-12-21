@@ -66,7 +66,7 @@ export function greetNew(w: World, c: keyof typeof WELCOME): void {
   say(p, c === 'nod' ? CUE[id].yes[0] : REACT[id].talk.best[1], 3, 'me', 1);
   if (c === 'tour') { w.t += TOUR; log(w, `${nameOf(id)}에게 마을을 구경시켜 주었다.`, ['me', id], 1); }
 }
-export const welcomeTitle = (w: World): [string, string] => { const c = CAST[unmet(w)!]; return [`${J(c.name, '이', '가')} 마을에 왔어요.`, `${c.title}래요. 어떻게 맞을까요?`]; };
+export const welcomeTitle = (w: World): [string, string] => { const c = CAST[unmet(w)!]; return [`${J(c.name, '이', '가')} 마을에 왔어요.`, `${J(c.title!, '이래요', '래요')}. 어떻게 맞을까요?`]; };
 // 누르면 보이는 한 줄. 온 날부터 사흘 동안
 export const newly = (w: World, id: Npc): string => {
   const d = w.came[id] === undefined ? 9 : w.day - w.came[id]!;

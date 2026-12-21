@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { CAST, COMERS, FOLK, POST, type Npc } from '../data/folk';
 import { DRAFT, type Hero } from '../data/hero';
 import { decode, encode } from '../save';
-import { arrive, come, due, newly } from './comer';
+import { arrive, come, due, newly, welcomeTitle } from './comer';
 import { choose } from './den';
 import { tick } from './live';
 import { scenes } from './scene';
@@ -254,4 +254,16 @@ test('열 명이 모두 사는 큰 마을을 놔둬도 멈추지 않고 굶지 �
   const { low, stuck } = watch(w, 8);
   expect(low).toBeLessThan(0.05);
   expect(stuck).toBeLessThan(60);
+});
+test('맞이하기 창의 「~래요」는 직함의 받침에 맞는다', () => {
+  const said: string[] = [];
+  for (const id of COMERS) {
+    const w = createWorld(3, hero);
+    come(w, id);
+    said.push(welcomeTitle(w)[1]);
+  }
+  expect(said).toContain('은퇴한 용병이래요. 어떻게 맞을까요?');
+  expect(said).toContain('초원의 사냥꾼이래요. 어떻게 맞을까요?');
+  expect(said).toContain('약초를 캐는 엘프래요. 어떻게 맞을까요?');
+  expect(said).toContain('떠돌던 대장장이래요. 어떻게 맞을까요?');
 });
