@@ -92,7 +92,8 @@ export function scene(w: World, m: Person, q: Person, k: Try, land: () => { t: T
   const held = q.steps[0];
   q.later = { t: TRY, text: '…', to: m.id, tone: 0 };
   m.steps = [{ k: 'stay', anim: 'talk', dur: wait, face: q }, { k: 'do', run() {
-    if (q.hidden || q.place !== m.place || asleep(q)) { if (q.later?.text === '…') q.later = null; if (w.busy) w.note = asleep(q) ? ASLEEP : FAR; return; }
+    const left = !w.people.includes(q) || !!w.gone[q.id as Npc]; // 말을 거는 사이에 마을을 떠났다
+    if (left || q.hidden || q.place !== m.place || asleep(q)) { if (q.later?.text === '…') q.later = null; if (w.busy) w.note = left ? '마을을 떠났어요.' : asleep(q) ? ASLEEP : FAR; return; }
     const after: Person['steps'][number] = { k: 'stay', anim: 'idle', dur: POP, face: q };
     m.steps.push(after);
     if (hold && q.steps[0] === held) q.steps.shift();
@@ -124,7 +125,7 @@ export function greet(w: World, m: Person, q: Person): void {
   for (const x of [m, q]) { x.talkT = 5; x.social = Math.min(100, x.social + 15); }
   scene(w, m, q, 'talk', () => {
     const r0 = roll(w, id, 'talk');
-    const t = bad && r0 === 'best' ? 'good' : r0;
+    const t = o.fixed ? 'good' : bad && r0 === 'best' ? 'good' : r0; // 돌아온 사람의 이야기는 늘 듣는다
     const base = warmth(w, m);
     const d = { best: base + 5, good: bad ? Math.max(1, base - 4) : base, flat: bad ? 0 : 2, bad: -4 }[t];
     const from = rel(w, 'me', id);

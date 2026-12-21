@@ -261,7 +261,7 @@ test('낌새 넷째 날 아침, 짐을 메고 마을 어귀로 걸어가 떠나�
   begin(w, 'sera', 'call');
   w.t = (12 - 1) * DAY + 6 * 60; w.day = 12;
   const { x, said, waved } = farewellOf(w, 'sera');
-  expect(w.gone.sera).toEqual({ day: 12, why: 'call' });
+  expect(w.gone.sera).toMatchObject({ day: 12, why: 'call' });
   expect(w.leave.sera).toBeUndefined();
   expect(hour(w)).toBeLessThan(13);
   expect(x).toBeGreaterThan(GATE[0] - 1.5);
@@ -354,7 +354,7 @@ test('낌새가 있는 판, 떠난 뒤, 떠나며 걷는 중에 저장해도 이
   expect(who(w, 'sera')).toBeDefined(); // 아직 어귀로 걷는 중
   const b = decode(encode(w))!;
   expect(b).not.toBeNull();
-  expect(b.gone.sera).toEqual({ day: 12, why: 'call' });
+  expect(b.gone.sera).toMatchObject({ day: 12, why: 'call' });
   expect(who(b, 'sera')).toBeUndefined();
   const old = JSON.parse(encode(settled(town(3))));
   delete old.leave; delete old.gone;

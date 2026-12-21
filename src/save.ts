@@ -131,8 +131,8 @@ export function decode(raw: string): World | null {
   if (new Set(Object.values(nest as Record<string, Nest>).map((n) => n.site)).size !== Object.keys(nest as Raw).length) return null;
   // 떠나기가 생기기 전의 저장에는 없는 값. 떠난 새 사람은 온 적이 있어야 한다
   const { leave = {}, gone = {} } = d;
-  const left = (k: string, v: unknown) => ALL.includes(k as Npc) && (!COMERS.includes(k as Npc) || Object.hasOwn(came as Raw, k)) && obj(v) && Object.keys(v).length === 2 && int(v.day, 1, day) && WHYS.includes(v.why as Why);
-  if (!all(leave, left) || !all(gone, left) || Object.keys(leave as Raw).some((k) => Object.hasOwn(gone as Raw, k))) return null;
+  const left = (k: string, v: unknown, back = false) => ALL.includes(k as Npc) && (!COMERS.includes(k as Npc) || Object.hasOwn(came as Raw, k)) && obj(v) && Object.keys(v).length === (back && Object.hasOwn(v, 'back') ? 3 : 2) && int(v.day, 1, day) && WHYS.includes(v.why as Why) && (!Object.hasOwn(v, 'back') || int(v.back, 1, 1e6));
+  if (!all(leave, left) || !all(gone, (k, v) => left(k, v, true)) || Object.keys(leave as Raw).some((k) => Object.hasOwn(gone as Raw, k))) return null;
 
   // 내 집 단계가 생기기 전의 저장에는 없는 값. 꾸미기가 생기기 전에는 tier와 build뿐이다
   const { home = { tier: 1, build: 0 } } = d;

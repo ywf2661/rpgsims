@@ -1,10 +1,11 @@
 // 머물러 보기와 떠나기(설계: 오고 가는 사람 6절 눌러앉기, 7절). 돌아오기는 아직 없다
 import { COMERS, FOLK, VOICE, type Npc } from '../data/folk';
-import { BYE, CALL, FAR, HINT, KEPT, LET, MISFIT, SEE_OFF, WHY } from '../data/depart';
+import { BYE, CALL, FAR, HINT, KEPT, LET, MISFIT, SEE_OFF, TALE, WB, WHY } from '../data/depart';
 import { GATE, wild } from '../data/places';
 import { at, stop, travel, walkTo } from './act';
 const FRIEND = 25; // 친구(home.ts의 FRIEND와 같다. 그쪽을 부르면 불러오는 차례가 엉킨다)
-import { J, hour, living, log, nameOf, rel, rnd, say, stat, type Leave, type Person, type Why, type World } from './world';
+import { room } from './comer';
+import { J, WHYS, hour, living, log, me, nameOf, person, pk, rel, rnd, say, stat, type Leave, type Person, type Why, type World } from './world';
 
 const TRY = 2; // 온 날부터 이만큼 지난 날(사흘째) 저녁에 눌러앉을지 정한다
 const DUSK = 18;
@@ -121,7 +122,9 @@ export function depart(w: World): void {
 }
 function leave(w: World, p: Person, id: Npc, l: Leave): void {
   delete w.leave[id];
-  w.gone[id] = { day: w.day, why: l.why };
+  const [lo, span] = FOLK.includes(id) ? [20, 21] : [10, 21]; // 원래 여섯은 늘, 새 사람은 셋에 하나 돌아온다
+  const back = FOLK.includes(id) || rnd(w) < 1 / 3 ? w.day + lo + Math.floor(rnd(w) * span) : undefined;
+  w.gone[id] = back === undefined ? { day: w.day, why: l.why } : { day: w.day, why: l.why, back };
   w.party = w.party.filter((q) => q !== id);
   w.guests = w.guests.filter((q) => q !== id);
   w.arcs = w.arcs.filter((a) => a.a !== id && a.b !== id);
@@ -148,3 +151,35 @@ export function walkOut(w: World, p: Person): void {
   p.steps.push({ k: 'do', run: () => gone(w, p) });
 }
 const gone = (w: World, p: Person) => { stop(w, p); w.people = w.people.filter((q) => q !== p); };
+
+// ── 돌아오기 ──
+// 떠날 때의 말에 「떠났던」을 붙인다
+export const backLine = (id: Npc, why: Why): string => `${why === 'call' ? CALL[id].why : WHY[why]} 떠났던 ${J(nameOf(id), '이', '가')} 돌아왔다.`;
+// 틱마다: 돌아올 날이 된 사람이 낮에 마을 어귀로 걸어 들어온다. 새 사람은 자리가 나야 한다
+export function comeBack(w: World): void {
+  const h = hour(w);
+  if (!me(w) || w.orders.length || w.fight || w.ev.on || h < 9 || h >= 18) return;
+  const id = (Object.keys(w.gone) as Npc[]).find((k) => { const g = w.gone[k]!; return g.back !== undefined && w.day >= g.back && !w.people.some((p) => p.id === k); });
+  if (!id) return;
+  if (COMERS.includes(id) && COMERS.filter((c) => living(w).includes(c)).length >= room(w)) return;
+  const g = w.gone[id]!;
+  delete w.gone[id];
+  for (const k of ['held', 'sore', 'hold', 'tale']) delete w.told[`${k}:${id}`];
+  w.told[`back:${id}`] = w.day;
+  w.told[`went:${id}`] = WHYS.indexOf(g.why);
+  if (COMERS.includes(id)) w.told[`stay:${id}`] = w.day; // 돌아오면 눌러앉은 것으로 친다
+  if (g.why === 'sulk') w.rel[pk('me', id)] = 0; // 시간이 지나 풀렸다
+  w.people.splice(w.people.findIndex((q) => q.id === 'me'), 0, person(id, 'village', GATE));
+  log(w, backLine(id, g.why), ['me', id], 1); // 알림이 뜨는 일이라 어디 있든 적는다
+}
+// 돌아온 지 며칠째인가(돌아온 날이 0). 돌아온 적이 없으면 -1
+export const backFor = (w: World, id: Npc): number => (w.told[`back:${id}`] === undefined ? -1 : w.day - w.told[`back:${id}`]);
+// 돌아와서 나와 처음 말을 나눌 때: p가 q에게 하는 말과 대답. 아니면 null
+export function tale(w: World, p: Person, q: Person): { text: string; tone: 1; reply: string; heard: () => void; fixed: true } | null {
+  const id = (p.id === 'me' ? q.id : q.id === 'me' ? p.id : null) as Npc | null;
+  if (!id || backFor(w, id) < 0 || w.told[`tale:${id}`] !== undefined) return null;
+  const why = WHYS[w.told[`went:${id}`] ?? 2]; // 떠났던 까닭(돌아올 때 적는다)
+  const line = why === 'call' ? TALE[id] : TALE[why][VOICE[id]];
+  const heard = () => { w.told[`tale:${id}`] = w.day; };
+  return p.id === 'me' ? { text: WB.ask, tone: 1, reply: line, heard, fixed: true } : { text: line, tone: 1, reply: WB.glad, heard, fixed: true };
+}

@@ -75,7 +75,7 @@ export type Log = { day: number; at: string; text: string; ids: Id[]; tone: -1 |
 // 떠나는 까닭: 서운하다, 마을이 힘들다, 사정이 생겼다, 마을과 안 맞는다(머물러 본 뒤)
 export const WHYS = ['sulk', 'hard', 'call', 'misfit'] as const;
 export type Why = (typeof WHYS)[number];
-export type Leave = { day: number; why: Why };
+export type Leave = { day: number; why: Why; back?: number }; // back: 떠난 사람이 돌아올 날(없으면 돌아오지 않는다)
 export type World = {
   seed: number; root: number; t: number; day: number; // root: 판을 만든 시드(그날의 던전 층), t: 첫날 0시부터 흐른 분
   people: Person[]; furn: Furn[]; rel: Record<string, number>; log: Log[];

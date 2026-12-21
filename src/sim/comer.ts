@@ -40,7 +40,7 @@ const pickNext = (w: World): Npc | undefined => {
 };
 export function arrive(w: World): void {
   if (COMERS.every((c) => w.came[c] !== undefined) || !me(w) || w.orders.length || w.fight || w.ev.on || hour(w) < 9 || hour(w) >= 18) return;
-  if (Object.keys(w.came).length >= room(w) || w.day < due(w)) return;
+  if (COMERS.filter((c) => w.came[c] !== undefined && !w.gone[c]).length >= room(w) || w.day < due(w)) return; // 떠난 새 사람의 자리는 빈다
   if (Object.values(w.ev.last).some((t) => sameDay(w, t))) return;
   const id = pickNext(w)!;
   const p = come(w, id);
@@ -69,6 +69,8 @@ export function greetNew(w: World, c: keyof typeof WELCOME): void {
 export const welcomeTitle = (w: World): [string, string] => { const c = CAST[unmet(w)!]; return [`${J(c.name, '이', '가')} 마을에 왔어요.`, `${J(c.title!, '이래요', '래요')}. 어떻게 맞을까요?`]; };
 // 누르면 보이는 한 줄. 온 날부터 사흘 동안
 export const newly = (w: World, id: Npc): string => {
+  const b = w.told[`back:${id}`] === undefined ? 9 : w.day - w.told[`back:${id}`];
+  if (b < 3) return b === 0 ? '오늘 마을에 돌아왔어요.' : `돌아온 지 ${['', '이틀', '사흘'][b]}째예요.`;
   const d = w.came[id] === undefined ? 9 : w.day - w.came[id]!;
   return d === 0 ? '오늘 마을에 새로 왔어요.' : d < 3 ? `마을에 온 지 ${['', '이틀', '사흘'][d]}째예요.` : '';
 };
