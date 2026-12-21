@@ -5,6 +5,7 @@ import { decode, encode } from '../save';
 import { stop } from './act';
 import { dealWhy } from './deal';
 import { tick } from './live';
+import { choices, order } from './orders';
 import { keeper } from './town';
 import { BYE, CALL, FAR, HINT, KEPT, LET, MISFIT, SEE_OFF } from '../data/depart';
 import { ASK } from '../data/lines';
@@ -285,14 +286,16 @@ test('내가 동료와 바깥에 나가 있으면 돌아올 때까지 떠나지 
   expect(w.gone.fin?.why).toBe('sulk');
   expect(w.party).toEqual(['dorga']);
 });
-test('떠난 사람이 든 갈래와 바람, 바람의 상대가 지워진다', () => {
+test('떠난 사람이 든 갈래와 바람, 바람의 상대, 동업이 지워진다', () => {
   const w = settled(town(2));
   morning(w, 12);
   w.arcs.push({ k: 'feud', a: 'sera', b: 'fin', step: 'fought', day: 11 }, { k: 'pal', a: 'dorga', b: 'azel', step: 'on', day: 11 });
   w.wish.sera = { k: 'buy', n: 3, day: 11 };
   w.wish.fin = { k: 'mend', to: 'sera', n: 0, day: 11 };
+  w.ev.pal = { id: 'sera', until: w.t + 5 * DAY, cut: 0.5 };
   w.leave.sera = { day: 9, why: 'call' };
   farewellOf(w, 'sera');
+  expect(w.ev.pal.over).toBe(true); // 동업도 끝난다
   expect(w.arcs.map((a) => a.a)).toEqual(['dorga']);
   expect(w.wish.sera).toBeUndefined();
   expect(w.wish.fin).toBeUndefined();
@@ -336,6 +339,7 @@ test('가게를 맡던 사람이 떠나면 원래 사람이, 원래 사람도 �
   expect(keeper(w, 'smithy')).toBe('dorga');
   w.gone.dorga = { day: 1, why: 'call' };
   expect(living(w)).toContain(keeper(w, 'smithy'));
+  expect(['rowen', 'miren']).not.toContain(keeper(w, 'smithy')); // 빵집, 여관을 맡는 사람은 빼고
 });
 
 // ── 저장 ──
@@ -358,4 +362,17 @@ test('낌새가 있는 판, 떠난 뒤, 떠나며 걷는 중에 저장해도 이
   const bad = JSON.parse(encode(w));
   bad.gone.mora = { day: 3, why: 'call' }; // 온 적 없는 새 사람
   expect(decode(JSON.stringify(bad))).toBeNull();
+});
+test('떠나는 사람에게는 시킬 일이 없고, 그 사람에게 시켜 둔 일은 사라진 뒤에도 탈 없이 빠진다', () => {
+  const w = settled(town(2));
+  morning(w, 12);
+  near(w, 'sera');
+  begin(w, 'sera', 'call');
+  expect(order(w, { k: 'deal', to: 'sera', d: 'hold' })).toBeNull(); // 붙잡으러 가는 길에
+  w.leave.sera = { day: 9, why: 'call' };
+  for (let i = 0; i < 20000 && who(w, 'sera'); i++) { tick(w); reply(w); if (w.gone.sera && who(w, 'sera')) expect(choices(w, { p: who(w, 'sera')! })).toEqual([]); }
+  expect(w.gone.sera).toBeDefined();
+  expect(() => { for (let i = 0; i < 50; i++) tick(w); }).not.toThrow();
+  expect(w.orders.some((o) => 'to' in o && o.to === 'sera')).toBe(false);
+  expect(order(w, { k: 'talk', to: 'sera' })).toBe('마을을 떠났어요.');
 });

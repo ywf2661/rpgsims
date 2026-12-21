@@ -126,6 +126,7 @@ function leave(w: World, p: Person, id: Npc, l: Leave): void {
   w.guests = w.guests.filter((q) => q !== id);
   w.arcs = w.arcs.filter((a) => a.a !== id && a.b !== id);
   for (const k of Object.keys(w.wish) as Npc[]) if (k === id || w.wish[k]!.to === id) delete w.wish[k];
+  if (w.ev.pal?.id === id && !w.ev.pal.over) Object.assign(w.ev.pal, { over: true, until: w.t }); // 동업도 끝난다
   log(w, goneLine(id, l.why), ['me', id], -1); // 알림이 뜨는 일이라 어디 있든 적는다
   stop(w, p);
   p.later = null;

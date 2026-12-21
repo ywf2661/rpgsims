@@ -86,6 +86,7 @@ function why(w: World, o: Order): string | null {
   if (o.k === 'soup') { const q = w.mates[o.to]; return !q?.hurt ? '다치지 않았어요.' : q.soup === q.hurt ? '벌써 다녀왔어요.' : null; }
   if (o.k === 'walk') return m.place === o.place && walkable(grid(w, o.place), o.x, o.z) ? null : '거기로는 갈 수 없어요.';
   if (o.k === 'talk' || o.k === 'deal') {
+    if (w.gone[o.to]) return '마을을 떠났어요.'; // 어귀로 걷는 중이거나 이미 없다
     const q = other(w, o.to);
     if (o.k === 'deal' && o.d === 'part') return w.party.includes(o.to) ? null : '동료가 아니에요.';
     if (q.hidden || q.place !== m.place) return FAR;
@@ -152,7 +153,7 @@ export function choices(w: World, t: Target): { text: string; order: Order; why:
   if ('exit' in t) return add({ k: 'go', to: t.exit });
   if ('foe' in t) return add({ k: 'fight', foe: t.foe.id }, w.fight ? '이 녀석부터 치기' : '싸우기');
   if ('p' in t) {
-    if (t.p.id === 'me') return [];
+    if (t.p.id === 'me' || w.gone[t.p.id as Npc]) return []; // 떠나는 사람에게는 시킬 일이 없다
     const to = t.p.id;
     const deal = (d: Deal, text: string) => add({ k: 'deal', to, d }, text);
     const feud = feudOf(w, to); // 싸우고 안 푼 사람이 있다
