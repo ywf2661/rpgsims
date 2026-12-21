@@ -225,3 +225,11 @@ test('작전은 저장되고, 없는 예전 저장은 기본 작전이고, 모�
   expect(decode(bent((d) => { d.plan = { ...BASE_PLAN, mood: 'x' }; }))).toBeNull();
   expect(decode(bent((d) => { d.plan = 3; }))).toBeNull();
 });
+test('판의 고정 시드(던전 층 모양)는 저장되고, 없는 예전 저장은 그때의 시드로 읽는다', () => {
+  const w = some();
+  w.root = 1234;
+  expect(decode(encode(w))!.root).toBe(1234);
+  const old = decode(bent((d) => { delete d.root; }))!;
+  expect(old.root).toBe(old.seed);
+  expect(decode(bent((d) => { d.root = 'x'; }))).toBeNull();
+});

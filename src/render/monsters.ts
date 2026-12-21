@@ -24,6 +24,7 @@ const LOOK: Record<FoeKind, Look> = {
   king: { kit: 'slime', size: 0.72, lift: 0, turn: -Math.PI / 2, high: 2.25, tint: { Body: 0xe07a9a }, rest: 'Idle', walk: 'Walk' },
   bat: { kit: 'bat', size: 0.26, lift: 0.55, turn: 0, high: 1.95, rest: 'Flying', walk: 'Flying' },
   skeleton: { kit: 'skeleton', size: 0.33, lift: 0, turn: 0, high: 2.05, rest: 'Idle', walk: 'Running' },
+  captain: { kit: 'skeleton', size: 0.5, lift: 0, turn: 0, high: 3.1, tint: { Skeleton: 0xb5794a }, rest: 'Idle', walk: 'Running' }, // 녹슨 빛 큰 해골
   dragon: { kit: 'dragon', size: 0.85, lift: 0.45, turn: 0, high: 3.6, rest: 'Flying', walk: 'Flying' },
 };
 const ONCE = new Set(['Attack', 'Hit', 'Death']);
