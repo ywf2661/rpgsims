@@ -72,6 +72,10 @@ export type Worn = { weapon: number; armor: number }; // 장비마다 닳은 칸
 // 던전 준비: 더 살 도시락 수, 더 살 물약 수, 다 고치기
 export type Pack = { lunch: number; potion: number; fix: boolean };
 export type Log = { day: number; at: string; text: string; ids: Id[]; tone: -1 | 0 | 1; won?: { cave: boolean; kinds: FoeKind[] } }; // won: 나들이에서 이긴 싸움(돌아오면 묶는다)
+// 떠나는 까닭: 서운하다, 마을이 힘들다, 사정이 생겼다, 마을과 안 맞는다(머물러 본 뒤)
+export const WHYS = ['sulk', 'hard', 'call', 'misfit'] as const;
+export type Why = (typeof WHYS)[number];
+export type Leave = { day: number; why: Why; back?: number }; // back: 떠난 사람이 돌아올 날(없으면 돌아오지 않는다)
 export type World = {
   seed: number; root: number; t: number; day: number; // root: 판을 만든 시드(그날의 던전 층), t: 첫날 0시부터 흐른 분
   people: Person[]; furn: Furn[]; rel: Record<string, number>; log: Log[];
@@ -101,6 +105,7 @@ export type World = {
   wish: Partial<Record<Npc, Wish>>; wished: Partial<Record<Npc, number>>; arcs: Arc[]; // arcs: 마을 사람끼리의 갈래(크게 싸움, 붙어 다님)
   came: Partial<Record<Npc, number>>; // 마을에 와서 사는 새 사람과 온 날
   nest: Partial<Record<Npc, Nest>>; // 새 사람의 집(nest.ts)
+  leave: Partial<Record<Npc, Leave>>; gone: Partial<Record<Npc, Leave>>; // 떠날 낌새를 보이는 사람(낌새 첫날), 떠난 사람(떠난 날). depart.ts
   vis: Guest[]; // 마을에 와 있는 손님(guests.ts). 저장하지 않는다
   // 내 집 단계(1~3), 집 짓는 날(0이면 없음), 창고(물건 id, 산 벽지·바닥재는 wall:<id>·floor:<id>), 벽지, 바닥재, 집에서 개운하게 일어난 날
   home: { tier: number; build: number; bag: Record<string, number>; wall: string; floor: string; rested: number };
@@ -127,14 +132,14 @@ export function bare(seed = 7): World {
   let id = 1;
   const furn = (Object.keys(PLACES) as PlaceId[]).flatMap((place) => PLACES[place].furn.map(([kind, x, z, r], i): Furn => ({ id: id++, place, kind, x, z, r, by: KINDS[kind].slots.map(() => null), ...(place === 'home' ? { item: FIRST[i] } : {}) })));
   return { seed, root: seed, t: 17.4 * 60, day: 1, people: [], furn, rel: {}, log: [], told: {}, met: {}, recent: [], beat: 0, hero: null, gold: 0, spent: 0, closet: [], farm: newFarm(), town: newTown(), ev: newEvents(1), orders: [], busy: false, idle: 0, note: '',
-    hp: 0, lv: 1, xp: 0, up: {}, hurt: 0, foes: [], slain: [], dawn: 0, fight: null, calm: 0, trip: 0, drops: [], pops: [], shots: [], gear: { weapon: 0, armor: 0 }, potion: 0, worn: { weapon: 0, armor: 0 }, delve: false, lunch: 0, pack: null, party: [], gift: {}, asked: {}, mates: {}, cheer: [0, 0], plea: null, pled: false, ties: [], ask: null, errand: null, thief: null, seen: [], loot: -9, soup: 0, call: null, been: ['home', 'tavern', 'village', 'farm'], went: [], days: {}, cut: null, feud: null, feudDay: 0, news: [], guests: [], band: null, greet: 0, bag: { day: 0, n: [] }, wish: {}, wished: {}, arcs: [], came: {}, nest: {}, vis: [], home: { tier: 1, build: 0, bag: {}, wall: '', floor: '', rested: 0 }, mats: {}, haul: {}, plan: { ...BASE_PLAN }, tale: [], deeds: [], trod: [], deep: { open: 2, beat: {}, loot: {} } };
+    hp: 0, lv: 1, xp: 0, up: {}, hurt: 0, foes: [], slain: [], dawn: 0, fight: null, calm: 0, trip: 0, drops: [], pops: [], shots: [], gear: { weapon: 0, armor: 0 }, potion: 0, worn: { weapon: 0, armor: 0 }, delve: false, lunch: 0, pack: null, party: [], gift: {}, asked: {}, mates: {}, cheer: [0, 0], plea: null, pled: false, ties: [], ask: null, errand: null, thief: null, seen: [], loot: -9, soup: 0, call: null, been: ['home', 'tavern', 'village', 'farm'], went: [], days: {}, cut: null, feud: null, feudDay: 0, news: [], guests: [], band: null, greet: 0, bag: { day: 0, n: [] }, wish: {}, wished: {}, arcs: [], came: {}, nest: {}, leave: {}, gone: {}, vis: [], home: { tier: 1, build: 0, bag: {}, wall: '', floor: '', rested: 0 }, mats: {}, haul: {}, plan: { ...BASE_PLAN }, tale: [], deeds: [], trod: [], deep: { open: 2, beat: {}, loot: {} } };
 }
 export const person = (id: Id, place: PlaceId, [x, z]: Cell): Person => ({
   id, place, x: x + 0.5, z: z + 0.5, dir: 0, food: 60, sleep: 80, social: 50, steps: [], on: null, seat: null, anim: 'idle', hold: null, bowl: false,
   say: '', sayT: 0, later: null, talkT: 0, to: null, tone: 0, hidden: '', face: null, last: '', jobs: 0, treat: 0,
 });
 // 지금 마을에 사는 사람: 원래 여섯과 와서 사는 새 사람
-export const living = (w: World): Npc[] => ALL.filter((id) => !COMERS.includes(id) || w.came[id] !== undefined);
+export const living = (w: World): Npc[] => ALL.filter((id) => (!COMERS.includes(id) || w.came[id] !== undefined) && !w.gone[id]); // 떠난 사람은 빼고
 // 들어가서 자는 집. 원래 여섯은 둘씩 집 셋, 새 사람은 이사한 새 집. 없으면 null(다락방)
 export const houseOf = (w: World, id: Id): Dwelling | null => {
   if (FOLK.includes(id as Npc)) return HOUSES[FOLK.indexOf(id as Npc) >> 1];
@@ -142,7 +147,7 @@ export const houseOf = (w: World, id: Id): Dwelling | null => {
   return n?.in ? NESTS[n.site] : null;
 };
 // 새 집에 사는 사람(이사한 사람)
-export const ownerOf = (w: World, h: Dwelling): Npc | null => (Object.keys(w.nest) as Npc[]).find((id) => w.nest[id]!.in && NESTS[w.nest[id]!.site] === h) ?? null;
+export const ownerOf = (w: World, h: Dwelling): Npc | null => (Object.keys(w.nest) as Npc[]).find((id) => w.nest[id]!.in && !w.gone[id] && NESTS[w.nest[id]!.site] === h) ?? null; // 떠난 사람의 집은 빈집
 // 그 집에 사는 사람(모험을 떠난 사람은 뺀다)
 export const residents = (w: World, h: Dwelling): Person[] => w.people.filter((p) => p.id !== 'me' && houseOf(w, p.id) === h && p.hidden !== 'away');
 // ── 가게 ──

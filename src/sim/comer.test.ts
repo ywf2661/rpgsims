@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest';
-import { FOLK } from '../data/folk';
+import { CAST, COMERS, FOLK, POST, type Npc } from '../data/folk';
 import { DRAFT, type Hero } from '../data/hero';
 import { decode, encode } from '../save';
-import { come, newly } from './comer';
+import { arrive, come, due, newly, welcomeTitle } from './comer';
 import { choose } from './den';
 import { tick } from './live';
 import { scenes } from './scene';
@@ -167,4 +167,103 @@ test('누르면 새로 온 지 며칠째인지 사흘 동안 보인다', () => {
   until(w, 2, 12);
   come(w, 'bram');
   expect([2, 3, 4, 5].map((d) => newly({ ...w, day: d }, 'bram'))).toEqual(['오늘 마을에 새로 왔어요.', '마을에 온 지 이틀째예요.', '마을에 온 지 사흘째예요.', '']);
+});
+
+// ── 아홉: 오는 차례와 흔들림 ──
+// 오늘 오기로 한 날 낮 10시로 옮겨 마을 어귀에 오게 한다. 묻는 창은 닫아 둔다
+const next = (w: World) => { w.t = (due(w) - 1) * 1440 + 600; w.day = due(w); w.ask = null; w.orders = []; arrive(w); };
+test('첫 새 사람은 늘 브람이고, 둘째부터는 판마다 다른 사람이 온다', () => {
+  const second = new Set<string>();
+  for (let seed = 1; seed <= 10; seed++) {
+    const w = alone(createWorld(seed, hero));
+    w.town.stage = 1;
+    next(w);
+    expect(Object.keys(w.came)).toEqual(['bram']);
+    next(w);
+    const ids = Object.keys(w.came);
+    expect(ids).toHaveLength(2);
+    second.add(ids[1]);
+  }
+  expect(second.size).toBeGreaterThan(2);
+});
+test('오는 간격은 마을 단계의 간격에서 30% 안으로 흔들리고, 판마다 다르다', () => {
+  for (const [stage, gap] of [[0, 6], [1, 4], [2, 3]]) {
+    const gaps = new Set<number>();
+    for (let seed = 1; seed <= 12; seed++) {
+      const w = alone(createWorld(seed, hero));
+      w.town.stage = stage;
+      come(w, 'bram');
+      const g = due(w) - w.day;
+      expect(g).toBeGreaterThanOrEqual(Math.round(gap * 0.7));
+      expect(g).toBeLessThanOrEqual(Math.round(gap * 1.3));
+      gaps.add(g);
+    }
+    expect(gaps.size).toBeGreaterThan(1);
+  }
+});
+test('함께 살 수 있는 수를 넘게 오지 않는다', () => {
+  const w = alone(createWorld(4, hero));
+  w.town.stage = 1;
+  for (let i = 0; i < 6; i++) next(w);
+  expect(Object.keys(w.came)).toHaveLength(3);
+  w.town.stage = 2;
+  for (let i = 0; i < 6; i++) next(w);
+  expect(Object.keys(w.came)).toHaveLength(5);
+  expect(new Set(living(w)).size).toBe(11);
+});
+test('이미 사는 마을(settled)은 지금 단계에서 함께 살 수 있는 만큼이다', () => {
+  expect(Object.keys(settled(createWorld(3, hero)).came)).toEqual(['bram']);
+  const w = createWorld(3, hero);
+  w.town.stage = 2;
+  expect(Object.keys(settled(w).came)).toHaveLength(5);
+});
+
+// ── 아홉: 자기 일 ──
+const with_ = (id: Npc, seed = 3) => { const w = createWorld(seed, hero); w.t = 600; w.ev.next = 1e8; alone(settled(w)); come(w, id); w.told[`welcome:${id}`] = w.told[`stay:${id}`] = w.day; return w; };
+test('일꾼은 정해 둔 때에 자기 자리에서 일한다', () => {
+  for (const id of ['rina', 'osk', 'nia', 'god', 'mora', 'isol', 'bern'] as Npc[]) {
+    const w = with_(id);
+    const post = POST[id]!;
+    let n = 0;
+    watch(w, w.day + 3, id, () => {
+      const p = w.people.find((q) => q.id === id)!;
+      if (!p.hidden && p.place === post.place && p.anim === post.anim && post.at.some(([c]) => Math.hypot(p.x - c[0] - 0.5, p.z - c[1] - 0.5) < 0.8)) n++;
+    });
+    expect(n, id).toBeGreaterThan(200);
+  }
+});
+test('빵집이 있으면 오스크가 빵집을 맡는다', () => {
+  const w = with_('osk');
+  expect(keeper(w, 'bakery')).toBe('osk');
+  expect(keeper(createWorld(3, hero), 'bakery')).toBe('rowen');
+});
+test('싸우는 셋(테오, 고드, 카일)은 모험을 떠나는 날이 있고, 일꾼은 없다', () => {
+  const w = createWorld(3, hero);
+  for (const id of COMERS) {
+    const days = Array.from({ length: 9 }, (_, d) => away({ ...w, day: d + 1 }, id)).filter(Boolean).length;
+    expect(days > 0, id).toBe(!CAST[id].worker);
+  }
+});
+test('열 명이 모두 사는 큰 마을을 놔둬도 멈추지 않고 굶지 않는다', () => {
+  const w = createWorld(6, hero);
+  w.t = 600; w.ev.next = 1e8;
+  w.town.stage = 2;
+  alone(settled(w));
+  for (const id of COMERS) if (w.came[id] === undefined) { come(w, id); w.told[`welcome:${id}`] = w.told[`stay:${id}`] = w.day; }
+  expect(living(w)).toHaveLength(16);
+  const { low, stuck } = watch(w, 8);
+  expect(low).toBeLessThan(0.05);
+  expect(stuck).toBeLessThan(60);
+});
+test('맞이하기 창의 「~래요」는 직함의 받침에 맞는다', () => {
+  const said: string[] = [];
+  for (const id of COMERS) {
+    const w = createWorld(3, hero);
+    come(w, id);
+    said.push(welcomeTitle(w)[1]);
+  }
+  expect(said).toContain('은퇴한 용병이래요. 어떻게 맞을까요?');
+  expect(said).toContain('초원의 사냥꾼이래요. 어떻게 맞을까요?');
+  expect(said).toContain('약초를 캐는 엘프래요. 어떻게 맞을까요?');
+  expect(said).toContain('떠돌던 대장장이래요. 어떻게 맞을까요?');
 });

@@ -4,6 +4,7 @@ import { SITES, WIDE, siteDoor } from '../data/places';
 import { SCENE } from '../data/scenes';
 import { at, go, stop, walkTo } from './act';
 import { note } from './news';
+import { stayed } from './depart';
 import { J, fact, has, hour, living, log, nameOf, opened, pick, say, type Furn, type Nest, type Person, type World } from './world';
 
 const DAY = 1440;
@@ -47,6 +48,7 @@ export function growNests(w: World): void {
     const n = w.nest[id]!;
     if (n.in || nestPhase(w, n) < 2) continue;
     n.in = true;
+    if (w.gone[id]) continue; // 다 짓기 전에 떠났다. 빈집이 된다
     for (const p of w.people) if (p.id !== 'me' && w.furn.some((f) => f.id === ID + n.site && f.by.includes(p.id))) stop(w, p); // 망치질을 마친다
     const name = nameOf(id);
     log(w, `${J(name, '이', '가')} 새 집으로 이사했다.`, [id], 1);
@@ -60,7 +62,15 @@ export function growNests(w: World): void {
   const taken = Object.values(w.nest).map((n) => n!.site);
   for (const id of COMERS) {
     const came = w.came[id];
-    if (w.nest[id] || came === undefined || w.day - came < SETTLE || !living(w).includes(id)) continue;
+    if (w.nest[id] || came === undefined || w.day - came < SETTLE || !living(w).includes(id) || !stayed(w, id)) continue; // 눌러앉기로 한 사람에게만
+    const empty = (Object.keys(w.nest) as Npc[]).find((k) => w.gone[k] && w.nest[k]!.in);
+    if (empty) { // 떠난 사람의 빈집에 든다
+      w.nest[id] = { site: w.nest[empty]!.site, at: w.t, in: true };
+      delete w.nest[empty];
+      log(w, `${J(nameOf(id), '이', '가')} 빈집에 이사했다.`, [id], 1);
+      note(w, 'moved', id);
+      continue;
+    }
     const site = Array.from({ length: sitesOpen(w) }, (_, i) => i).find((i) => !taken.includes(i));
     if (site === undefined) return;
     w.nest[id] = { site, at: w.t, in: false };
@@ -114,6 +124,7 @@ export function pitch(w: World, p: Person, f: Furn): boolean {
 export function nestLabel(w: World, f: Furn): [name: string, note: string] | null {
   const o = nestOf(w, f);
   if (!o) return null;
+  if (w.gone[o[0]] && o[1].in) return ['빈집', '아무도 살지 않아요.'];
   const name = `${CAST[o[0]].name}의 집`;
   if (o[1].in) return [name, `${J(CAST[o[0]].name, '이', '가')} 사는 집이에요.`];
   const d = Math.floor((o[1].at + 2 * DAY) / DAY) - Math.floor(w.t / DAY);

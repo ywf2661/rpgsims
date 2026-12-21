@@ -24,6 +24,7 @@ import { MATS, type Mat } from '../data/mats';
 import { mind } from '../sim/wish';
 import { mood } from '../sim/react';
 import { newly } from '../sim/comer';
+import { far } from '../sim/depart';
 import { atlas, cancel, choices, nameOfOrder, order, walkHere, type Target } from '../sim/orders';
 import { J, clock, level, living, me, nameOf, ours, placeName, rel, sheet, stat, wornOf, type World } from '../sim/world';
 import { el, refill, tabs } from './el';
@@ -209,6 +210,16 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     const c = CAST[id];
     pop('새 사람이 마을에 왔어요!', `${c.title} ${c.name}`, () => (me(w)!.place === 'village' ? view.follow(id) : give(order(w, { k: 'go', to: 'village' }))));
   }
+  // 떠나는 사람: 마을에 있으면 따라가며 본다
+  let away = Object.keys(w.gone) as Npc[];
+  function returned(id: Npc): void {
+    const n = CAST[id].name;
+    pop(`${J(n, '이', '가')} 돌아왔어요!`, CAST[id].title ? `${CAST[id].title} ${n}` : '', () => (me(w)!.place === 'village' ? view.follow(id) : give(order(w, { k: 'go', to: 'village' }))));
+  }
+  function departed(id: Npc): void {
+    const n = CAST[id].name;
+    pop(`${J(n, '이', '가')} 마을을 떠나요.`, CAST[id].title ? `${CAST[id].title} ${n}` : '', () => (me(w)!.place === 'village' ? view.follow(id) : give(order(w, { k: 'go', to: 'village' }))));
+  }
   // 마을 살림: 지금 얼마나 컸고 무엇을 하면 되는지
   function ledger(): void {
     const s = status(w);
@@ -251,7 +262,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     const { p, f: id, exit, foe } = view.hit(w, x, y);
     const q = w.foes.find((f) => f.id === foe);
     if (q) return open(x, y, FOES[q.kind].name, `체력 ${q.hp}/${FOES[q.kind].hp}`, { foe: q });
-    if (p) return open(x, y, nameOf(p.id), level(rel(w, 'me', p.id)), { p }, p.id === 'me' ? '' : [newly(w, p.id), mind(w, p.id)].filter(Boolean).join(' '), p.id === 'me' ? '' : mood(w, p.id).text); // 새로 왔는지, 기분과 속마음
+    if (p) return open(x, y, nameOf(p.id), level(rel(w, 'me', p.id)), { p }, p.id === 'me' ? '' : [newly(w, p.id), far(w, p.id), mind(w, p.id)].filter(Boolean).join(' '), p.id === 'me' ? '' : mood(w, p.id).text); // 새로 왔는지, 기분과 속마음
     const f = w.furn.find((q) => q.id === id);
     if (f && choices(w, { f }).length) { const [name, note] = label(w, f) ?? [KINDS[f.kind].name, '']; return note.length > 10 ? open(x, y, name, '', { f }, note) : open(x, y, name, note, { f }); }
     if (exit) return open(x, y, exit === 'upstairs' || my.place === 'upstairs' ? '계단' : indoor(my.place) ? '문' : placeName(w, exit), '', { exit });
@@ -400,6 +411,8 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
       const on = w.ev.on;
       if (on?.step === 'on' && on !== told) { told = on; alert(on); }
       if (Object.keys(w.came).length > comers) { comers = Object.keys(w.came).length; arrived(Object.keys(w.came).at(-1) as Npc); }
+      const gone = Object.keys(w.gone) as Npc[];
+      if (gone.join() !== away.join()) { const out = gone.find((k) => !away.includes(k)); const back = away.find((k) => !gone.includes(k)); away = gone; if (out) departed(out); else if (back) returned(back); }
       if (card && ((cardOn && on?.step !== 'on') || w.ask)) drop(); // 벌어진 일이 끝났거나 묻는 창이 뜨면 닫는다
       if (w.note) { tell(w.note); w.note = ''; }
       if (my.place !== place) { place = my.place; if (place === 'meadow' && w.lv === 1 && !w.xp) tell('놔두면 알아서 괴물을 찾아 싸워요. 괴물을 누르면 그 녀석부터 쳐요.'); else if (place === 'cave1' && !w.party.length) tell('던전의 괴물은 강해요. 동료와 함께 오면 든든해요.'); canvas.animate([{ opacity: 0 }, { opacity: 1 }], 350); save(); }

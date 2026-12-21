@@ -19,6 +19,7 @@ import { tend } from './farm';
 import { stock } from './kit';
 import { broach, excuse, offToday } from './errand';
 import { daily, growTown, toil } from './town';
+import { comeBack, decideStay, depart, muse, tale, walkOut } from './depart';
 import { growNests, nestWants } from './nest';
 import { bloom, host, roam } from './guests';
 import { hammer, raiseHome } from './home';
@@ -67,6 +68,7 @@ const cue = (w: World, p: Person, c: Cue) => say(p, pick(w, CUE[p.id][c]));
 // ── 할 일 고르기 ──
 type Want = [score: number, name: string, act: () => boolean];
 function decide(w: World, p: Person): void {
+  if (p.id !== 'me' && w.gone[p.id as Npc]) { walkOut(w, p); return; } // 떠나는 사람은 어귀로 간다
   const h = hour(w);
   if (h >= bedAt(w, p) || h < wakeAt(w, p)) {
     if (p.id !== 'me') { if (!bedtime(w, p)) p.steps.push({ k: 'stay', anim: 'idle', dur: 2 }); return; }
@@ -417,7 +419,9 @@ export function chat(w: World, p: Person, q: Person, warm: number): void {
 // p의 취향으로 본 q: 좋아하는 성격이면 +2, 싫어하는 성격이면 −2
 const taste = (w: World, p: Person, q: Person) => (p.id === 'me' ? 0 : (has(w, q, CAST[p.id].likes) ? 2 : 0) - (has(w, q, CAST[p.id].hates) ? 2 : 0));
 // p가 q에게 할 말과 q의 맞장구를 고른다. 아무것도 바꾸지 않는다(최근에 한 말만 적는다)
-export function opener(w: World, p: Person, q: Person, bad: boolean): { text: string; tone: Tone; reply: string; heard?: () => void } {
+export function opener(w: World, p: Person, q: Person, bad: boolean): { text: string; tone: Tone; reply: string; heard?: () => void; fixed?: true } {
+  const back = tale(w, p, q); // 돌아온 사람과 처음 나누는 말이 가장 먼저다
+  if (back) return back;
   const t = topic(w, p, q, bad); // 있었던 일이 먼저다
   if (t) return { text: t.text, tone: t.tone, reply: t.reply || pick(w, CUE[q.id].yes), heard: t.heard };
   const s = bad ? null : scene(w, p, q); // 그다음은 지금 상황에 맞는 말
@@ -527,6 +531,10 @@ export function tick(w: World): void {
     step(p, min);
   }
   arrive(w);
+  decideStay(w);
+  muse(w);
+  depart(w);
+  comeBack(w);
   if (my) { peek(w, my); feud(w, my); meet(w, my); sickbed(w, my); if (!w.ask) welcome(w, my); }
   roam(w, min);
   growTown(w);

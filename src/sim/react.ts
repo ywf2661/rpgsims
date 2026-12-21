@@ -1,4 +1,5 @@
 // 반응: 내가 사람에게 하는 일을 시도 → 뜸 → 터짐 → 여운으로 흘리고, 결과를 넷으로 가른다
+import { leftLately } from './scene';
 import { CAST, type Npc } from '../data/folk';
 import { FEEL, MOODS, REACT } from '../data/lines';
 import { asleep, at } from './act';
@@ -37,6 +38,8 @@ export function mood(w: World, id: Npc): { v: -1 | 0 | 1; why: Why; text: string
   const good = (why: 'wish' | 'fine') => ({ v: 1 as const, why, text: MOODS[why] });
   const f = feudOf(w, id);
   if (f) return bad('feud', MOODS.feud.replace('{N}', J(nameOf(f.a === id ? f.b : f.a), '과', '와')));
+  const g = leftLately(w); // 친했던 사람이 떠난 지 사흘 안
+  if (g && rel(w, id, g) >= 25) return bad('miss', MOODS.miss.replace('{N}', J(nameOf(g), '이', '가')));
   if (q.food < 55) return bad('hungry');
   if (q.sleep < 45) return bad('sleepy');
   if (low(w, id)) return bad('low');
@@ -92,7 +95,8 @@ export function scene(w: World, m: Person, q: Person, k: Try, land: () => { t: T
   const held = q.steps[0];
   q.later = { t: TRY, text: '…', to: m.id, tone: 0 };
   m.steps = [{ k: 'stay', anim: 'talk', dur: wait, face: q }, { k: 'do', run() {
-    if (q.hidden || q.place !== m.place || asleep(q)) { if (q.later?.text === '…') q.later = null; if (w.busy) w.note = asleep(q) ? ASLEEP : FAR; return; }
+    const left = !w.people.includes(q) || !!w.gone[q.id as Npc]; // 말을 거는 사이에 마을을 떠났다
+    if (left || q.hidden || q.place !== m.place || asleep(q)) { if (q.later?.text === '…') q.later = null; if (w.busy) w.note = left ? '마을을 떠났어요.' : asleep(q) ? ASLEEP : FAR; return; }
     const after: Person['steps'][number] = { k: 'stay', anim: 'idle', dur: POP, face: q };
     m.steps.push(after);
     if (hold && q.steps[0] === held) q.steps.shift();
@@ -124,7 +128,7 @@ export function greet(w: World, m: Person, q: Person): void {
   for (const x of [m, q]) { x.talkT = 5; x.social = Math.min(100, x.social + 15); }
   scene(w, m, q, 'talk', () => {
     const r0 = roll(w, id, 'talk');
-    const t = bad && r0 === 'best' ? 'good' : r0;
+    const t = o.fixed ? 'good' : bad && r0 === 'best' ? 'good' : r0; // 돌아온 사람의 이야기는 늘 듣는다
     const base = warmth(w, m);
     const d = { best: base + 5, good: bad ? Math.max(1, base - 4) : base, flat: bad ? 0 : 2, bad: -4 }[t];
     const from = rel(w, 'me', id);

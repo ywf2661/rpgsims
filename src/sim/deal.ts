@@ -1,4 +1,5 @@
 // 사람에게 하는 일: 같이 밥 먹기, 선물하기, 파티 제안, 따지기, 헤어지기
+import { hold } from './depart';
 import { note } from './news';
 import { chip } from './wish';
 import { feudOf, soothe } from './arc';
@@ -38,6 +39,9 @@ export function dealWhy(w: World, m: Person, q: Person, d: Deal, here = false): 
       return !here && metLately(w, m, q) ? '방금 이야기했어요.' : null;
     case 'part':
       return w.party.includes(id) ? null : '동료가 아니에요.';
+    case 'hold':
+      if (!w.leave[id]) return '떠날 생각이 없어 보여요.';
+      return w.told[`hold:${id}`] === w.day ? '오늘은 이미 붙잡아 봤어요.' : null;
     case 'soothe':
       if (!feudOf(w, id)) return '싸운 사람이 없어요.';
       return r < 25 ? '더 친해지면 달랠 수 있어요.' : null;
@@ -57,6 +61,7 @@ export function dealt(w: World, m: Person, q: Person, d: Deal): void {
     return cheer(w, q, from, '😢');
   }
   if (d === 'soothe') { soothe(w, id, q); return cheer(w, q, from); }
+  if (d === 'hold') { hold(w, id); return cheer(w, q, from, w.leave[id] ? '😢' : '😊'); }
   scene(w, m, q, d, () => {
     const no = dealWhy(w, m, q, d, true);
     if (no) { w.note = no; return null; }
