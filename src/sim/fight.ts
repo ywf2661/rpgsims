@@ -45,6 +45,15 @@ export function sip(w: World, id: Id): boolean {
   return true;
 }
 export const drink = (w: World) => sip(w, 'me'); // 화면의 물약 단추
+// 물러날 때: [싸우다 물러나는 체력, 나들이에서 돌아오는 체력]. 용감하면 한 단계 낮게, 겁 많으면 한 단계 높게 본다
+export const LIMIT = { half: [0.5, 0.6], low: [0.25, 0.5], never: [0, 0.3] } as const;
+const STEPS = ['half', 'low', 'never'] as const;
+export function limit(w: World, id: Id, at: 'fight' | 'trip'): number {
+  const p = { id };
+  const i = STEPS.indexOf(w.plan.back) + (has(w, p, 'brave') ? 1 : 0) - (has(w, p, 'timid') ? 1 : 0);
+  return LIMIT[STEPS[Math.max(0, Math.min(2, i))]][at === 'fight' ? 0 : 1];
+}
+export const low = (w: World, id: Id, at: 'fight' | 'trip') => hpOf(w, id) < maxHpOf(w, id) * limit(w, id, at);
 const mad = (w: World) => w.foes.filter((f) => f.mad);
 const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 export const pop = (w: World, x: number, z: number, text: string, mine: boolean) => { w.pops.push({ x, z, text, mine }); if (w.pops.length > 12) w.pops.shift(); };

@@ -3,6 +3,7 @@ import { KINDS, type Kind } from '../data/furniture';
 import { PLACES, wild, type Exit, type PlaceId } from '../data/places';
 import { findPath, type Cell } from './path';
 import { wrap, split } from './tale';
+import { lair } from './den';
 import { wear } from './kit';
 import { DT, fact, grid, has, rel, shut, rnd, slot, type Act, type Furn, type Person, type World } from './world';
 
@@ -61,7 +62,7 @@ export function travel(w: World, p: Person, to: PlaceId): boolean {
       if (e.to === 'cave1' || e.to === 'cave2') w.delve = true;
       if (wild(was) !== wild(e.to)) Object.assign(w, { trip: 0, haul: {}, pled: false, seen: [], went: [], guests: [] });
       if (wild(e.to)) w.calm = 0;
-      if (e.to === 'cave2' && !w.seen.includes('lair')) { w.ask = 'lair'; w.seen.push('lair'); } // 주인의 방에 들어서면 묻는다
+      if (e.to === 'cave2' && !w.seen.includes('lair')) { w.seen.push('lair'); lair(w); } // 주인의 방에 들어서면 작전대로 쉬거나 돌아선다
     } });
     [from, cell] = [e.to, e.arrive];
   }

@@ -1,6 +1,6 @@
-// 던전에서 멈추고 묻는 순간: 보물 상자 앞, 던전 주인의 방 앞. 한 번 나갈 때 종류마다 한 번 묻는다
+// 묻는 창과 던전의 고비: 보물 상자 앞, 던전 주인의 방 앞은 묻지 않고 작전대로 한다(한 번 나갈 때 한 번)
 import { note } from './news';
-import { CHEST } from '../data/places';
+import { CHEST, wild } from '../data/places';
 import { stop, travel } from './act';
 import { bandName, greet } from './band';
 import { answer, errandWhy, offToday } from './errand';
@@ -10,8 +10,10 @@ import { greetNew, welcomeTitle } from './comer';
 import { THEFT } from '../data/events';
 import { SHOP, found, left, type Build } from './town';
 import type { Npc } from '../data/folk';
-import { CUE, DEAL, GRUMBLE, TALK } from '../data/lines';
-import { J, bond, has, hpOf, log, maxHp, maxHpOf, me, nameOf, pick, rel, rnd, say, setHp, stat, type Ask, type Person, type World } from './world';
+import { CUE, TALK } from '../data/lines';
+import { low } from './fight';
+import { share, type Share } from './tale';
+import { J, bond, hpOf, log, maxHp, maxHpOf, me, nameOf, pick, rel, rnd, say, setHp, stat, type Ask, type Id, type Person, type World } from './world';
 
 export type Choice = 'careful' | 'quick' | 'leave' | 'go' | 'rest' | 'back' | 'even' | 'some' | 'keep' | 'first' | 'second' | 'calm' | 'wave' | 'plead' | 'tell' | 'hush' | 'warm' | 'tour' | 'nod' | Meet | Build;
 export type Meet = 'join' | 'greet' | 'race';
@@ -55,14 +57,16 @@ const REST = 60;
 
 // 오늘 아직 안 연 상자가 있고, 이번에 나와서 묻지 않았나
 export const chestLeft = (w: World) => w.loot !== w.dawn && !w.seen.includes('chest');
-// 상자 곁에 서면 묻는다. 싸우는 중에는 안 묻는다
+// 상자 곁에 서면 연다. 싸우는 중에는 안 연다
 export function peek(w: World, m: Person): void {
   if (m.place !== CHEST.place || w.fight || !chestLeft(w)) return;
   const [x, z] = CHEST.cell;
   if (Math.hypot(m.x - x - 0.5, m.z - z - 0.5) > 1.6) return;
-  w.ask = 'chest';
   w.seen.push('chest');
+  const { mood } = w.plan; // 묻지 않고 싸우는 태도대로 연다. 보통이면 함정 걱정이 적을 때만 바로
+  open(w, m, mood === 'careful' || (mood === 'normal' && trapOdds(w) >= 0.2));
 }
+export const trapOdds = (w: World) => Math.max(0.05, 0.62 - stat(w, 'dex') * 0.065);
 // 고른 대로 하고 시간을 다시 흐르게 한다. 지금 고를 수 없는 것이면 false
 export function choose(w: World, c: Choice): boolean {
   const a = w.ask;
@@ -71,25 +75,39 @@ export function choose(w: World, c: Choice): boolean {
   const m = me(w)!;
   w.ask = null;
   if (a === 'chest') { if (c !== 'leave') open(w, m, c === 'careful'); return true; }
-  if (a === 'share') { share(w, c as Share); return true; }
+  if (a === 'share') { share(w, c as Share); return true; } // 예전 저장에 남은 물음
   if (a === 'quarrel') { side(w, c); return true; }
   if (a === 'build') { found(w, c as Build); return true; }
   if (a === 'meet') { greet(w, c as Meet); return true; }
   if (a === 'errand') { answer(w, c as 'wave' | 'plead'); return true; }
   if (a === 'thief') { expose(w, c === 'tell'); return true; }
   if (a === 'welcome') { greetNew(w, c as 'warm' | 'tour' | 'nod'); return true; }
-  if (c === 'rest') {
-    w.t += REST;
-    for (const id of ['me' as const, ...w.party.filter((q) => !w.mates[q]?.hurt)]) setHp(w, id, hpOf(w, id) + maxHpOf(w, id) / 3); // 뒤따라오는 동료도 함께 쉰다
-    log(w, '주인의 방 앞에서 한 시간 쉬었다.', ['me'], 0);
-  }
+  if (c === 'rest') rest(w);
   if (c === 'back') { stop(w, m); w.orders = []; travel(w, m, 'cave1'); }
   return true;
+}
+const team = (w: World): Id[] => ['me', ...w.party.filter((q) => !w.mates[q]?.hurt && !offToday(w, q))]; // 뒤따라오는 동료도 함께
+function rest(w: World): void {
+  w.t += REST;
+  for (const id of team(w)) setHp(w, id, hpOf(w, id) + maxHpOf(w, id) / 3);
+  log(w, '주인의 방 앞에서 한 시간 쉬었다.', ['me'], 0);
+}
+// 주인의 방에 들어서면: 물러날 때 기준 아래인 사람이 있으면 쉬고, 쉬어도 아래면 돌아선다
+export function lair(w: World): void {
+  const tired = () => team(w).some((id) => low(w, id, 'trip'));
+  if (!tired()) return;
+  rest(w);
+  if (!tired()) return;
+  const m = me(w)!;
+  stop(w, m);
+  w.orders = [];
+  travel(w, m, 'cave1');
+  log(w, '주인의 방 앞에서 돌아섰다.', ['me'], 0);
 }
 const FEUD = -12; // 동료 둘 사이가 이 아래면 다툰다
 // 사이 나쁜 동료 둘이 내 곁에 있으면 하루 한 번 다투고, 누구 편을 들지 묻는다
 export function feud(w: World, m: Person): void {
-  if (w.fight || w.ask || w.plea || w.feudDay === w.day) return;
+  if (w.fight || w.ask || w.plea || w.feudDay === w.day || wild(m.place)) return; // 바깥에서는 참았다가 마을로 돌아와서 다툰다
   const near = w.party.map((id) => w.people.find((p) => p.id === id)!).filter((q) => !q.hidden && q.place === m.place && Math.hypot(q.x - m.x, q.z - m.z) < 6 && !w.mates[q.id as Npc]?.hurt && !offToday(w, q.id));
   if (near.length < 2 || rel(w, near[0].id, near[1].id) >= FEUD) return;
   const [a, b] = near;
@@ -117,36 +135,11 @@ function side(w: World, c: Choice): void {
     bond(w, 'me', b, -3);
   }
 }
-type Share = 'even' | 'some' | 'keep';
-// 나와 동료 몫. [욕심 많은 동료, 인심 좋은 동료, 나머지]의 사이 변화
-const FAIR: Record<Share, { give: (n: number, k: number) => number; d: [number, number, number] }> = {
-  even: { give: (n, k) => Math.floor(n / (k + 1)), d: [8, 5, 5] },
-  some: { give: (n) => Math.max(1, Math.round(n / 10)), d: [-6, 0, -2] },
-  keep: { give: () => 0, d: [-12, -3, -6] },
-};
-function share(w: World, c: Share): void {
-  const { n, ids } = w.cut!;
-  w.cut = null;
-  const { give, d } = FAIR[c];
-  const each = Math.min(give(n, ids.length), Math.floor(w.gold / ids.length));
-  w.gold -= each * ids.length;
-  const names = ids.map(nameOf);
-  const all = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')}, ${names.at(-1)}`;
-  log(w, c === 'even' ? `번 은화 ${n}닢을 ${J(all, '과', '와')} 똑같이 나눴다.` : c === 'some' ? `번 은화 ${n}닢 가운데 ${each}닢씩 ${all}에게 줬다.` : `번 은화 ${n}닢을 내가 다 가졌다.`, ['me', ...ids], c === 'even' ? 1 : c === 'keep' ? -1 : 0);
-  if (c !== 'some') note(w, c, 'me', { to: ids });
-  const m = me(w)!;
-  for (const id of ids) {
-    const q = w.people.find((p) => p.id === id)!;
-    const v = has(w, q, 'greedy') ? d[0] : has(w, q, 'kind') ? d[1] : d[2];
-    if (v && !q.hidden && q.place === m.place) q.later = { t: 0.8 + ids.indexOf(id) * 1.2, text: v > 0 ? DEAL[id].gift : GRUMBLE[id], to: 'me', tone: v > 0 ? 1 : -1 };
-    if (v) bond(w, 'me', id, v); // 이 때문에 떠나면 떠나는 말을 한다
-  }
-}
 // 은화 35~50닢, 반쯤은 물약도 한 병. 바로 열면 민첩이 낮을수록 함정에 걸린다
 function open(w: World, m: Person, careful: boolean): void {
   w.loot = w.dawn;
   if (careful) w.t += CAREFUL;
-  const trap = !careful && rnd(w) < Math.max(0.05, 0.62 - stat(w, 'dex') * 0.065);
+  const trap = !careful && rnd(w) < trapOdds(w);
   if (trap) { w.hp = Math.max(1, w.hp - Math.round(maxHp(w) * 0.3)); say(m, '아야!'); }
   const n = 35 + Math.floor(rnd(w) * 16);
   w.gold += n;

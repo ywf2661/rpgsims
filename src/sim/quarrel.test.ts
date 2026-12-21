@@ -53,3 +53,10 @@ test('하루에 한 번만 다투고, 사이가 나쁘지 않으면 다투지 �
   run(ok, 5);
   expect(ok.ask).toBeNull();
 });
+test('바깥(초원, 던전)에서는 다투지 않는다. 마을로 돌아와서 다툰다', () => {
+  const w = crew(-20);
+  for (const p of w.people) if (['me', 'dorga', 'sera'].includes(p.id)) p.place = 'meadow';
+  w.foes = [];
+  wait(w);
+  expect(w.ask).toBeNull();
+});
