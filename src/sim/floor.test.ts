@@ -1,7 +1,9 @@
 // 그날의 던전 층: 방 조각을 잇는다
 import { expect, test } from 'vitest';
 import { DOOR_Z, FLOOR_H, FLOOR_W, PIECES } from '../data/rooms';
-import { COMBOS, CAVES, floorOf, type Floor } from './floor';
+import { COMBOS, CAVES, depthOf, floorOf, type Floor } from './floor';
+
+const BOSSES = ['captain', 'dragon', 'mossKing', 'knight', 'red'];
 import { findPath, type Cell, type Grid } from './path';
 
 const grid = (f: Floor): Grid => ({ w: FLOOR_W, h: FLOOR_H, blocked: f.blocked });
@@ -19,7 +21,7 @@ test('조각은 모두 14줄이고 너비가 같고, 6·7번째 줄 양 끝이 �
   expect(COMBOS.length).toBeGreaterThanOrEqual(7);
   expect(COMBOS.some((c) => c.length === 4)).toBe(true); // 가운데 둘인 날도 있다
 });
-test('날마다 다른 층: 모든 칸이 입구와 이어지고, 괴물 6~9와 주인, 1층에는 상자', () => {
+test('날마다 다른 층: 모든 칸이 입구와 이어지고, 괴물 6~9와 주인, 층마다 상자', () => {
   for (let root = 1; root <= 20; root++) for (let day = 0; day < 7; day++) for (const place of CAVES) {
     const f = floorOf({ root, dawn: day }, place);
     const g = grid(f);
@@ -30,9 +32,9 @@ test('날마다 다른 층: 모든 칸이 입구와 이어지고, 괴물 6~9와 
     const mobs = f.foes.slice(0, -1);
     expect(mobs.length, at).toBeGreaterThanOrEqual(6);
     expect(mobs.length, at).toBeLessThanOrEqual(9);
-    expect(f.foes.at(-1)![0], at).toBe(place === 'cave1' ? 'captain' : 'dragon');
+    expect(f.foes.at(-1)![0], at).toBe(BOSSES[depthOf(place) - 1]);
     for (const [, x, z] of f.foes) expect(open(f, [x, z]), at).toBe(true);
-    if (place === 'cave1') { expect(f.chest, at).not.toBeNull(); expect(open(f, f.chest!.stand), at).toBe(true); expect(open(f, f.chest!.cell), at).toBe(false); }
+    expect(f.chest, at).not.toBeNull(); expect(open(f, f.chest!.stand), at).toBe(true); expect(open(f, f.chest!.cell), at).toBe(false);
   }
 });
 test('벽 한 칸을 사이에 두고 붙어 서는 곳이 없다: 두 칸 안의 바닥은 여섯 걸음 안에 닿는다', () => {

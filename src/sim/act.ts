@@ -61,11 +61,14 @@ export function travel(w: World, p: Person, to: PlaceId): boolean {
       if (was === 'meadow' || e.to === 'meadow') w.t += ROAD;
       if (wild(was) && !wild(e.to) && w.delve) for (const id of w.went) if (w.party.includes(id)) fact(w, `delve:${id}`); // 함께 던전에 다녀온 날
       if (wild(was) && !wild(e.to)) { wrap(w); split(w); if (w.delve) wear(w, 1); w.delve = false; } // 나들이에서 돌아왔다. 던전에 들어갔으면 장비가 닳는다
-      if (e.to === 'cave1' || e.to === 'cave2') w.delve = true;
-      if (wild(was) !== wild(e.to)) Object.assign(w, { trip: 0, haul: {}, pled: false, seen: [], went: [], guests: [], tale: [], deeds: [] });
+      if (isCave(e.to)) w.delve = true;
+      if (wild(was) !== wild(e.to)) Object.assign(w, { trip: 0, haul: {}, pled: false, seen: [], went: [], guests: [], tale: [], deeds: [], trod: [] });
       if (wild(e.to)) w.calm = 0;
       if (isCave(e.to)) meet(w, e.to); // 그날 그 층의 일
-      if (e.to === 'cave2' && !w.seen.includes('lair')) { w.seen.push('lair'); lair(w); } // 주인의 방에 들어서면 작전대로 쉬거나 돌아선다
+      if (isCave(e.to) && !w.trod.includes(e.to)) { // 2층부터 이번 나들이에 처음 들어서면 주인의 방 앞에서 작전대로 쉬거나 돌아선다
+        w.trod.push(e.to);
+        if (e.to !== 'cave1' && !(e.to === 'cave2' && w.seen.includes('lair'))) { if (e.to === 'cave2') w.seen.push('lair'); lair(w, e.to); }
+      }
     } });
     [from, cell] = [e.to, e.arrive];
   }

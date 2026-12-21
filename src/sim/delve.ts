@@ -2,7 +2,7 @@
 // 줄은 바로 적지 않고 w.tale에 모았다가 돌아올 때 tale.ts의 wrap이 다섯 줄 안으로 묶어 적는다
 import { GUEST, PARTY } from '../data/guests';
 import { NOBODY, TALES, TRADER_FEE } from '../data/delve';
-import { team } from './den';
+import { chestSilver, team } from './den';
 import { caveId, depthOf, EXTRA_AT, floorKey, floorOf, hash, type Cave, type Ev } from './floor';
 import { POTION, POTIONS } from './kit';
 import { J, bond, fact, foeAt, has, hpOf, maxHpOf, nameOf, pick, rnd, setHp, statOf, type Deed, type Id, type World } from './world';
@@ -92,7 +92,8 @@ function trap(w: World, n: number, ids: Id[]): void {
 export function settle(w: World, d: Deed, home: boolean): { text: string; tone: -1 | 0 | 1; ids: Id[] } {
   const n = depthOf(d.place);
   const done = !home && d.ids.every((id) => w.slain.includes(id));
-  const s = !done ? 0 : d.k === 'fork' ? 35 + Math.floor(rnd(w) * 16) : 15 + Math.floor(rnd(w) * 11);
+  const [lo, hi] = d.k === 'fork' ? chestSilver(n) : [10 + n * 5, 20 + n * 5]; // 위험한 길 끝 상자는 그 층 상자만큼, 사례는 깊을수록 많이
+  const s = done ? lo + Math.floor(rnd(w) * (hi - lo + 1)) : 0;
   w.gold += s;
   w.trip += s;
   if (d.k === 'fork') return { text: line(w, done ? 'forkWon' : 'forkLost', { n, s }), tone: done ? 1 : 0, ids: ['me'] };

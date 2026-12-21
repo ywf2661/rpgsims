@@ -10,7 +10,7 @@ export const NESTS: NestId[] = ['nest1', 'nest2', 'nest3', 'nest4', 'nest5'];
 export type Dwelling = HouseId | NestId; // 마을 사람이 들어가 사는 집
 export type ShopId = 'shop1' | 'shop2'; // 가게 안. 빈터(LOTS)마다 하나이고, 무엇이 있는지는 지은 가게(shops.ts)가 정한다
 export const SHOPS: ShopId[] = ['shop1', 'shop2'];
-export type PlaceId = 'home' | 'upstairs' | 'tavern' | 'village' | 'farm' | 'meadow' | 'cave1' | 'cave2' | Dwelling | ShopId;
+export type PlaceId = 'home' | 'upstairs' | 'tavern' | 'village' | 'farm' | 'meadow' | 'cave1' | 'cave2' | 'cave3' | 'cave4' | 'cave5' | Dwelling | ShopId;
 export type Exit = { to: PlaceId; cell: Cell; arrive: Cell; tier?: number }; // cell에서 나가면 to의 arrive에 선다. 바깥에서는 첫 길이 들어온 길이다. tier: 내 집이 이 단계가 되어야 열린다
 type Place = {
   name: string; w: number; h: number;
@@ -92,7 +92,23 @@ export const PLACES: Record<PlaceId, Place> = {
   },
   cave2: {
     name: '던전 2층', w: 32, h: 14, solid: [],
-    exits: [{ to: 'cave1', cell: [0, 6], arrive: [31, 6] }],
+    exits: [{ to: 'cave1', cell: [0, 6], arrive: [31, 6] }, { to: 'cave3', cell: [31, 6], arrive: [0, 6] }],
+    furn: [],
+  },
+  // 3층부터는 위층 주인을 이겨야 열린다(world.ts의 shut)
+  cave3: {
+    name: '던전 3층', w: 32, h: 14, solid: [],
+    exits: [{ to: 'cave2', cell: [0, 6], arrive: [31, 6] }, { to: 'cave4', cell: [31, 6], arrive: [0, 6] }],
+    furn: [],
+  },
+  cave4: {
+    name: '던전 4층', w: 32, h: 14, solid: [],
+    exits: [{ to: 'cave3', cell: [0, 6], arrive: [31, 6] }, { to: 'cave5', cell: [31, 6], arrive: [0, 6] }],
+    furn: [],
+  },
+  cave5: {
+    name: '던전 5층', w: 32, h: 14, solid: [],
+    exits: [{ to: 'cave4', cell: [0, 6], arrive: [31, 6] }],
     furn: [],
   },
   house1: house('house1', [[7, 0, 1, 1], [0, 7, 1, 1]]),
@@ -101,11 +117,12 @@ export const PLACES: Record<PlaceId, Place> = {
   nest1: nest(0), nest2: nest(1), nest3: nest(2), nest4: nest(3), nest5: nest(4),
   shop1: shop(0), shop2: shop(1),
 };
-export type Wild = 'meadow' | 'cave1' | 'cave2';
+export type Wild = 'meadow' | 'cave1' | 'cave2' | 'cave3' | 'cave4' | 'cave5';
+const WILD: PlaceId[] = ['meadow', 'cave1', 'cave2', 'cave3', 'cave4', 'cave5'];
 export const isNest = (p: PlaceId | null): p is NestId => NESTS.includes(p as NestId);
 export const isHouse = (p: PlaceId | null): p is Dwelling => HOUSES.includes(p as HouseId) || isNest(p);
 export const isShop = (p: PlaceId | null): p is ShopId => SHOPS.includes(p as ShopId);
 export const indoor = (p: PlaceId | null) => p === 'home' || p === 'upstairs' || p === 'tavern' || isHouse(p) || isShop(p); // 인형의 집으로 그리는 실내
-export const wild = (p: PlaceId | null): p is Wild => p === 'meadow' || p === 'cave1' || p === 'cave2'; // 괴물이 사는 바깥
+export const wild = (p: PlaceId | null): p is Wild => WILD.includes(p as PlaceId); // 괴물이 사는 바깥
 export const GATE: Cell = [39, 10]; // 모험을 떠나고 돌아오는 길. 숲이 막혀 있어도 오솔길(TRAIL)로 닿는다
 

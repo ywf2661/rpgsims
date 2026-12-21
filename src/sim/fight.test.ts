@@ -133,11 +133,10 @@ test('싸우기가 생기기 전의 저장도 열린다', () => {
 });
 test('괴물은 아침 8시에 돌아온다', () => {
   const w = createWorld(1, hero(['brave', 'kind']));
-  const n = w.foes.length;
-  w.foes.pop();
+  w.foes = w.foes.filter((f) => f.id !== 5);
   w.slain = [5];
   while (w.day < 2 || w.t % 1440 < 490) run(w, 1);
-  expect([w.foes.length, w.slain]).toEqual([n, []]);
+  expect([w.foes.some((f) => f.id === 5), w.slain]).toEqual([true, []]); // 던전 층은 날마다 바뀌어 괴물 수가 다르다
 });
 test('싸울 때 하는 말도 열네 자를 넘지 않는다', () => {
   for (const s of Object.values(START).flat()) expect([...s].length, s).toBeLessThanOrEqual(14);

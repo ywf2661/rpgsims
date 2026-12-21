@@ -1,7 +1,7 @@
 // 묻는 창과 던전의 고비: 보물 상자 앞, 던전 주인의 방 앞은 묻지 않고 작전대로 한다(한 번 나갈 때 한 번)
 import { note } from './news';
-import { wild } from '../data/places';
-import { chestOf } from './floor';
+import { PLACES, wild } from '../data/places';
+import { chestOf, depthOf, isCave, type Cave } from './floor';
 import { stop, travel } from './act';
 import { bandName, greet } from './band';
 import { answer, errandWhy, offToday } from './errand';
@@ -57,14 +57,21 @@ const CAREFUL = 30; // 조심히 여는 데 드는 시간(분)
 const REST = 60;
 
 // 오늘 아직 안 연 상자가 있고, 이번에 나와서 묻지 않았나
-export const chestLeft = (w: World) => w.loot !== w.dawn && !w.seen.includes('chest');
+// 그 층 상자를 오늘 아직 열지 않았나. 1층은 예전 저장의 w.loot와 묻는 창(seen)도 본다
+export const chestLeft = (w: World, place: Cave = 'cave1') => {
+  const d = depthOf(place);
+  return w.deep.loot[d] !== w.dawn && (d > 1 || (w.loot !== w.dawn && !w.seen.includes('chest')));
+};
+// 상자 은화: 1층 35~50닢에서 5층 90~120닢까지 고르게
+export const chestSilver = (d: number): [number, number] => [Math.round(35 + (d - 1) * 13.75), Math.round(50 + (d - 1) * 17.5)];
 // 상자 곁에 서면 연다. 싸우는 중에는 안 연다
 export function peek(w: World, m: Person): void {
-  const chest = chestOf(w);
-  if (m.place !== 'cave1' || !chest || w.fight || !chestLeft(w)) return;
+  if (!isCave(m.place)) return;
+  const chest = chestOf(w, m.place);
+  if (!chest || w.fight || !chestLeft(w, m.place)) return;
   const [x, z] = chest.cell;
   if (Math.hypot(m.x - x - 0.5, m.z - z - 0.5) > 1.6) return;
-  w.seen.push('chest');
+  if (m.place === 'cave1') w.seen.push('chest');
   const { mood } = w.plan; // 묻지 않고 싸우는 태도대로 연다. 보통이면 함정 걱정이 적을 때만 바로
   open(w, m, mood === 'careful' || (mood === 'normal' && trapOdds(w) >= 0.2));
 }
@@ -95,7 +102,7 @@ function rest(w: World): void {
   log(w, '주인의 방 앞에서 한 시간 쉬었다.', ['me'], 0);
 }
 // 주인의 방에 들어서면: 물러날 때 기준 아래인 사람이 있으면 쉬고, 쉬어도 아래면 돌아선다
-export function lair(w: World): void {
+export function lair(w: World, place: Cave = 'cave2'): void {
   const tired = () => team(w).some((id) => low(w, id, 'trip'));
   if (!tired()) return;
   rest(w);
@@ -103,7 +110,7 @@ export function lair(w: World): void {
   const m = me(w)!;
   stop(w, m);
   w.orders = [];
-  travel(w, m, 'cave1');
+  travel(w, m, PLACES[place].exits[0].to); // 위층으로
   log(w, '주인의 방 앞에서 돌아섰다.', ['me'], 0);
 }
 const FEUD = -12; // 동료 둘 사이가 이 아래면 다툰다
@@ -138,12 +145,15 @@ function side(w: World, c: Choice): void {
   }
 }
 // 은화 35~50닢, 반쯤은 물약도 한 병. 바로 열면 민첩이 낮을수록 함정에 걸린다
-function open(w: World, m: Person, careful: boolean): void {
-  w.loot = w.dawn;
+export function open(w: World, m: Person, careful: boolean): void {
+  const d = isCave(m.place) ? depthOf(m.place) : 1;
+  if (d === 1) w.loot = w.dawn;
+  w.deep.loot[d] = w.dawn;
   if (careful) w.t += CAREFUL;
   const trap = !careful && rnd(w) < trapOdds(w);
   if (trap) { w.hp = Math.max(1, w.hp - Math.round(maxHp(w) * 0.3)); say(m, '아야!'); }
-  const n = 35 + Math.floor(rnd(w) * 16);
+  const [lo, hi] = chestSilver(d);
+  const n = lo + Math.floor(rnd(w) * (hi - lo + 1));
   w.gold += n;
   w.trip += n;
   const potion = w.potion < 3 && rnd(w) < 0.5;

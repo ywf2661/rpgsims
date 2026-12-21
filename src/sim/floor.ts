@@ -4,13 +4,14 @@ import { DEN, type FoeKind } from '../data/foes';
 import { DOOR_Z, FLOOR_H, FLOOR_W, PIECES, type Piece } from '../data/rooms';
 import type { Cell } from './path';
 
-export type Cave = 'cave1' | 'cave2';
-export const CAVES: Cave[] = ['cave1', 'cave2'];
+export type Cave = 'cave1' | 'cave2' | 'cave3' | 'cave4' | 'cave5';
+export const CAVES: Cave[] = ['cave1', 'cave2', 'cave3', 'cave4', 'cave5'];
 export const isCave = (p: string | null): p is Cave => CAVES.includes(p as Cave);
 export const depthOf = (p: Cave) => CAVES.indexOf(p) + 1;
 // 층마다 서는 괴물(여럿 적힌 것이 자주 나온다)과 주인
-const MOBS: Record<number, FoeKind[]> = { 1: ['skeleton', 'skeleton', 'bat'], 2: ['skeleton', 'bat', 'slime'] };
-const BOSS: Record<number, FoeKind> = { 1: 'captain', 2: 'dragon' };
+const MOBS: Record<number, FoeKind[]> = { 1: ['skeleton', 'skeleton', 'bat'], 2: ['skeleton', 'bat', 'slime'], 3: ['moss', 'moss', 'venom', 'skeleton'], 4: ['dark', 'dark', 'venom', 'moss'], 5: ['dark', 'blaze', 'fire', 'fire'] };
+export const BOSS: Record<number, FoeKind> = { 1: 'captain', 2: 'dragon', 3: 'mossKing', 4: 'knight', 5: 'red' };
+export const FLOOR_LV: Record<number, number> = { 1: 2, 2: 3, 3: 4, 4: 5, 5: 5 }; // 그 층을 셋이 이길 만한 레벨
 export const MOB_MAX = 16; // 층마다 괴물 번호 칸. 0~11은 층의 괴물과 주인, 12~14는 그날 일로 덧붙는 괴물
 export const EXTRA_AT = 12;
 // 던전 괴물 번호: 초원 괴물 다음부터 층과 자리로 매긴다
@@ -18,7 +19,7 @@ export const caveId = (place: Cave, i: number) => DEN.length + (depthOf(place) -
 // 그날만의 일: 갈림길, 갇힌 모험가, 함정, 던전 상인, 맑은 샘
 export type Ev = 'fork' | 'trapped' | 'trap' | 'trader' | 'spring';
 export const EVENTS: Ev[] = ['fork', 'trapped', 'trap', 'trader', 'spring'];
-const ODDS: Record<number, [number, number]> = { 1: [2, 3], 2: [3, 4] }; // 일이 있는 날: 1층 사흘에 둘, 2층 넷에 셋
+const ODDS: Record<number, [number, number]> = { 1: [2, 3], 2: [3, 4], 3: [4, 5], 4: [5, 6], 5: [6, 7] }; // 일이 있는 날: 1층 사흘에 둘, 깊을수록 잦게
 
 export type Floor = {
   key: string;
@@ -59,8 +60,8 @@ export function comboOf(root: number, day: number, depth: number): Piece[] {
   return COMBOS[(hash(root, depth) + day * step) % N];
 }
 
-// 1층 상자. 오늘 층에 상자가 없으면 null
-export const chestOf = (w: { root: number; dawn: number }) => floorOf(w, 'cave1').chest;
+// 그 층의 상자. 오늘 층에 상자가 없으면 null
+export const chestOf = (w: { root: number; dawn: number }, place: Cave = 'cave1') => floorOf(w, place).chest;
 export const floorKey = (w: { root: number; dawn: number }, place: Cave) => `${w.root}:${w.dawn}:${place}`;
 const cache = new Map<string, Floor>();
 export function floorOf(w: { root: number; dawn: number }, place: Cave): Floor {
@@ -112,9 +113,9 @@ function build(key: string, root: number, day: number, depth: number): Floor {
   if (hash(key, 'ev') % b < a) f.event = EVENTS[hash(key, 'which') % EVENTS.length];
   const rest = [...order.slice(n), ...order.slice(0, n)];
   for (let j = 0; j < 3; j++) f.extra.push([mobs[hash(key, 'extra', j) % mobs.length], ...rest[j % rest.length]]);
-  // 상자는 1층에만, 가장 앞의 상자 자리. 여는 사람은 곁의 바닥에 선다
+  // 상자는 층마다 가장 앞의 상자 자리. 여는 사람은 곁의 바닥에 선다
   const ok = (x: number, z: number) => x >= 0 && z >= 0 && x < FLOOR_W && z < FLOOR_H && !blocked[z * FLOOR_W + x];
-  if (depth === 1 && chests.length) {
+  if (chests.length) {
     const [cx, cz] = chests[0];
     blocked[cz * FLOOR_W + cx] = 1;
     const stand = ([[0, -1], [0, 1], [-1, 0], [1, 0]] as Cell[]).map(([a, b]): Cell => [cx + a, cz + b]).find(([a, b]) => ok(a, b))!;

@@ -13,6 +13,7 @@ import { slewWith } from './wish';
 import { snack, wear } from './kit';
 import { offToday } from './errand';
 import type { Mood } from '../data/plan';
+import { BOSS, CAVES, depthOf, isCave } from './floor';
 import { DT, J, bond, edgeOf, grid, has, hpOf, log, lvOf, mate, maxHp, maxHpOf, nameOf, pick, rnd, say, setHp, sheet, statOf, type Fight, type Id, type Foe, type Person, type Side, type World } from './world';
 export { hpOf, lvOf, maxHp, maxHpOf, spawn } from './world';
 
@@ -31,6 +32,7 @@ const CALM = 14; // 후퇴한 뒤 괴물이 안 쫓아오는 동안
 const SKILL = 10; // 재주를 다시 쓰기까지
 const TRICK: Record<Job, string> = { warrior: '막아서기', monk: '밀쳐내기', ranger: '꿰뚫기', rogue: '뒤치기', wizard: '불덩이', cleric: '치유' };
 const LV_MAX = 5;
+const [POISON, VENOM] = [4, 1.5]; // 독: 남는 초, 초마다 잃는 체력
 const CHEER = 3; // 함께 이겨서 가까워지는 것은 하루에 이만큼까지
 const exitOf = (place: PlaceId) => PLACES[place].exits[0].cell; // 들어온 길
 
@@ -112,6 +114,7 @@ export function retreat(w: World): void {
 function win(w: World, team: Person[]): void {
   for (const d of [...w.drops]) take(w, d);
   const { won, got, side } = w.fight!;
+  if (!won.length) { leave(w, team); if (got) log(w, `은화 ${got}닢을 주웠다.`, ['me'], 1); return; } // 잡은 것 없이 괴물이 물러났다
   const big = won.find((k) => k === 'dragon' || k === 'king');
   if (big) note(w, 'boss', 'me', { f: big });
   if (big === 'king') slewWith(w, team.map((p) => p.id));
@@ -206,7 +209,13 @@ export function brawl(w: World, m: Person): boolean {
   const g = grid(w, m.place);
   const here = w.foes.filter((f) => f.place === m.place);
   const see = MOOD[w.plan.mood].see;
-  if (!w.calm) for (const f of here) if (!f.mad && team.some((p) => dist(f, p) < see && clear(g, f, p))) { f.mad = true; if (!w.fight) begin(w, team); }
+  for (const f of here) {
+    const spite = w.calm && FOES[f.kind].quirk === 'grudge' && !f.grudge; // 앙심: 물러나 쉬는 동안에도 한 번 더 덤빈다
+    if (f.mad || (w.calm && !spite) || !team.some((p) => dist(f, p) < see && clear(g, f, p))) continue;
+    if (spite) f.grudge = true;
+    f.mad = true;
+    if (!w.fight) begin(w, team);
+  }
   for (const f of here) if (!f.mad) roam(w, f, g);
   if (!w.fight) return false;
   for (const p of team) if (p.id !== 'me' && !w.went.includes(p.id as Npc)) w.went.push(p.id as Npc); // 나눌 때 몫을 받는다
@@ -215,6 +224,7 @@ export function brawl(w: World, m: Person): boolean {
   for (const p of team) {
     const s = (F.side[p.id] ??= newSide(w, p)); // 싸우는 중에 온 동료
     for (const k of ['cd', 'lag', 'hurtT', 'skill'] as const) s[k] = Math.max(0, s[k] - DT);
+    if (s.poison && standing(s)) { s.poison = Math.max(0, s.poison - DT); const hp = hpOf(w, p.id); setHp(w, p.id, Math.max(Math.min(1, hp), hp - VENOM * DT)); } // 독은 쓰러질 만큼 깎지 않는다
   }
   const up = () => team.filter((p) => standing(F.side[p.id]));
   if (!up().length && mad(w).length) { fall(w, team, mad(w)[0]); return true; } // 쓰러지지 않은 사람도 모두 입구로 물러나 있다
@@ -230,6 +240,7 @@ export function brawl(w: World, m: Person): boolean {
     const n = Math.max(1, Math.round(FOES[f.kind].hit * (0.8 + rnd(w) * 0.4) * (F.guard || F.wall ? 0.5 : 1) * MOOD[w.plan.mood].taken));
     const s = F.side[t.id]!;
     setHp(w, t.id, hpOf(w, t.id) - n);
+    if (FOES[f.kind].quirk === 'poison') s.poison = POISON;
     pop(w, t.x, t.z, `-${n}`, true);
     if (!has(w, t, 'easy') && !F.guard) { s.hurtT = 0.25; s.cd += 0.15; } // 느긋하면 맞아도 안 끊긴다
     if (hpOf(w, t.id) > 0) {
@@ -345,8 +356,16 @@ function strike(w: World, m: Person, f: Foe, k: number): void {
   }
   w.foes.splice(w.foes.indexOf(f), 1);
   w.slain.push(f.id);
+  if (isCave(f.place) && f.kind === BOSS[depthOf(f.place)]) beat(w, depthOf(f.place));
   w.fight!.won.push(f.kind);
   w.orders = w.orders.filter((o) => o.k !== 'fight' || o.foe !== f.id);
+}
+// 층 주인을 이겼다. 그 층이 가장 깊이 열린 층이면 아래층이 열린다
+function beat(w: World, d: number): void {
+  w.deep.beat[d] = w.dawn;
+  if (d !== w.deep.open || d >= CAVES.length) return;
+  w.deep.open = d + 1;
+  log(w, `던전 ${d + 1}층으로 내려가는 길이 열렸다.`, ['me'], 1);
 }
 // 자기 자리 둘레를 어슬렁거린다
 function roam(w: World, f: Foe, g: Grid): void {

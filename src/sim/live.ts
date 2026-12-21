@@ -12,7 +12,7 @@ import { check, dare, drive, earn, hope } from './wish';
 import { arcs, pull } from './arc';
 import { cheer, greet } from './react';
 import { chestLeft, feud, peek } from './den';
-import { chestOf, isCave } from './floor';
+import { CAVES, FLOOR_LV, chestOf, depthOf, isCave } from './floor';
 import { hurtHome } from './delve';
 import { arrive, welcome } from './comer';
 import { tend } from './farm';
@@ -29,7 +29,7 @@ import { evening } from './mishap';
 import { brawl, crew, limit, low, mend } from './fight';
 import { next } from './orders';
 import { asleep, at, beside, find, go, near, seat, step, stop, travel, walkTo } from './act';
-import { DT, J, jitter, stand, bedIn, bedroom, bond, dawn, fact, has, homeIn, homeOf, houseOf, hour, openShop, living, log, maxHp, me, nameOf, of, pick, pk, rel, rnd, say, setHp, hpOf, maxHpOf, ours, sheet, sizeOf, slot, spawn, stat, type Act, type Foe, type Furn, type Person, type Tone, type World } from './world';
+import { DT, J, jitter, stand, bedIn, bedroom, bond, dawn, fact, has, homeIn, homeOf, houseOf, hour, openShop, living, log, maxHp, me, nameOf, of, pick, pk, rel, rnd, say, setHp, hpOf, maxHpOf, ours, sheet, shut, sizeOf, slot, spawn, stat, type Act, type Foe, type Furn, type Person, type Tone, type World } from './world';
 
 export const HUNGRY = 62; // 이 아래로 내려가면 먹을 생각을 한다
 export const TIRED = 25; // 이 아래로 내려가면 낮에도 집에 가서 눈을 붙인다
@@ -42,8 +42,7 @@ export const WAGE = 12;
 const NIGHT = 23;
 const HUNT_END = 16; // 이때가 지나면 초원에서 돌아온다
 const KING_LV = 3; // 혼자서 대왕슬라임을 노리는 레벨
-export const DEN_LV = 2; // 동료와 함께 던전에 들어가는 레벨
-const LAIR_LV = 3; // 동료와 함께 던전 주인을 찾아가는 레벨
+export const DEN_LV = 2; // 동료와 함께 던전에 들어가는 레벨. 더 깊은 층은 floor.ts의 FLOOR_LV
 const DRAIN = { [-1]: 0.7, 0: 1, 1: 1.4 }; // 욕구가 주는 빠르기
 
 // 실제 1초에 흐르는 게임 시간(분). 내가 자는 동안은 빨리 지나간다
@@ -201,10 +200,12 @@ function outside(w: World, p: Person): void {
   if (p.food < 15 || p.sleep < 15 || hurt || h >= HUNT_END) { travel(w, p, 'village'); return; } // 물러날 때 작전: 누구라도 기준 아래면 돌아간다
   const f = prey(w, p);
   if (w.calm || (f && !walkTo(w, p, [Math.floor(f.x), Math.floor(f.z)]))) { p.steps.push({ k: 'stay', anim: 'idle', dur: 3 }); return; }
-  const chest = chestOf(w);
-  if (f || (p.place === 'cave1' && chest && chestLeft(w) && walkTo(w, p, chest.stand))) return;
+  const chest = isCave(p.place) && chestOf(w, p.place);
+  if (f || (isCave(p.place) && chest && chestLeft(w, p.place) && walkTo(w, p, chest.stand))) return;
   const pals = team.length > 1 && team.every((q) => hpOf(w, q.id) >= maxHpOf(w, q.id) * (limit(w, 'trip') + 0.1)); // 넉넉할 때만 더 깊이
-  const deeper = p.place === 'meadow' ? pals && w.lv >= DEN_LV && h < HUNT_END - 2 && 'cave1' : p.place === 'cave1' ? pals && w.lv >= LAIR_LV && !w.seen.includes('lair') && 'cave2' : false;
+  // 다음 층: 열렸고, 층 레벨이 되고, 이번 나들이에 아직 안 들어가 봤으면
+  const next = p.place === 'meadow' ? 'cave1' : isCave(p.place) ? CAVES[depthOf(p.place)] : undefined;
+  const deeper = next && pals && !shut(w, next) && w.lv >= FLOOR_LV[depthOf(next)] && !w.trod.includes(next) && !(next === 'cave2' && w.seen.includes('lair')) && (next !== 'cave1' || h < HUNT_END - 2) && next;
   travel(w, p, deeper || 'village');
 }
 // place에서 잡으러 갈 괴물. 대왕슬라임은 3레벨부터 노린다
