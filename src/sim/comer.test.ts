@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { FOLK } from '../data/folk';
+import { CAST, COMERS, FOLK, POST, type Npc } from '../data/folk';
 import { DRAFT, type Hero } from '../data/hero';
 import { decode, encode } from '../save';
 import { arrive, come, due, newly } from './comer';
@@ -216,4 +216,42 @@ test('이미 사는 마을(settled)은 지금 단계에서 함께 살 수 있는
   const w = createWorld(3, hero);
   w.town.stage = 2;
   expect(Object.keys(settled(w).came)).toHaveLength(5);
+});
+
+// ── 아홉: 자기 일 ──
+const with_ = (id: Npc, seed = 3) => { const w = createWorld(seed, hero); w.t = 600; w.ev.next = 1e8; alone(settled(w)); come(w, id); w.told[`welcome:${id}`] = w.day; return w; };
+test('일꾼은 정해 둔 때에 자기 자리에서 일한다', () => {
+  for (const id of ['rina', 'osk', 'nia', 'god', 'mora', 'isol', 'bern'] as Npc[]) {
+    const w = with_(id);
+    const post = POST[id]!;
+    let n = 0;
+    watch(w, w.day + 3, id, () => {
+      const p = w.people.find((q) => q.id === id)!;
+      if (!p.hidden && p.place === post.place && p.anim === post.anim && post.at.some(([c]) => Math.hypot(p.x - c[0] - 0.5, p.z - c[1] - 0.5) < 0.8)) n++;
+    });
+    expect(n, id).toBeGreaterThan(200);
+  }
+});
+test('빵집이 있으면 오스크가 빵집을 맡는다', () => {
+  const w = with_('osk');
+  expect(keeper(w, 'bakery')).toBe('osk');
+  expect(keeper(createWorld(3, hero), 'bakery')).toBe('rowen');
+});
+test('싸우는 셋(테오, 고드, 카일)은 모험을 떠나는 날이 있고, 일꾼은 없다', () => {
+  const w = createWorld(3, hero);
+  for (const id of COMERS) {
+    const days = Array.from({ length: 9 }, (_, d) => away({ ...w, day: d + 1 }, id)).filter(Boolean).length;
+    expect(days > 0, id).toBe(!CAST[id].worker);
+  }
+});
+test('열 명이 모두 사는 큰 마을을 놔둬도 멈추지 않고 굶지 않는다', () => {
+  const w = createWorld(6, hero);
+  w.t = 600; w.ev.next = 1e8;
+  w.town.stage = 2;
+  alone(settled(w));
+  for (const id of COMERS) if (w.came[id] === undefined) { come(w, id); w.told[`welcome:${id}`] = w.day; }
+  expect(living(w)).toHaveLength(16);
+  const { low, stuck } = watch(w, 8);
+  expect(low).toBeLessThan(0.05);
+  expect(stuck).toBeLessThan(60);
 });

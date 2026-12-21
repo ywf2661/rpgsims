@@ -1,6 +1,9 @@
 // 마을 사람. 원래 여섯(FOLK)은 이 차례로 집과 모험을 떠나는 날이 정해진다. 새 사람(COMERS)은 마을이 커지면 하나씩 온다
 import type { Color, Job, Stat, Trait } from './hero';
 import type { Hair } from './looks';
+import type { PlaceId } from './places';
+import type { Cell } from '../sim/path';
+import type { Anim } from '../sim/world';
 
 export type Npc = 'dorga' | 'miren' | 'sera' | 'fin' | 'azel' | 'rowen' | 'bram' | 'rina' | 'osk' | 'teo' | 'nia' | 'god' | 'mora' | 'isol' | 'kail' | 'bern';
 export const FOLK: Npc[] = ['dorga', 'miren', 'sera', 'fin', 'azel', 'rowen'];
@@ -53,4 +56,16 @@ export const CAST: Record<Npc, Sheet & { likes: Trait; hates: Trait } & Partial<
   // 길 위의 수행자. 인심이 좋고 용감하다. 아침마다 벤치 옆에서 마음을 닦는다
   bern: { name: '베른', job: 'monk', color: 0, traits: ['kind', 'brave'], likes: 'kind', hates: 'greedy', stats: { str: 5, dex: 4, wis: 6, vit: 6, cha: 4 },
     look: { outfit: 'monk', color: 2, hair: 'monk', hairColor: 1, skin: 2 }, kit: 'bern', worker: true, title: '길 위의 수행자', intro: '베른이야. 길에서 살지' },
+};
+
+// 가게를 맡지 않은 새 사람의 일 자리: place의 at 중 한 칸에 서서 face 쪽을 보고 anim을 한다. hours: [시작, 끝) 시각
+export type Post = { place: PlaceId; at: [stand: Cell, face: Cell][]; anim: Anim; hours: [number, number][] };
+export const POST: Partial<Record<Npc, Post>> = {
+  rina: { place: 'tavern', at: [[[10, 7], [6, 6]], [[11, 7], [7, 6]]], anim: 'talk', hours: [[18, 21]] }, // 저녁마다 주점 구석에서 노래한다
+  osk: { place: 'tavern', at: [[[4, 1], [4, 0]]], anim: 'use', hours: [[10, 13], [16, 19]] }, // 주방과 술통 사이에서 음식을 만든다. 빵집이 있으면 빵집 일꾼이다
+  nia: { place: 'farm', at: [[[1, 10], [0, 11]], [[14, 10], [15, 11]], [[1, 1], [0, 0]], [[14, 1], [15, 0]]], anim: 'kneel', hours: [[9, 15]] }, // 밭 가장자리에서 약초를 캔다
+  god: { place: 'village', at: [[[34, 10], [39, 10]], [[35, 10], [39, 10]]], anim: 'fold', hours: [[9, 12], [14, 16]] }, // 마을 어귀 오솔길을 지킨다
+  mora: { place: 'village', at: [[[16, 6], [16, 7]], [[21, 6], [21, 7]]], anim: 'talk', hours: [[9, 17]] }, // 시장 노점 뒤에 선다
+  isol: { place: 'village', at: [[[10, 10], [10, 4]], [[11, 11], [11, 4]]], anim: 'idle', hours: [[20, 23]] }, // 밤에 광장에서 별을 본다
+  bern: { place: 'village', at: [[[16, 13], [15, 13]], [[16, 14], [15, 14]]], anim: 'kneel', hours: [[6, 9]] }, // 아침에 벤치 옆에서 마음을 닦는다
 };

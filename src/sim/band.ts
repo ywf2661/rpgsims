@@ -1,6 +1,6 @@
 // 다른 파티: 모험을 떠난 마을 사람 둘이 바깥에 나와 괴물을 잡는다. 같은 곳에서 마주치면 싸우는 태도대로 한다
 import { note } from './news';
-import { CAST, FOLK, type Npc } from '../data/folk';
+import { ALL, CAST, type Npc } from '../data/folk';
 import { JOBS } from '../data/hero';
 import { wild, type Wild } from '../data/places';
 import { travel, walkTo } from './act';
@@ -11,7 +11,7 @@ import { CUE } from '../data/lines';
 import { J, bond, hour, log, lvOf, nameOf, pick, rnd, say, sheet, statOf, type Foe, type Person, type World } from './world';
 
 // 오늘 모험을 떠나는 날인가. 하루에 둘씩 번갈아 간다. 동료와 마을 일을 하는 사람은 따로 떠나지 않는다
-export const away = (w: World, id: Npc) => !CAST[id].worker && !w.party.includes(id) && (FOLK.indexOf(id) + w.day) % 3 === 0;
+export const away = (w: World, id: Npc) => !CAST[id].worker && !w.party.includes(id) && (ALL.indexOf(id) + w.day) % 3 === 0;
 export const KILLS = 2; // 한 일행이 하루에 잡는 괴물. 내 몫을 남긴다
 const DONE = KILLS + 1; // 나와 함께 싸웠으면 오늘 모험은 끝이다
 const OUT = 8; // 괴물이 다시 나오는 아침에 떠난다
@@ -20,7 +20,7 @@ const MEET = 6; // 이만큼 가까우면 마주친 것이다
 // 오늘 가는 곳. 날마다 초원과 던전 1층을 번갈아 간다
 export const ground = (w: World): Wild => (w.day % 2 ? 'meadow' : 'cave1');
 // 함께 떠나는 둘은 같은 번호다
-const pairOf = (id: Npc) => FOLK.indexOf(id) % 3;
+const pairOf = (id: Npc) => ALL.indexOf(id) % 3;
 const kills = (w: World, id: Npc) => (w.bag.day === w.day ? w.bag.n[pairOf(id)] ?? 0 : 0);
 function count(w: World, id: Npc, n: number): void {
   if (w.bag.day !== w.day) w.bag = { day: w.day, n: [] };
