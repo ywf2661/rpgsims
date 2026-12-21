@@ -3,13 +3,14 @@ import { CAST, COMERS, type Npc } from '../data/folk';
 import { CUE, REACT } from '../data/lines';
 import { GATE } from '../data/places';
 import { walkTo } from './act';
-import { J, bond, fact, hour, log, me, nameOf, person, say, type Person, type World } from './world';
+import { hash } from './floor';
+import { J, bond, fact, hour, log, me, nameOf, person, rnd, say, type Person, type World } from './world';
 
 const FIRST = 3; // 첫 새 사람이 오는 날
 const GAP = [6, 4, 3]; // 마을 단계마다 오는 간격(일)
 const ROOM = [1, 3, 5]; // 마을 단계마다 함께 살 수 있는 새 사람
+const SWAY = 0.3; // 간격의 흔들림(±). 저장할 것이 없게 판의 뿌리와 온 사람 수로 정한다
 const SQUARE: [number, number] = [16, 11]; // 와서 자기소개를 하는 광장 자리
-// ponytail: 간격에 흔들림(±30%)이 없다. 새 사람이 여럿 오게 되면 rnd로 흔든다
 export const WELCOME = { warm: 8, tour: 12, nod: 2 } as const; // 맞이하기마다 오르는 사이
 export const TOUR = 30; // 마을을 구경시켜 주는 데 드는 시간(분)
 
@@ -22,13 +23,26 @@ export function come(w: World, id: Npc): Person {
   return p;
 }
 // 때가 되면 다음 새 사람이 낮에 걸어 들어온다. 사고가 난 날, 싸우거나 내가 시킨 일을 하는 중에는 오지 않는다
-export function arrive(w: World): void {
-  const id = COMERS.find((c) => w.came[c] === undefined);
-  if (!id || !me(w) || w.orders.length || w.fight || w.ev.on || hour(w) < 9 || hour(w) >= 18) return;
-  const stage = Math.min(w.town.stage, GAP.length - 1);
+const stageOf = (w: World) => Math.min(w.town.stage, GAP.length - 1);
+// 지금 마을에서 함께 살 수 있는 새 사람 수
+export const room = (w: World) => ROOM[stageOf(w)];
+// 다음 새 사람이 오는 날(이날부터 올 수 있다)
+export function due(w: World): number {
   const days = Object.values(w.came);
-  if (days.length >= ROOM[stage] || w.day < (days.length ? Math.max(...days) + GAP[stage] : FIRST)) return;
+  if (!days.length) return FIRST;
+  const gap = GAP[stageOf(w)];
+  return Math.max(...days) + Math.round(gap * (1 - SWAY + 2 * SWAY * (hash(w.root, 'came', days.length) % 1000) / 999));
+}
+// 다음에 올 사람. 첫 사람은 대장장이 브람, 그다음은 아직 안 온 사람 중에서
+const pickNext = (w: World): Npc | undefined => {
+  const left = COMERS.filter((c) => w.came[c] === undefined);
+  return left[0] === COMERS[0] ? left[0] : left[Math.floor(rnd(w) * left.length)];
+};
+export function arrive(w: World): void {
+  if (COMERS.every((c) => w.came[c] !== undefined) || !me(w) || w.orders.length || w.fight || w.ev.on || hour(w) < 9 || hour(w) >= 18) return;
+  if (Object.keys(w.came).length >= room(w) || w.day < due(w)) return;
   if (Object.values(w.ev.last).some((t) => sameDay(w, t))) return;
+  const id = pickNext(w)!;
   const p = come(w, id);
   const c = CAST[id];
   fact(w, 'came');
