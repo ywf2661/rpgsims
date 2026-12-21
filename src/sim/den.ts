@@ -88,7 +88,7 @@ export function choose(w: World, c: Choice): boolean {
   if (c === 'back') { stop(w, m); w.orders = []; travel(w, m, 'cave1'); }
   return true;
 }
-const team = (w: World): Id[] => ['me', ...w.party.filter((q) => !w.mates[q]?.hurt && !offToday(w, q))]; // 뒤따라오는 동료도 함께
+export const team = (w: World): Id[] => ['me', ...w.party.filter((q) => !w.mates[q]?.hurt && !offToday(w, q))]; // 뒤따라오는 동료도 함께
 function rest(w: World): void {
   w.t += REST;
   for (const id of team(w)) setHp(w, id, hpOf(w, id) + maxHpOf(w, id) / 3);

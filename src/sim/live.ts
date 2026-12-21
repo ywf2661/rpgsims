@@ -13,6 +13,7 @@ import { arcs, pull } from './arc';
 import { cheer, greet } from './react';
 import { chestLeft, feud, peek } from './den';
 import { chestOf, isCave } from './floor';
+import { hurtHome } from './delve';
 import { arrive, welcome } from './comer';
 import { tend } from './farm';
 import { stock } from './kit';
@@ -195,7 +196,9 @@ function strayed(w: World, p: Person): boolean {
 function outside(w: World, p: Person): void {
   const h = hour(w);
   const team = crew(w);
-  if (p.food < 15 || p.sleep < 15 || team.some((q) => low(w, q.id, 'trip')) || h >= HUNT_END) { travel(w, p, 'village'); return; } // 물러날 때 작전: 누구라도 기준 아래면 돌아간다
+  const hurt = team.find((q) => low(w, q.id, 'trip'));
+  if (hurt) hurtHome(w, hurt.id);
+  if (p.food < 15 || p.sleep < 15 || hurt || h >= HUNT_END) { travel(w, p, 'village'); return; } // 물러날 때 작전: 누구라도 기준 아래면 돌아간다
   const f = prey(w, p);
   if (w.calm || (f && !walkTo(w, p, [Math.floor(f.x), Math.floor(f.z)]))) { p.steps.push({ k: 'stay', anim: 'idle', dur: 3 }); return; }
   const chest = chestOf(w);

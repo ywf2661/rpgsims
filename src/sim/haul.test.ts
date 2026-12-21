@@ -64,13 +64,13 @@ test('나오면 챙긴 재료를 한 줄로 적는다', () => {
   const w = at(1, 'cave2', dragon);
   clear(w);
   wrap(w);
-  expect(w.log[0].text).toBe('용 비늘 1장을 챙겼다.');
+  expect(w.log[0].text).toBe(w.trip ? `은화 ${w.trip}닢을 벌고 용 비늘 1장을 챙겼다.` : '용 비늘 1장을 챙겼다.'); // 은화와 재료는 한 줄
   const v = at(5, 'cave1', bones);
   v.haul = { scrap: 2 };
   clear(v);
   v.haul = { scrap: 2 };
   wrap(v);
-  expect(v.log[0].text).toBe('낡은 쇠붙이 2개를 챙겼다.');
+  expect(v.log[0].text).toBe(v.trip ? `은화 ${v.trip}닢을 벌고 낡은 쇠붙이 2개를 챙겼다.` : '낡은 쇠붙이 2개를 챙겼다.');
 });
 test('모두 쓰러져도 재료는 그대로다', () => {
   const w = at(2, 'cave2', dragon);

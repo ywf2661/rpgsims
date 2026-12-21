@@ -19,7 +19,7 @@ import { newEvents, type Events } from './event';
 import { BASE_PLAN, type Plan } from '../data/plan';
 import type { Guest } from './guests';
 import type { Cell, Grid } from './path';
-import { CAVES, MOB_MAX, depthOf, floorOf, isCave } from './floor';
+import { CAVES, caveId, floorOf, isCave, type Cave } from './floor';
 
 export const DT = 0.1; // 한 틱(실제 초)
 export type Id = Npc | 'me';
@@ -106,6 +106,7 @@ export type World = {
   home: { tier: number; build: number; bag: Record<string, number>; wall: string; floor: string; rested: number };
   mats: Partial<Record<Mat, number>>; haul: Partial<Record<Mat, number>>; // 가진 재료, 이번 나들이에 챙긴 재료(저장하지 않는다)
   plan: Plan; // 던전 작전
+  tale: Tale[]; deeds: Deed[]; // 이번 나들이의 그날 일 줄(돌아올 때 묶어 적는다), 괴물을 잡아야 끝나는 일. 저장하지 않는다
   // 저마다 바라는 일, 마지막으로 바람을 이룬 날 // 이번에 함께 싸우는 다른 일행, 마주친 일행, 마지막으로 마주친 날, 일행마다 오늘 잡은 괴물
   mates: Partial<Record<Npc, Mate>>; cheer: [day: number, n: number]; // cheer: 오늘 함께 이긴 횟수(사이가 오르는 것은 하루 세 번까지)
   shots: (Spot & { tx: number; tz: number; job: Job })[]; // 날아가는 것(화면이 비운다)
@@ -113,13 +114,16 @@ export type World = {
   drops: (Spot & { n: number })[]; pops: (Spot & { text: string; mine: boolean })[]; // pops: 떠오르는 숫자(화면이 비운다)
 };
 export const LOG_MAX = 60;
+export type Tale = { text: string; tone: -1 | 0 | 1; ids: Id[]; k?: string } | { deed: Deed };
+// 위험한 길(덧붙은 괴물 둘), 갇힌 모험가 구하기(셋). who: 모험가 이름, first: 먼저 뛰어든 용감한 동료
+export type Deed = { k: 'fork' | 'trapped'; place: Cave; ids: number[]; who: string; first: Npc | null };
 
 // 가구만 있고 사람은 없는 세계
 export function bare(seed = 7): World {
   let id = 1;
   const furn = (Object.keys(PLACES) as PlaceId[]).flatMap((place) => PLACES[place].furn.map(([kind, x, z, r], i): Furn => ({ id: id++, place, kind, x, z, r, by: KINDS[kind].slots.map(() => null), ...(place === 'home' ? { item: FIRST[i] } : {}) })));
   return { seed, root: seed, t: 17.4 * 60, day: 1, people: [], furn, rel: {}, log: [], told: {}, met: {}, recent: [], beat: 0, hero: null, gold: 0, spent: 0, closet: [], farm: newFarm(), town: newTown(), ev: newEvents(1), orders: [], busy: false, idle: 0, note: '',
-    hp: 0, lv: 1, xp: 0, up: {}, hurt: 0, foes: [], slain: [], dawn: 0, fight: null, calm: 0, trip: 0, drops: [], pops: [], shots: [], gear: { weapon: 0, armor: 0 }, potion: 0, worn: { weapon: 0, armor: 0 }, delve: false, lunch: 0, pack: null, party: [], gift: {}, asked: {}, mates: {}, cheer: [0, 0], plea: null, pled: false, ties: [], ask: null, errand: null, thief: null, seen: [], loot: -9, soup: 0, call: null, been: ['home', 'tavern', 'village', 'farm'], went: [], days: {}, cut: null, feud: null, feudDay: 0, news: [], guests: [], band: null, greet: 0, bag: { day: 0, n: [] }, wish: {}, wished: {}, arcs: [], came: {}, nest: {}, vis: [], home: { tier: 1, build: 0, bag: {}, wall: '', floor: '', rested: 0 }, mats: {}, haul: {}, plan: { ...BASE_PLAN } };
+    hp: 0, lv: 1, xp: 0, up: {}, hurt: 0, foes: [], slain: [], dawn: 0, fight: null, calm: 0, trip: 0, drops: [], pops: [], shots: [], gear: { weapon: 0, armor: 0 }, potion: 0, worn: { weapon: 0, armor: 0 }, delve: false, lunch: 0, pack: null, party: [], gift: {}, asked: {}, mates: {}, cheer: [0, 0], plea: null, pled: false, ties: [], ask: null, errand: null, thief: null, seen: [], loot: -9, soup: 0, call: null, been: ['home', 'tavern', 'village', 'farm'], went: [], days: {}, cut: null, feud: null, feudDay: 0, news: [], guests: [], band: null, greet: 0, bag: { day: 0, n: [] }, wish: {}, wished: {}, arcs: [], came: {}, nest: {}, vis: [], home: { tier: 1, build: 0, bag: {}, wall: '', floor: '', rested: 0 }, mats: {}, haul: {}, plan: { ...BASE_PLAN }, tale: [], deeds: [] };
 }
 export const person = (id: Id, place: PlaceId, [x, z]: Cell): Person => ({
   id, place, x: x + 0.5, z: z + 0.5, dir: 0, food: 60, sleep: 80, social: 50, steps: [], on: null, seat: null, anim: 'idle', hold: null, bowl: false,
@@ -194,11 +198,12 @@ export function setHp(w: World, id: Id, v: number): void { const n = Math.max(0,
 // 오늘 잡지 않은 괴물을 제자리에 둔다
 export function spawn(w: World): void {
   const all: [FoeKind, Wild, number, number, number][] = DEN.map(([kind, place, x, z], id) => [kind, place, x, z, id]);
-  for (const place of CAVES) floorOf(w, place).foes.forEach(([kind, x, z], i) => all.push([kind, place, x, z, DEN.length + (depthOf(place) - 1) * MOB_MAX + i])); // 던전은 층과 자리로 번호를 매긴다
-  w.foes = all.flatMap(([kind, place, a, b, id]): Foe[] => {
-    const [x, z] = [a + 0.5, b + 0.5];
-    return w.slain.includes(id) ? [] : [{ id, kind, place, x, z, hp: FOES[kind].hp, dir: 0, home: { x, z }, to: { x, z }, cd: 1 + (id % 6) * 0.7, hitT: 0, mad: false }];
-  });
+  for (const place of CAVES) floorOf(w, place).foes.forEach(([kind, x, z], i) => all.push([kind, place, x, z, caveId(place, i)])); // 던전은 층과 자리로 번호를 매긴다
+  w.foes = all.flatMap(([kind, place, x, z, id]): Foe[] => (w.slain.includes(id) ? [] : [foeAt(kind, place, x, z, id)]));
+}
+export function foeAt(kind: FoeKind, place: Wild, a: number, b: number, id: number): Foe {
+  const [x, z] = [a + 0.5, b + 0.5];
+  return { id, kind, place, x, z, hp: FOES[kind].hp, dir: 0, home: { x, z }, to: { x, z }, cd: 1 + (id % 6) * 0.7, hitT: 0, mad: false };
 }
 export const dawn = (w: World) => Math.floor((w.t - 480) / 1440); // 아침 8시마다 하나씩 는다
 export const me = (w: World) => w.people.find((p) => p.id === 'me');

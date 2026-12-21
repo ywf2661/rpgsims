@@ -3,7 +3,8 @@ import { FOES, type FoeKind } from '../data/foes';
 import { MATS, type Mat } from '../data/mats';
 import { note } from './news';
 import { DEAL, GRUMBLE } from '../data/lines';
-import { J, bond, has, log, me, nameOf, type World } from './world';
+import { J, bond, has, log, me, nameOf, type Id, type World } from './world';
+import { settle } from './delve';
 
 export const COUNT = ['한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열'];
 // 슬라임 두 마리와 박쥐 한 마리 / 슬라임, 박쥐 두 마리, 해골 한 마리
@@ -25,17 +26,24 @@ export function split(w: World): void {
   w.cut = { n: w.trip, ids };
   share(w, w.plan.share); // 묻지 않고 작전대로 나눈다
 }
+export const TALE_MAX = 5; // 나들이 하나를 묶는 줄
+type Line = { text: string; tone: -1 | 0 | 1; ids: Id[] };
+// 그날 일 줄, 싸움 한 줄, 은화와 재료 한 줄. 다섯 줄을 넘으면 그날 일 줄을 앞에서부터 남긴다
 export function wrap(w: World, home = false): void {
+  const tale = w.tale.map((t) => ('deed' in t ? settle(w, t.deed, home) : t));
+  w.tale = [];
+  w.deeds = [];
   const won = w.log.filter((l) => l.won).reverse(); // 일찍 잡은 것부터
-  if (!won.length) return;
+  if (!won.length && !tale.length) return;
   w.log = w.log.filter((l) => !l.won);
-  for (const [cave, name] of [[false, '초원'], [true, '던전']] as const) {
-    const ks = won.filter((l) => l.won!.cave === cave).flatMap((l) => l.won!.kinds);
-    if (ks.length) log(w, `${name}에서 ${J(listed(ks), '을', '를')} 물리쳤다.`, ['me'], 1);
-  }
-  if (!home && w.trip) log(w, `모두 합쳐 은화 ${w.trip}닢을 벌었다.`, ['me'], 1);
+  const sum: Line[] = [];
+  const ks = (cave: boolean) => won.filter((l) => l.won!.cave === cave).flatMap((l) => l.won!.kinds);
+  const [field, cave] = [ks(false), ks(true)].map((k) => (k.length ? J(listed(k), '을', '를') : ''));
+  if (field || cave) sum.push({ text: field && cave ? `초원에서 ${field}, 던전에서 ${cave} 물리쳤다.` : `${field ? '초원' : '던전'}에서 ${field || cave} 물리쳤다.`, tone: 1, ids: ['me'] });
   const got = haulText(w.haul);
-  if (got) log(w, `${J(got, '을', '를')} 챙겼다.`, ['me'], 1);
+  const silver = !home && w.trip;
+  if (silver || got) sum.push({ text: silver && got ? `은화 ${w.trip}닢을 벌고 ${J(got, '을', '를')} 챙겼다.` : silver ? `모두 합쳐 은화 ${w.trip}닢을 벌었다.` : `${J(got, '을', '를')} 챙겼다.`, tone: 1, ids: ['me'] });
+  for (const l of [...tale.slice(0, TALE_MAX - sum.length), ...sum]) log(w, l.text, l.ids, l.tone);
 }
 export type Share = 'even' | 'some' | 'keep';
 // 나와 동료 몫. [욕심 많은 동료, 인심 좋은 동료, 나머지]의 사이 변화

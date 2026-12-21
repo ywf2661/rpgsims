@@ -1,6 +1,6 @@
 // 그날의 던전 층: 방 조각을 왼쪽에서 오른쪽으로 잇는다. 판의 시드(root), 그날(w.dawn), 층 번호의 해시로 정하고 저장하지 않는다
 // w.dawn은 내가 바깥에 있는 동안 바뀌지 않으므로, 던전에 있는 동안 층이 바뀌지 않는다
-import type { FoeKind } from '../data/foes';
+import { DEN, type FoeKind } from '../data/foes';
 import { DOOR_Z, FLOOR_H, FLOOR_W, PIECES, type Piece } from '../data/rooms';
 import type { Cell } from './path';
 
@@ -11,7 +11,14 @@ export const depthOf = (p: Cave) => CAVES.indexOf(p) + 1;
 // 층마다 서는 괴물(여럿 적힌 것이 자주 나온다)과 주인
 const MOBS: Record<number, FoeKind[]> = { 1: ['skeleton', 'skeleton', 'bat'], 2: ['skeleton', 'bat', 'slime'] };
 const BOSS: Record<number, FoeKind> = { 1: 'captain', 2: 'dragon' };
-export const MOB_MAX = 12; // 층마다 괴물 번호 칸(주인 포함)
+export const MOB_MAX = 16; // 층마다 괴물 번호 칸. 0~11은 층의 괴물과 주인, 12~14는 그날 일로 덧붙는 괴물
+export const EXTRA_AT = 12;
+// 던전 괴물 번호: 초원 괴물 다음부터 층과 자리로 매긴다
+export const caveId = (place: Cave, i: number) => DEN.length + (depthOf(place) - 1) * MOB_MAX + i;
+// 그날만의 일: 갈림길, 갇힌 모험가, 함정, 던전 상인, 맑은 샘
+export type Ev = 'fork' | 'trapped' | 'trap' | 'trader' | 'spring';
+export const EVENTS: Ev[] = ['fork', 'trapped', 'trap', 'trader', 'spring'];
+const ODDS: Record<number, [number, number]> = { 1: [2, 3], 2: [3, 4] }; // 일이 있는 날: 1층 사흘에 둘, 2층 넷에 셋
 
 export type Floor = {
   key: string;
@@ -21,9 +28,11 @@ export type Floor = {
   decor: [kind: 'pool' | 'bones', x: number, z: number][];
   foes: [kind: FoeKind, x: number, z: number][]; // 마지막이 주인
   chest: { cell: Cell; stand: Cell } | null;
+  event: Ev | null; // 그날의 일. 없으면 null
+  extra: [kind: FoeKind, x: number, z: number][]; // 그날 일로 덧붙는 괴물 셋(갈림길은 앞의 둘)
 };
 
-function hash(...xs: (number | string)[]): number {
+export function hash(...xs: (number | string)[]): number {
   let h = 0x811c9dc5;
   for (const c of xs.join(':')) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193);
   h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12;
@@ -68,7 +77,7 @@ export function floorOf(w: { root: number; dawn: number }, place: Cave): Floor {
 function build(key: string, root: number, day: number, depth: number): Floor {
   const pieces = comboOf(root, day, depth);
   const blocked = new Uint8Array(FLOOR_W * FLOOR_H).fill(1);
-  const f: Floor = { key, pieces: pieces.map((p) => p.name), blocked, rocks: [], pillars: [], decor: [], foes: [], chest: null };
+  const f: Floor = { key, pieces: pieces.map((p) => p.name), blocked, rocks: [], pillars: [], decor: [], foes: [], chest: null, event: null, extra: [] };
   const spots: Cell[] = [];
   const chests: Cell[] = [];
   let boss: Cell = [0, 0];
@@ -98,6 +107,11 @@ function build(key: string, root: number, day: number, depth: number): Floor {
   const mobs = MOBS[depth];
   for (const [i, [x, z]] of order.slice(0, n).entries()) f.foes.push([mobs[hash(key, 'kind', i) % mobs.length], x, z]);
   f.foes.push([BOSS[depth], ...boss]);
+  // 그날의 일과 덧붙는 괴물 자리: 괴물이 서지 않은 자리부터, 모자라면 앞에서 다시
+  const [a, b] = ODDS[depth];
+  if (hash(key, 'ev') % b < a) f.event = EVENTS[hash(key, 'which') % EVENTS.length];
+  const rest = [...order.slice(n), ...order.slice(0, n)];
+  for (let j = 0; j < 3; j++) f.extra.push([mobs[hash(key, 'extra', j) % mobs.length], ...rest[j % rest.length]]);
   // 상자는 1층에만, 가장 앞의 상자 자리. 여는 사람은 곁의 바닥에 선다
   const ok = (x: number, z: number) => x >= 0 && z >= 0 && x < FLOOR_W && z < FLOOR_H && !blocked[z * FLOOR_W + x];
   if (depth === 1 && chests.length) {

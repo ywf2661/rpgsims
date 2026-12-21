@@ -236,7 +236,7 @@ test.each([
 test('모두 쓰러지면 평균 40닢 넘게 남지 않는다', () => {
   const runs = [...SEEDS, 11, 12, 13, 14, 15].map((s) => venture(s, false, true, { lunch: 3, potion: 1, fix: false }, 1)).filter((r) => r.fell);
   expect(runs.length).toBeGreaterThan(5);
-  expect(mean(runs.map((r) => r.net))).toBeLessThanOrEqual(40); // 1층이 길어져 지나며 번 것의 절반은 남는다(예전 10). 수치는 5차례에서 다시 본다
+  expect(mean(runs.map((r) => r.net))).toBeLessThanOrEqual(45); // 1층이 길어져 지나며 번 것의 절반은 남는다(예전 10, 그날 일이 들어와 40에서 45). 수치는 5차례에서 다시 본다
 }, 60000);
 // 은화 0, 내 1단계 장비는 다 닳았고, 도시락과 물약 없이 2레벨 셋이 놔두고 산다(동료에게는 장비를 사 주지 않았다)
 function broke(seed: number): World {
