@@ -24,7 +24,7 @@ import { bedRate, cookRate, cozyTier } from './deco';
 import { COZY } from '../data/decor';
 import { flock, stir } from './event';
 import { evening } from './mishap';
-import { brawl, crew, mend } from './fight';
+import { brawl, crew, limit, low, mend } from './fight';
 import { next } from './orders';
 import { asleep, at, beside, find, go, near, seat, step, stop, travel, walkTo } from './act';
 import { DT, J, jitter, bedIn, bedroom, bond, dawn, fact, has, homeIn, homeOf, houseOf, hour, openShop, living, log, maxHp, me, nameOf, of, pick, pk, rel, rnd, say, setHp, hpOf, maxHpOf, ours, sheet, sizeOf, slot, spawn, stat, type Act, type Foe, type Furn, type Person, type Tone, type World } from './world';
@@ -193,11 +193,12 @@ function strayed(w: World, p: Person): boolean {
 // 지치거나, 배가 고프거나, 많이 다쳤거나, 늦었으면 돌아간다. 다 치우면 동료와 함께일 때만 더 깊이 들어간다
 function outside(w: World, p: Person): void {
   const h = hour(w);
-  if (p.food < 15 || p.sleep < 15 || w.hp < maxHp(w) / 2 || h >= HUNT_END) { travel(w, p, 'village'); return; }
+  const team = crew(w);
+  if (p.food < 15 || p.sleep < 15 || team.some((q) => low(w, q.id, 'trip')) || h >= HUNT_END) { travel(w, p, 'village'); return; } // 물러날 때 작전: 누구라도 기준 아래면 돌아간다
   const f = prey(w, p);
   if (w.calm || (f && !walkTo(w, p, [Math.floor(f.x), Math.floor(f.z)]))) { p.steps.push({ k: 'stay', anim: 'idle', dur: 3 }); return; }
   if (f || (p.place === CHEST.place && chestLeft(w) && walkTo(w, p, CHEST.stand))) return;
-  const pals = crew(w).length > 1 && w.hp >= maxHp(w) * 0.6;
+  const pals = team.length > 1 && team.every((q) => hpOf(w, q.id) >= maxHpOf(w, q.id) * (limit(w, 'trip') + 0.1)); // 넉넉할 때만 더 깊이
   const deeper = p.place === 'meadow' ? pals && w.lv >= DEN_LV && h < HUNT_END - 2 && 'cave1' : p.place === 'cave1' ? pals && w.lv >= LAIR_LV && !w.seen.includes('lair') && 'cave2' : false;
   travel(w, p, deeper || 'village');
 }

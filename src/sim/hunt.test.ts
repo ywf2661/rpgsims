@@ -42,6 +42,7 @@ test('다친 동안에는 사냥을 나가지 않는다', () => {
 test('혼자 놔두면 3레벨이 될 때까지 대왕슬라임에게 덤비지 않는다', () => {
   for (let s = 1; s <= 10; s++) {
     const w = createWorld(s, hero(['brave', 'hot']));
+    w.plan.mood = 'careful'; // 보통이면 다른 파티와 어울려 혼자가 아니다
     while (w.day <= 3) {
       tick(w);
       reply(w);

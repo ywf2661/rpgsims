@@ -175,7 +175,7 @@ function lair(seed: number, hp: number, back: Plan['back'] = 'low'): World {
   return w;
 }
 test('주인의 방에 들어설 때 많이 다친 사람이 있으면 한 시간 쉬고 들어간다', () => {
-  const w = lair(3, 8); // 용감해서 기준이 한 단계 낮다(10분의 3)
+  const w = lair(3, 8); // 많이 다치면: 2분의 1 아래
   expect([w.ask, me(w)!.place]).toEqual([null, 'cave2']);
   expect(w.hp).toBeGreaterThan(8);
   expect(w.log.map((l) => l.text)).toContain('주인의 방 앞에서 한 시간 쉬었다.');

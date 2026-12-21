@@ -78,6 +78,7 @@ test('몰아치기면 먼저 잡으러 가서 그 일행과 멀어진다', () =>
   w.rel[pk('me', b)] = 0;
   w.plan.mood = 'rush';
   beside(w, a);
+  w.calm = 99; // 몰아치면 더 멀리서 덤비니, 마주치기 전에 괴물과 붙지 않게
   for (let i = 0; i < 20 && w.greet !== w.day; i++) run(w, 0.1);
   expect([rel(w, 'me', a), rel(w, 'me', b)].map(Math.round)).toEqual([6, -4]);
 });

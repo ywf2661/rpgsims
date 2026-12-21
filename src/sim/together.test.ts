@@ -3,8 +3,10 @@ import { expect, test } from 'vitest';
 import type { Npc } from '../data/folk';
 import { DRAFT, type Hero, type Trait } from '../data/hero';
 import { decode, encode } from '../save';
-import { answer, hpOf, lvOf, maxHpOf, pleaWhy, spawn } from './fight';
+import { hpOf, limit, lvOf, maxHp, maxHpOf, spawn } from './fight';
+import type { Plan } from '../data/plan';
 import { order } from './orders';
+import { tick } from './live';
 import { run, until } from './testkit';
 import { createWorld, me, rel, type World } from './world';
 
@@ -113,53 +115,50 @@ test('동료의 레벨과 다친 때는 저장되고, 예전 저장은 1레벨�
   expect(lvOf(decode(JSON.stringify(d))!, 'dorga')).toBe(1);
 });
 
-// ── 멈추고 묻는 순간: 동료가 위험할 때 ──
-// 대왕슬라임 앞에서 도르가가 막 위험해지려는 참
-function danger(seed = 7): World {
-  const w = field(seed, ['dorga'], [5], ['kind', 'quiet']); // 용감하면 위험한 동료 앞을 저절로 막는다
+// ── 동료가 위험할 때: 멈추지 않고 작전대로 ──
+// 대왕슬라임 앞에서 도르가가 막 위험해지려는 참. 처음 4분의 1 아래로 떨어질 때까지 돌린다
+function danger(seed = 7, plan: Partial<Plan> = {}, potion = 0): World {
+  const w = field(seed, ['dorga'], [5], ['kind', 'quiet'], { job: 'wizard' }); // 용감하면 위험한 동료 앞을 저절로 막는다. 나는 멀리서 친다
+  Object.assign(w.plan, { back: 'never' }, plan); // 물러나지 않고 버틴다
+  w.potion = potion;
   order(w, { k: 'fight', foe: 5 });
   go(w);
   const d = who(w, 'dorga');
   Object.assign(d, { x: w.foes[0].x - 1, z: w.foes[0].z });
   w.mates.dorga = { lv: 1, xp: 0, hp: maxHpOf(w, 'dorga') * 0.27, hurt: 0 };
-  for (let i = 0; i < 200 && !w.plea; i++) run(w, 0.1);
+  w.hp = maxHp(w); // 나는 멀쩡하다(물약은 동료 몫)
+  for (let i = 0; i < 200 && !w.pled && hpOf(w, 'dorga') <= maxHpOf(w, 'dorga') * 0.27; i++) run(w, 0.1);
   return w;
 }
-test('동료가 처음 위험하면 물약이 있어도 묻는 것이 먼저고, 그다음부터는 알아서 마신다', () => {
-  const w = field(7, ['dorga'], [5], ['kind', 'quiet']);
-  w.potion = 2;
-  order(w, { k: 'fight', foe: 5 });
-  go(w);
-  const d = who(w, 'dorga');
-  Object.assign(d, { x: w.foes[0].x - 1, z: w.foes[0].z });
-  w.mates.dorga = { lv: 1, xp: 0, hp: maxHpOf(w, 'dorga') * 0.27, hurt: 0 };
-  for (let i = 0; i < 200 && !w.plea; i++) run(w, 0.1);
-  expect([w.plea, w.potion]).toEqual(['dorga', 2]);
-  expect(answer(w, 'hold')).toBe(true);
+test('동료가 위험해도 시간이 멈추지 않는다. 물약을 아끼고 뒤에서 돕게 했으면 버티라고 한다', () => {
+  const w = danger();
+  expect([w.plea, w.pled, w.fight?.hold]).toEqual([null, true, 'dorga']);
+  const t = w.t;
+  run(w, 2);
+  expect(w.t).toBeGreaterThan(t);
+});
+test('물약을 바로 쓰면 위험한 동료에게 건넨다', () => {
+  const w = danger(7, { potion: 'use' }, 2);
+  expect(w.plea).toBeNull();
+  expect(w.potion).toBe(1);
+  expect(hpOf(w, 'dorga')).toBeGreaterThan(maxHpOf(w, 'dorga') / 2);
+});
+test('물약을 바로 쓰기로 했어도 물약이 없으면 다음 규칙(앞에서 막기면 막아선다)으로 넘어간다', () => {
+  const w = danger(7, { potion: 'use', spot: 'front' });
+  expect([w.plea, w.fight?.cover]).toEqual([null, 'dorga']);
+});
+test('물약을 아끼면 처음 위험할 때는 건네지 않고, 그다음부터 4분의 1 아래에서 알아서 마신다', () => {
+  const w = danger(7, {}, 2);
+  expect(w.potion).toBe(2);
   w.mates.dorga!.hp = maxHpOf(w, 'dorga') * 0.27;
   for (let i = 0; i < 200 && w.potion === 2; i++) run(w, 0.1);
   expect([w.plea, w.potion]).toEqual([null, 1]);
   expect(hpOf(w, 'dorga')).toBeGreaterThan(maxHpOf(w, 'dorga') / 2);
 });
-test('동료 체력이 4분의 1 아래로 떨어지면 시간이 멈추고 묻는다. 한 번 나갈 때 한 번만', () => {
-  const w = danger();
-  expect(w.plea).toBe('dorga');
-  const t = w.t;
-  run(w, 2);
-  expect(w.t).toBe(t);
-  expect(pleaWhy(w, 'potion')).toBe('물약이 없어요.');
-  w.potion = 1;
-  const hp = hpOf(w, 'dorga');
-  expect(answer(w, 'potion')).toBe(true);
-  expect([w.plea, w.potion, hpOf(w, 'dorga')]).toEqual([null, 0, hp + maxHpOf(w, 'dorga') / 2]);
-  w.mates.dorga!.hp = maxHpOf(w, 'dorga') * 0.27;
-  run(w, 5);
-  expect(w.plea).toBeNull();
-});
-test('막아서면 사이가 8 오르고, 그 뒤로는 동료 대신 내가 맞는다', () => {
-  const w = danger();
-  const r = rel(w, 'me', 'dorga');
-  answer(w, 'cover');
+test('앞에서 막기면 내가 막아서서 사이가 8 오르고, 그 뒤로는 동료 대신 내가 맞는다', () => {
+  const r = rel(danger(7, { spot: 'back' }), 'me', 'dorga');
+  const w = danger(7, { spot: 'front' });
+  expect(w.fight?.cover).toBe('dorga');
   expect(Math.round(rel(w, 'me', 'dorga') - r)).toBe(8);
   const [mine, hers] = [w.hp, hpOf(w, 'dorga')];
   run(w, 6);
@@ -167,9 +166,8 @@ test('막아서면 사이가 8 오르고, 그 뒤로는 동료 대신 내가 맞
   expect(w.hp).toBeLessThan(mine);
 });
 test('버티라고 했는데 쓰러지면 사이가 8 내려간다', () => {
-  const w = danger();
+  const w = danger(); // 버티라고 했다
   const r = rel(w, 'me', 'dorga');
-  answer(w, 'hold');
   w.mates.dorga!.hp = 1;
   for (let i = 0; i < 100 && hpOf(w, 'dorga') > 0; i++) run(w, 0.1);
   expect(Math.round(rel(w, 'me', 'dorga') - r)).toBe(-8);
@@ -187,3 +185,71 @@ test('동료 둘과 놔두면 일주일쯤에 3~4레벨이고, 5레벨까지는 
     expect(w.lv, `시드 ${seed}`).toBeLessThan(5);
   }
 }, 60_000);
+
+// ── 작전: 물러날 때, 싸우는 태도, 노릴 상대 ──
+test('물러날 때 기준: 많이 다치면 4분의 1, 싸우는 중에는 내가 용감하면 한 단계 낮게, 겁 많으면 한 단계 높게', () => {
+  const lim = (traits: Trait[], back: Plan['back']) => { const w = field(1, [], [], traits); w.plan.back = back; return [limit(w, 'fight'), limit(w, 'trip')]; };
+  expect(lim(['kind', 'quiet'], 'low')).toEqual([0.25, 0.5]);
+  expect(lim(['brave', 'quiet'], 'low')).toEqual([0, 0.5]); // 집에 돌아오는 기준은 작전만 따른다
+  expect(lim(['timid', 'quiet'], 'low')).toEqual([0.5, 0.5]);
+  expect(lim(['timid', 'quiet'], 'never')).toEqual([0.25, 0.3]);
+  expect(lim(['brave', 'quiet'], 'half')).toEqual([0.25, 0.6]);
+});
+test('내가 고른 싸움에서도 반쯤 다치면 물러난다', () => {
+  const w = field(3, [], [5], ['kind', 'quiet']);
+  w.plan.back = 'half';
+  order(w, { k: 'fight', foe: 5 });
+  go(w);
+  for (let i = 0; i < 600 && w.fight; i++) run(w, 0.1);
+  expect(w.foes.some((f) => f.kind === 'king')).toBe(true);
+  expect(w.hp).toBeGreaterThan(0);
+  expect(w.log.some((l) => /싸움에서 물러났다\.$/.test(l.text))).toBe(true);
+});
+test('몰아치면 조심할 때보다 빨리 끝난다', () => {
+  const took = (mood: Plan['mood']) => [1, 2, 3, 4].reduce((n, s) => {
+    const w = field(s, ['dorga'], [0, 1, 3], ['brave', 'quiet']);
+    w.plan.mood = mood;
+    order(w, { k: 'fight', foe: 0 });
+    go(w);
+    const t = w.t;
+    for (let i = 0; i < 1200 && w.foes.length; i++) run(w, 0.1);
+    return n + w.t - t;
+  }, 0);
+  expect(took('rush')).toBeLessThan(took('careful'));
+});
+test('센 놈부터면 대왕슬라임을, 약한 놈부터면 슬라임을 먼저 친다', () => {
+  const first = (aim: Plan['aim']) => {
+    const w = field(2, [], [0, 5], ['kind', 'easy']);
+    w.plan.aim = aim;
+    const m = me(w)!;
+    Object.assign(w.foes[0], { x: m.x + 1, z: m.z });
+    Object.assign(w.foes[1], { x: m.x + 1.6, z: m.z + 0.8 });
+    for (let i = 0; i < 40 && !w.fight?.side.me?.foe; i++) run(w, 0.05);
+    return w.foes.find((f) => f.id === w.fight?.side.me?.foe)?.kind;
+  };
+  expect([first('weak'), first('strong')]).toEqual(['slime', 'king']);
+});
+test('욕심 많은 동료도 괴물 발밑의 은화는 쫓지 않고 괴물부터 친다', () => {
+  const w = field(1, ['fin'], [5]);
+  order(w, { k: 'fight', foe: 5 });
+  go(w);
+  const f = w.foes[0];
+  w.fight!.side.me!.down = true; // 나는 쓰러져 있고 핀만 싸운다
+  const hp = f.hp;
+  for (let i = 0; i < 600 && w.fight && f.hp === hp; i++) {
+    w.drops = [{ x: f.x, z: f.z, n: 5 }]; // 괴물이 은화 위에 서 있다
+    tick(w);
+  }
+  expect(f.hp).toBeLessThan(hp);
+});
+test('내가 쓰러지고 동료가 입구로 물러나 있으면 싸움이 끝나고 집에서 깬다', () => {
+  const w = field(1, ['azel'], [5]);
+  order(w, { k: 'fight', foe: 5 });
+  go(w);
+  const F = w.fight!;
+  F.side.azel = { ...F.side.me!, out: true };
+  F.side.me!.down = true;
+  w.hp = 0;
+  run(w, 10);
+  expect([w.fight, me(w)!.place]).toEqual([null, 'home']);
+});

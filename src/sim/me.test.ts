@@ -28,7 +28,7 @@ test('아무것도 안 시켜도 열흘을 산다', () => {
   }
 });
 test('성격이 다르면 다르게 산다', () => {
-  expect(sum(['brave', 'hot'], 'dummy')).toBeGreaterThan(sum(['timid', 'easy'], 'dummy') * 1.3); // 용감한 쪽은 사냥하다 다쳐서 집에서 쉬는 날도 있다
+  expect(sum(['brave', 'hot'], 'dummy')).toBeGreaterThan(sum(['timid', 'easy'], 'dummy') * 1.2); // 용감한 쪽은 사냥하다 다쳐서 집에서 쉬는 날도 있다. 다른 파티와 어울리는 날은 덜 쉰다
   expect(sum(['greedy', 'hot'], 'board', { goal: 'trader' })).toBeGreaterThan(sum(['kind', 'easy'], 'board', { goal: 'trader' }) * 1.5);
 }, 60_000); // 시드 여덟 개씩 네 번 산다
 test('목표가 다르면 다르게 산다', () => {
@@ -49,6 +49,7 @@ test('은화가 없으면 주점에서 굶지 않고 집에 가서 먹는다', (
 test('놔둬도 하루에 8닢 넘게 쓰지 않는다', () => {
   const w = createWorld(2, { ...hero, traits: ['kind', 'talky'], needs: { food: 1, sleep: 0, social: 0 }, silver: 200 });
   w.ev.next = 1e8; // 사고를 수습하며 쓴 은화는 스스로 쓴 것이 아니다
+  w.plan.share = 'keep'; // 동료와 나눈 사냥 은화도 쓴 것이 아니다
   let [gold, day, spent, most] = [w.gold, w.day, 0, 0];
   let hurt = w.hurt;
   watch(w, 8, 'me', () => {
