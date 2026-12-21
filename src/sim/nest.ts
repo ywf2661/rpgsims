@@ -4,6 +4,7 @@ import { SITES, WIDE, siteDoor } from '../data/places';
 import { SCENE } from '../data/scenes';
 import { at, go, stop, walkTo } from './act';
 import { note } from './news';
+import { stayed } from './depart';
 import { J, fact, has, hour, living, log, nameOf, opened, pick, say, type Furn, type Nest, type Person, type World } from './world';
 
 const DAY = 1440;
@@ -60,7 +61,7 @@ export function growNests(w: World): void {
   const taken = Object.values(w.nest).map((n) => n!.site);
   for (const id of COMERS) {
     const came = w.came[id];
-    if (w.nest[id] || came === undefined || w.day - came < SETTLE || !living(w).includes(id)) continue;
+    if (w.nest[id] || came === undefined || w.day - came < SETTLE || !living(w).includes(id) || !stayed(w, id)) continue; // 눌러앉기로 한 사람에게만
     const site = Array.from({ length: sitesOpen(w) }, (_, i) => i).find((i) => !taken.includes(i));
     if (site === undefined) return;
     w.nest[id] = { site, at: w.t, in: false };

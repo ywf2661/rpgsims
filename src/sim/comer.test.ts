@@ -219,7 +219,7 @@ test('이미 사는 마을(settled)은 지금 단계에서 함께 살 수 있는
 });
 
 // ── 아홉: 자기 일 ──
-const with_ = (id: Npc, seed = 3) => { const w = createWorld(seed, hero); w.t = 600; w.ev.next = 1e8; alone(settled(w)); come(w, id); w.told[`welcome:${id}`] = w.day; return w; };
+const with_ = (id: Npc, seed = 3) => { const w = createWorld(seed, hero); w.t = 600; w.ev.next = 1e8; alone(settled(w)); come(w, id); w.told[`welcome:${id}`] = w.told[`stay:${id}`] = w.day; return w; };
 test('일꾼은 정해 둔 때에 자기 자리에서 일한다', () => {
   for (const id of ['rina', 'osk', 'nia', 'god', 'mora', 'isol', 'bern'] as Npc[]) {
     const w = with_(id);
@@ -249,7 +249,7 @@ test('열 명이 모두 사는 큰 마을을 놔둬도 멈추지 않고 굶지 �
   w.t = 600; w.ev.next = 1e8;
   w.town.stage = 2;
   alone(settled(w));
-  for (const id of COMERS) if (w.came[id] === undefined) { come(w, id); w.told[`welcome:${id}`] = w.day; }
+  for (const id of COMERS) if (w.came[id] === undefined) { come(w, id); w.told[`welcome:${id}`] = w.told[`stay:${id}`] = w.day; }
   expect(living(w)).toHaveLength(16);
   const { low, stuck } = watch(w, 8);
   expect(low).toBeLessThan(0.05);

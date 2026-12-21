@@ -19,6 +19,7 @@ import { tend } from './farm';
 import { stock } from './kit';
 import { broach, excuse, offToday } from './errand';
 import { daily, growTown, toil } from './town';
+import { decideStay } from './depart';
 import { growNests, nestWants } from './nest';
 import { bloom, host, roam } from './guests';
 import { hammer, raiseHome } from './home';
@@ -527,6 +528,7 @@ export function tick(w: World): void {
     step(p, min);
   }
   arrive(w);
+  decideStay(w);
   if (my) { peek(w, my); feud(w, my); meet(w, my); sickbed(w, my); if (!w.ask) welcome(w, my); }
   roam(w, min);
   growTown(w);
