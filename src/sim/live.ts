@@ -13,7 +13,7 @@ import { check, dare, drive, earn, hope } from './wish';
 import { arcs, pull } from './arc';
 import { cheer, greet } from './react';
 import { chestLeft, feud, peek } from './den';
-import { CAVES, FLOOR_LV, chestOf, depthOf, isCave } from './floor';
+import { CAVES, FLOOR_LV, chestOf, depthOf, hash, isCave } from './floor';
 import { hurtHome } from './delve';
 import { arrive, welcome } from './comer';
 import { tend } from './farm';
@@ -21,6 +21,7 @@ import { stock } from './kit';
 import { broach, excuse, offToday } from './errand';
 import { daily, growTown, toil } from './town';
 import { SEASON, seasonOf } from '../data/season';
+import { skyOf, wet } from './season';
 import { comeBack, decideStay, depart, muse, tale, walkOut } from './depart';
 import { growNests, nestWants } from './nest';
 import { bloom, host, roam } from './guests';
@@ -94,8 +95,9 @@ function wants(w: World, p: Person): Want[] {
   const t = (k: Parameters<typeof has>[2], n: number) => (has(w, p, k) ? n : 0);
   const g = (k: Goal, n: number) => (p.id === 'me' && w.hero?.goal === k ? n : 0);
   const [inn, smithy] = [openShop(w, 'inn'), openShop(w, 'smithy')];
+  const rain = wet(w); // 비나 눈이 오면 낮에도 지붕 밑을 찾는다
   const want: Want[] = [
-    [14 + rnd(w) * 14, '', () => stroll(w, p)],
+    [(14 + rnd(w) * 14) * (rain ? 0.5 : 1), '', () => stroll(w, p)],
     // 집에서는 혼자라 앉아도 외로움이 안 풀린다
     [(p.place === 'home' || isHouse(p.place) ? 14 : (88 - p.social) * 0.9) + rnd(w) * 14 + ((p.place === 'tavern' || p.place === inn) && h >= 17 ? 40 : 0), p.place === 'village' ? 'sit' : '', () => sit(w, p)],
     [10 + rnd(w) * 10 + t('talky', 30) + g('trader', 20), 'chat', () => visit(w, p)],
@@ -107,15 +109,16 @@ function wants(w: World, p: Person): Want[] {
   if (p.id === 'me' && w.hurt && w.hp < maxHp(w)) want.push([70, '', () => (p.place === bedroom(w) ? rest(w, p) : travel(w, p, bedroom(w)))]); // 다치면 체력이 다 찰 때까지 집에서 쉰다
   else if (ours(p.place) && h < bedAt(w, p) && !hungry) want.push([50, '', () => travel(w, p, 'village')]);
   else if (isHouse(p.place) && h < bedAt(w, p) && !hungry) want.push([45, '', () => travel(w, p, 'village')]); // 집 안에서는 사과하거나 말을 걸 일(50 넘게)이 있으면 그것부터
-  if (p.place === 'tavern' && h < 17 && !hungry) want.push([50, '', () => travel(w, p, 'village')]);
-  if (isShop(p.place) && !hungry && !(p.place === inn && h >= 17)) want.push([45, '', () => travel(w, p, 'village')]); // 가게에서는 볼일을 보면 나온다. 일꾼은 일하는 동안 더 머물고 싶다(town.ts의 keep)
+  if (p.place === 'tavern' && h < 17 && !hungry && !rain) want.push([50, '', () => travel(w, p, 'village')]);
+  if (isShop(p.place) && !hungry && !(p.place === inn && (h >= 17 || rain))) want.push([45, '', () => travel(w, p, 'village')]); // 가게에서는 볼일을 보면 나온다. 일꾼은 일하는 동안 더 머물고 싶다(town.ts의 keep)
   if (p.place === 'village') {
     if (h >= 17) want.push([45 + rnd(w) * 20, '', () => travel(w, p, inn && p.id !== 'me' && jitter(w, p, 'inn') < 0.35 ? inn : 'tavern')]); // 여관이 있으면 몇은 여관에서 모인다
+    else if (rain && h >= 9 && p.id !== 'me' && hash(w.root, w.day, p.id, 'rain') % 2) want.push([50, '', () => travel(w, p, inn && jitter(w, p, 'inn') < 0.35 ? inn : 'tavern')]); // 비 오는 낮에는 그날 정해진 절반쯤이 주점으로
     if (smithy && p.id !== 'me' && h >= 9 && h < 17) want.push([4 + jitter(w, p, 'smithy') * 16 + t('brave', 10), 'smithy', () => drop(w, p, smithy)]); // 대장간에 들러 구경한다
-    want.push([12 + rnd(w) * 12 + t('brave', 25) + g('master', 20) - (p.sleep < 50 ? 30 : 0), 'train', () => train(w, p)], [15 + rnd(w) * 15 + g('trader', 20), 'browse', () => browse(w, p)]);
+    want.push([12 + rnd(w) * 12 + t('brave', 25) + g('master', 20) - (p.sleep < 50 ? 30 : 0) - (rain ? 20 : 0), 'train', () => train(w, p)], [15 + rnd(w) * 15 + g('trader', 20), 'browse', () => browse(w, p)]);
     if (canWork(w, p)) want.push([10 + t('greedy', 35) + g('rich', 20), '', () => work(w, p)]);
     if (p.id === 'me' && h >= 8 && h < HUNT_END - 1 && fit(w, p) && prey(w, p, 'meadow')) {
-      const n = 12 + rnd(w) * 15 + t('brave', 25) + t('hot', 15) + t('greedy', 12) + g('master', 25) + g('rich', 10) - t('timid', 20) - t('easy', 8);
+      const n = 12 + rnd(w) * 15 + t('brave', 25) + t('hot', 15) + t('greedy', 12) + g('master', 25) + g('rich', 10) - t('timid', 20) - t('easy', 8) - (rain ? 15 : 0);
       want.push([n, 'hunt', () => travel(w, p, 'meadow')]);
     }
   }
@@ -525,6 +528,10 @@ function wakeHome(w: World): void {
   const t = cozyTier(w);
   if (t) log(w, `${COZY[t].name}에서 개운하게 일어났다.`, ['me']);
 }
+// 비 오는 날 아침에는 자라는 뙈기마다 반나절 당겨진다(지금보다 앞으로는 안 간다)
+function soak(w: World): void {
+  if (skyOf(w) === 'rain') for (const b of w.farm.beds) if (b?.crop && b.ripe > w.t) b.ripe = Math.max(w.t, b.ripe - 720);
+}
 export function tick(w: World): void {
   if (w.plea || w.ask) return; // 답할 때까지 멈춘다
   const min = DT * pace(w);
@@ -532,7 +539,7 @@ export function tick(w: World): void {
   w.t += min;
   for (const p of w.people) if (p.id !== 'me' && !p.hidden && was < wakeAt(w, p) && hour(w) >= wakeAt(w, p)) { hope(w, p.id); excuse(w, p.id); } // 밤새 집에 못 들어간 사람도 아침 일을 한다(집에서 나올 때와 같다)
   const day = Math.floor(w.t / 1440) + 1;
-  if (day > w.day) { w.day = day; w.spent = 0; for (const p of w.people) p.jobs = 0; daily(w); if (day % 7 === 1) log(w, `${J(SEASON[seasonOf(day)].name, '이', '가')} 왔다.`, ['me']); }
+  if (day > w.day) { w.day = day; w.spent = 0; for (const p of w.people) p.jobs = 0; daily(w); if (day % 7 === 1) log(w, `${J(SEASON[seasonOf(day)].name, '이', '가')} 왔다.`, ['me']); soak(w); }
   const my = me(w);
   if (my && !wild(my.place) && dawn(w) !== w.dawn) { // 바깥에 있는 동안은 되살아나지 않고 던전 층도 그대로다
     w.dawn = dawn(w); w.slain = []; spawn(w);

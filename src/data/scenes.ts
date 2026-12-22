@@ -2,8 +2,8 @@
 import type { Voice } from './folk';
 import type { Trait } from './hero';
 
-// 드문 것부터: 사람 > 마을 > 곳 > 때 > 몸 > 계절. 이 차례로 먼저 고른다. 곳부터는 가끔만 한다(scene.ts의 COMMON)
-export const SCENES = ['friend', 'delve', 'back', 'left', 'hurt', 'dry', 'slime', 'fire', 'theft', 'fixed', 'built', 'grew', 'wide', 'came', 'moved', 'guest', 'field', 'meal', 'out', 'morning', 'dusk', 'late', 'hungry', 'sleepy', 'spring', 'summer', 'fall', 'winter'] as const;
+// 드문 것부터: 사람 > 마을 > 곳 > 때 > 몸 > 날씨 > 계절. 이 차례로 먼저 고른다. 곳부터는 가끔만 한다(scene.ts의 COMMON)
+export const SCENES = ['friend', 'delve', 'back', 'left', 'hurt', 'dry', 'slime', 'fire', 'theft', 'fixed', 'built', 'grew', 'wide', 'came', 'moved', 'guest', 'field', 'meal', 'out', 'morning', 'dusk', 'late', 'hungry', 'sleepy', 'rain', 'snow', 'spring', 'summer', 'fall', 'winter'] as const;
 export type Scene = (typeof SCENES)[number];
 // 궂은 일: 듣는 사람이 안타까워한다
 export const SAD_SCENES: Scene[] = ['hurt', 'dry', 'slime', 'fire', 'theft'];
@@ -39,6 +39,9 @@ export const SCENE: Record<Scene, Record<Voice, string[]>> = {
   morning: { ban: ['아침 공기 상쾌하다', '아침엔 몸이 무겁네'], yo: ['아침 햇살이 좋네요', '아침엔 이슬이 많아요'], old: ['아침잠이 없어졌다네', '새벽에 눈이 떠졌다네'] },
   dusk: { ban: ['벌써 해가 지네', '하루가 금방 갔어'], yo: ['하늘이 붉게 물들었어요', '하루가 금세 갔네요'], old: ['해가 뉘엿뉘엿 지는구먼', '저녁 바람이 서늘하네'] },
   late: { ban: ['벌써 밤이 깊었네', '슬슬 자러 가야겠다'], yo: ['밤이 꽤 깊었네요', '별이 많이 떴어요'], old: ['밤이슬이 차구먼', '이 늙은이는 잘 시간이네'] },
+  // 비나 눈이 오는 날
+  rain: { ban: ['비 오는 날은 주점이지', '비 때문에 눅눅해'], yo: ['비가 그칠 것 같지 않아요', '빗소리가 좋네요'], old: ['비가 오니 무릎이 쑤시네', '단비가 내리는구먼'] },
+  snow: { ban: ['눈 온다!', '눈이 소복이 쌓였네'], yo: ['눈이 펑펑 내려요', '온 마을이 하얘요'], old: ['눈이 오니 마음이 푸근하네', '눈발이 제법 굵구먼'] },
   // 계절. 그 계절 내내
   spring: { ban: ['꽃이 많이 폈네', '봄바람이 좋다'], yo: ['꽃이 활짝 폈어요', '봄볕이 따뜻해요'], old: ['봄이 왔구먼', '꽃 냄새가 좋구먼'] },
   summer: { ban: ['덥다 더워', '그늘이 최고야'], yo: ['날이 많이 덥네요', '시원한 게 먹고 싶어요'], old: ['더위에 지치는구먼', '여름 해가 길구먼'] },

@@ -4,6 +4,7 @@ import { FOLK } from '../data/folk';
 import { DRAFT, type Hero, type Trait } from '../data/hero';
 import { order } from './orders';
 import { tick } from './live';
+import { wet } from './season';
 import { reply, watch } from './testkit';
 import { createWorld, hour, me, rel, type World } from './world';
 
@@ -11,7 +12,7 @@ const PAIRS: [Trait, Trait][] = [['timid', 'greedy'], ['brave', 'hot'], ['kind',
 const hero = (traits: Trait[], cha = 5): Hero => ({ ...DRAFT, name: '나린', traits, stats: { ...DRAFT.stats, cha }, silver: 60 });
 
 test('시드 스물, 성격 네 짝으로 28일: 굶지 않고, 멈추지 않고, 마을이 비지 않고, 친구가 생긴다', () => {
-  let bare = 0; // 낮에 마을이 빈 날
+  let bare = 0; // 낮에 마을이 빈 날(맑은 날만)
   for (let seed = 1; seed <= 20; seed++) {
     const w = createWorld(seed, hero(PAIRS[seed % 4]));
     const friends = new Set<string>();
@@ -21,6 +22,7 @@ test('시드 스물, 성격 네 짝으로 28일: 굶지 않고, 멈추지 않고
       for (const id of FOLK) if (rel(w, 'me', id) > 25) friends.add(id);
       if (hour(w) < 13 || noon === w.day) return;
       noon = w.day;
+      if (wet(w)) return; // 비나 눈이 오는 날은 일부러 마을이 빈다
       if (w.people.filter((p) => p.id !== 'me' && p.place === 'village' && !p.hidden).length < 2) empty++;
     });
     const at = `시드 ${seed} ${PAIRS[seed % 4]}`;
