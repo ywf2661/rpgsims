@@ -111,6 +111,8 @@ export function scene(w: World, m: Person, q: Person, k: Try, land: () => { t: T
     q.steps.unshift(walk ?? { k: 'stay', anim: r.t === 'good' ? 'yes' : r.t === 'best' ? 'idle' : 'fold', dur: POP, face: m });
   } }];
 }
+// 한 일의 결과를 머리 위에 이모지 하나로 잠깐 띄운다(터질 때만 보인다)
+export const mark = (p: Person, e: string, hop = false) => void (p.face = { e, t: POP + LINGER, hop, plus: 0, bar: null });
 const show = (q: Person, e: string, hop: boolean, from: number, to: number): Face => (q.face = { e, t: POP + LINGER, hop, plus: plusOf(to - from), bar: [from, to] });
 // 뜸 없이 ③④만. from: 바뀌기 전의 사이
 export function cheer(w: World, q: Person, from: number, e = '😊'): void {

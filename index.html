@@ -135,7 +135,18 @@
       .hp.mine i { background: #8fd07a; }
       .pop { position: absolute; left: 0; top: 0; }
       .pop b { display: block; color: #fff; font-size: 19px; text-shadow: 0 0 3px #000, 0 1px 3px #000; animation: rise 0.8s ease-out forwards; }
-      .pop.mine b { color: #ffc9b8; }
+      .fly { z-index: 3; position: absolute; left: 0; top: 0; pointer-events: none; white-space: nowrap; font-weight: 800; line-height: 1; text-shadow: 0 0 3px #000, 0 1px 3px #000; }
+      .fly b { display: block; animation: burst 0.16s ease-out; }
+      .fly.dmg { color: #fff; font-size: 18px; }
+      .fly.crit { color: #ffd84a; font-size: 23px; }
+      .fly.hurt { color: #ff8f7a; font-size: 17px; }
+      .fly.gain { color: #ffe08a; font-size: 15px; }
+      .fly.call b { padding: 3px 9px; border: 1.5px solid #e9b44c; border-radius: 10px; background: #2b2140e6; color: #ffe6a8; font-size: 13px; text-shadow: none; }
+      .face .doing { display: grid; justify-items: center; gap: 2px; }
+      .face .doing .e { height: 30px; font-size: 24px; line-height: 30px; animation: burst 0.25s ease-out, bob 0.6s ease-in-out 0.25s infinite alternate; }
+      .face .doing i { display: block; width: 34px; height: 5px; border-radius: 3px; background: #0d2a30; overflow: hidden; box-shadow: 0 0 0 1px #0008; }
+      .face .doing b { display: block; height: 100%; background: #ffe08a; }
+      @keyframes bob { to { transform: translateY(-3px) rotate(-8deg); } }
       @keyframes rise { from { transform: translateY(0); } to { transform: translateY(-34px); opacity: 0; } }
       .queue { display: flex; gap: 6px; flex-wrap: wrap; }
       .queue button { pointer-events: auto; background: #123a41d9; font-size: 14px; }
@@ -236,7 +247,7 @@
         .deco .goods { flex-wrap: wrap; overflow-y: auto; }
         .deco .goods button { width: calc(50% - 3px); }
       }
-      @media (prefers-reduced-motion: reduce) { .menu { animation: none; } .pop b, .face .e { animation-name: none; } }
+      @media (prefers-reduced-motion: reduce) { .menu { animation: none; } .pop b, .fly b, .face .e { animation-name: none; } }
     </style>
   </head>
   <body>

@@ -179,10 +179,20 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
     return el < HOP ? Math.abs(Math.sin((el / HOP) * Math.PI * 2)) * 0.25 : 0;
   }
   // 반응 하나를 그린다: 터질 때는 이모지와 +, 여운에는 「이름 · 사이」와 막대. 그릴 것이 없으면 false
+  // 반응이 없을 때 무언가 하는 중이면 하는 일의 그림과 얼마나 했는지
   const FILL = 1.2; // 막대가 다 움직이는 틱 초
   function drawFace(q: Person, e: HTMLElement): boolean {
-    const f = q.face!;
+    const f = q.face;
+    const s = q.steps[0];
     let html: string;
+    if (!f) {
+      if (!s || s.k === 'walk' || s.k === 'do' || !s.icon || !s.on) return false;
+      const k = `doing${s.icon}`;
+      if (e.dataset.k !== k) { e.dataset.k = k; e.innerHTML = `<span class="doing"><span class="e">${s.icon}</span><i><b></b></i></span>`; }
+      e.querySelector<HTMLElement>('.doing b')!.style.width = `${Math.round(Math.min(1, 1 - (s.left ?? s.dur) / s.dur) * 100)}%`;
+      e.hidden = false;
+      return true;
+    }
     if (f.t > LINGER) {
       const n = Math.abs(f.plus);
       html = `<span class="e">${f.e}</span>${n ? `<b class="${f.plus > 0 ? 'up' : 'down'}">${Array(n).fill(f.plus > 0 ? '+' : '−').join(' ')}</b>` : ''}`;
@@ -220,7 +230,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
       const turn = q.dir - o.dir;
       o.dir += Math.atan2(Math.sin(turn), Math.cos(turn)) * f;
       o.root.position.set(o.x, o.y + hop(q.face), o.z);
-      if (q.face && drawFace(q, o.face)) faces.push({ o, head: toScreen(o.x, o.y + (lie ? 0.9 : sit ? 1.75 : 2.05), o.z), fh: o.face.offsetHeight + 2 });
+      if (drawFace(q, o.face)) faces.push({ o, head: toScreen(o.x, o.y + (lie ? 0.9 : sit ? 1.75 : 2.05), o.z), fh: o.face.offsetHeight + 2 });
       o.root.rotation.y = o.dir;
       if (o.weapon) o.weapon.visible = q.hold === 'weapon';
       if (o.sheath) o.sheath.visible = q.hold !== 'weapon';
@@ -371,16 +381,41 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
       o.b.position.set(...at(o.t));
       o.b.lookAt(...at(1.5));
     }
-    for (const p of w.pops.splice(0)) {
-      if (!here) continue;
-      const e = document.createElement('div');
-      e.className = p.mine ? 'pop mine' : 'pop';
-      const b = document.createElement('b');
-      b.textContent = p.text;
-      e.append(b);
-      says.append(e);
-      put(e, p.x, 1.5, p.z);
-      setTimeout(() => e.remove(), 800);
+    for (const p of w.pops.splice(0)) if (here) fly(p);
+    drawFlies(dt);
+  }
+  // 떠오르는 글. 화면에서 겹치면 먼저 뜬 것을 새것 위로 밀어 올려, 잇달아 뜬 숫자가 한 줄씩 쌓인다
+  // 친 숫자는 괴물 막대 위에 희게, 맞은 숫자는 우리 편 막대 위에 붉게, 재주 이름과 물약 따위는 그 사람 위에 이름표로
+  type Fly = { e: HTMLElement; x: number; y: number; z: number; age: number; life: number; up: number; w: number; h: number; call: boolean };
+  const flies: Fly[] = [];
+  const PUSH = 70; // 이보다 높이 밀리면 일찍 사라진다(px)
+  function fly(p: World['pops'][number]): void {
+    const k = /^\d+!$/.test(p.text) ? 'dmg crit' : /^\d+$/.test(p.text) ? 'dmg' : /^-\d+$/.test(p.text) ? 'hurt' : p.text.startsWith('+') ? 'gain' : 'call';
+    const call = k === 'call';
+    let y = 2; // 우리 편 막대 높이. 괴물이면 그 괴물의 막대 높이
+    let d = 0.8;
+    if (!call) for (const o of mobs.values()) { const e = Math.hypot(o.x - p.x, o.z - p.z); if (!o.gone && e < d) { d = e; y = o.high; } }
+    const e = document.createElement('div');
+    e.className = `fly ${k}`;
+    const b = document.createElement('b');
+    b.textContent = p.text;
+    e.append(b);
+    says.append(e);
+    flies.push({ e, x: p.x, y, z: p.z, age: 0, life: call ? 1.3 : 0.95, up: 0, w: e.offsetWidth + 4, h: e.offsetHeight, call });
+  }
+  function drawFlies(dt: number): void {
+    for (const o of [...flies]) { o.age += dt; if (o.age >= o.life) { o.e.remove(); flies.splice(flies.indexOf(o), 1); } }
+    const put: { x: number; y: number; o: Fly }[] = [];
+    for (const o of [...flies].reverse()) { // 새것부터 자리를 잡는다
+      const [x, b] = toScreen(o.x, o.y, o.z);
+      const base = b - (still ? 0 : Math.min(1, o.age / o.life) * 14) - (o.call ? 16 : 11); // 막대 높이만큼 비켜 선다
+      let y = base;
+      for (let i = 0; i < put.length; i++) { const q = put[i]; if (Math.abs(q.x - x) < (q.o.w + o.w) / 2 && y > q.y - q.o.h && y - o.h < q.y) { y = q.y - q.o.h; i = -1; } }
+      o.up += (base - y - o.up) * (o.age < 0.05 ? 1 : 1 - Math.exp(-dt * 18)); // 밀려 올라갈 때 미끄러진다
+      if (base - y > PUSH) o.life = Math.min(o.life, o.age + 0.15);
+      put.push({ x, y: base - o.up, o });
+      o.e.style.transform = `translate(${Math.round(x)}px,${Math.round(base - o.up)}px) translate(-50%,-100%)`;
+      o.e.style.opacity = String(Math.min(1, (o.life - o.age) / 0.25));
     }
   }
 

@@ -30,6 +30,7 @@ export type Furn = { id: number; place: PlaceId; kind: Kind; x: number; z: numbe
 export type Act = {
   anim: Anim; dur: number; mins?: true; bed?: true; eat?: true; hold?: Hold;
   start?(): void; done?(): void;
+  icon?: string; // 하는 동안 머리 위에 뜨는 그림
   on?: boolean; left?: number;
 };
 // 걸음은 저장하지 않는다
