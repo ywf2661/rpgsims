@@ -23,6 +23,7 @@ import { buildRoom } from './room';
 import { buildVillage } from './village';
 import { wideKey } from './wilds';
 import { seasonOf } from '../data/season';
+import { skyOf } from '../sim/season';
 
 const CAM = new T.Vector3(16, 16.8, 16);
 const ONCE = new Set(['pick', 'hit']); // 한 번만 하는 동작
@@ -486,6 +487,33 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
     sun.intensity = 1.1 + day * 1.3;
     sun.target.position.copy(at);
     sun.position.copy(at).add(v.set(7, 15, 5.5));
+    if (outside(place) && skyOf(w) !== 'clear') { sky.intensity *= 0.75; sun.intensity *= 0.75; } // 비나 눈이 오면 어둑하다
+  }
+  // ── 비와 눈: 바깥에서만, 카메라가 보는 곳 둘레에 흘린다 ──
+  const DROPS = 300;
+  const [SPAN, TALL] = [36, 14];
+  const flakes = Array.from({ length: DROPS }, (_, i) => [((i * 0.6180339) % 1) * SPAN, ((i * 0.7548776) % 1) * TALL, ((i * 0.5698403) % 1) * SPAN]);
+  const rainAt = new Float32Array(DROPS * 6);
+  const snowAt = new Float32Array(DROPS * 3);
+  const rain = new T.LineSegments(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(rainAt, 3)), new T.LineBasicMaterial({ color: 0xb8d0ea, transparent: true, opacity: 0.6 }));
+  const snow = new T.Points(new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(snowAt, 3)), new T.PointsMaterial({ color: 0xffffff, size: 4, sizeAttenuation: false }));
+  for (const o of [rain, snow]) { o.frustumCulled = false; o.visible = false; sc.add(o); }
+  let fall = 0;
+  function drawSky(w: World, dt: number): void {
+    const k = outside(place) ? skyOf(w) : 'clear';
+    rain.visible = k === 'rain';
+    snow.visible = k === 'snow';
+    if (k === 'clear') return;
+    fall += dt;
+    const wrap = (n: number, m: number) => ((n % m) + m) % m;
+    flakes.forEach(([x0, y0, z0], i) => {
+      const y = wrap(y0 - fall * (k === 'rain' ? 16 : 1.4), TALL);
+      const x = at.x - SPAN / 2 + wrap(x0 + (k === 'snow' ? Math.sin(fall * 0.8 + i) * 0.6 : fall * 1.5), SPAN);
+      const z = at.z - SPAN / 2 + z0;
+      if (k === 'rain') rainAt.set([x, y, z, x + 0.08, y + 0.7, z], i * 6);
+      else snowAt.set([x, y, z], i * 3);
+    });
+    (k === 'rain' ? rain : snow).geometry.attributes.position.needsUpdate = true;
   }
 
   // ── 손가락이 가리키는 것 ──
@@ -530,6 +558,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
       drawPests(w, dt, run);
       drawTies(w);
       drawLight(w);
+      drawSky(w, dt);
       stages[to]!.update(w, my, dt);
       const o = my && looks.get('me');
       spot.visible = !!o && !my.hidden && my.anim !== 'lay';

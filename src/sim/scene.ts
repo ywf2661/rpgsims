@@ -2,7 +2,8 @@
 import { VOICE, type Npc } from '../data/folk';
 import { TRAITS, type Trait } from '../data/hero';
 import { isHouse, wild } from '../data/places';
-import { SEASONS, seasonOf, type Season } from '../data/season';
+import { seasonOf } from '../data/season';
+import { skyOf } from './season';
 import { hash } from './floor';
 import { FRIEND_REPLY, SAD_SCENES, SCENE, SCENES, TRAIT_SCENE, type Scene } from '../data/scenes';
 import { hint } from './depart';
@@ -14,6 +15,7 @@ import { J, fact, has, hour, houseOf, living, nameOf, openShop, pick, rel, rnd, 
 // 흔한 상황(곳, 때, 몸)은 사람마다 하루 한 번, 이만큼의 확률로 끼어든다. 늘 끼어들면 자기 말보다 많아진다
 export const COMMON = 1 / 3;
 const RARE = SCENES.indexOf('field'); // 이 앞은 드문 상황(사람, 마을)이라 늘 먼저 한다
+const LATE = SCENES.indexOf('rain'); // 여기부터(날씨, 계절)는 나중에 더한 것
 const today = (w: World, k: string) => w.days[k] === w.day;
 const evToday = (w: World, k: (typeof EVK)[number]) => { const t = w.ev.last[k]; return t !== undefined && Math.floor(t / 1440) + 1 === w.day; };
 
@@ -26,6 +28,7 @@ export const leftLately = (w: World): Npc | undefined => (Object.keys(w.gone) as
 export function scenes(w: World, p: Person, q: Person): Scene[] {
   const h = hour(w);
   const season = seasonOf(w.day);
+  const sky = skyOf(w);
   const ok: Record<Scene, boolean> = {
     friend: q.id === 'me' && today(w, `friend:${p.id}`),
     delve: today(w, `delve:${p.id}`),
@@ -38,6 +41,7 @@ export function scenes(w: World, p: Person, q: Person): Scene[] {
     guest: isHouse(p.place) && houseOf(w, p.id) !== p.place,
     field: p.place === 'farm', meal: p.place === 'tavern' || p.place === openShop(w, 'bakery'), out: wild(p.place),
     morning: h < 10, dusk: h >= 17 && h < 20, late: h >= 21,
+    rain: sky === 'rain', snow: sky === 'snow',
     spring: season === 'spring', summer: season === 'summer', fall: season === 'fall', winter: season === 'winter',
     hungry: p.food < HUNGRY, sleepy: p.sleep < TIRED,
   };
@@ -49,7 +53,7 @@ export function scene(w: World, p: Person, q: Person): { text: string; tone: 0 |
   // 떠날 낌새가 있으면 그 말을 하루 한 번 먼저 한다
   if (w.leave[p.id as Npc] && !today(w, `said:${p.id}:leaving`)) { fact(w, `said:${p.id}:leaving`); return { text: hint(w, p.id as Npc), tone: 0, reply: '' }; }
   // 흔한 상황은 하루 한 번만 굴린다. 안 나와도 그날은 한 것으로 친다
-  const s = scenes(w, p, q).find((s) => { const k = `said:${p.id}:${s}`; if (today(w, k)) return false; if (SCENES.indexOf(s) < RARE) return true; fact(w, k); return (SEASONS.includes(s as Season) ? hash(w.root, w.day, p.id, s) / 2 ** 32 : rnd(w)) < COMMON; }); // 계절은 맨 끝에 hash로 굴린다. 새로 rnd를 부르면 뒤의 모든 우연이 밀린다
+  const s = scenes(w, p, q).find((s) => { const k = `said:${p.id}:${s}`; if (today(w, k)) return false; if (SCENES.indexOf(s) < RARE) return true; fact(w, k); return (SCENES.indexOf(s) >= LATE ? hash(w.root, w.day, p.id, s) / 2 ** 32 : rnd(w)) < COMMON; }); // 날씨와 계절은 맨 끝에 hash로 굴린다. 새로 rnd를 부르면 뒤의 모든 우연이 밀린다
   if (!s) return null;
   fact(w, `said:${p.id}:${s}`);
   const v = VOICE[p.id as Npc];

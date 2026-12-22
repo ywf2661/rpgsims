@@ -45,7 +45,7 @@ test('원래 여섯은 늘 스무 날에서 마흔 날 뒤에 돌아올 날이 �
     expect(c - 14).toBeLessThanOrEqual(30);
   }
   expect(some).toBeGreaterThan(4);
-  expect(some).toBeLessThan(18);
+  expect(some).toBeLessThan(21); // 서른 판이라 흔들린다. 날씨를 넣고 18이었고, 300판에서는 120(40%)이었다(2026-12-22)
 });
 test('새 사람이 떠나면 자리가 나서 다음 새 사람이 올 수 있다', () => {
   const w = settled(town(2));
