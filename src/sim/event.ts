@@ -7,16 +7,22 @@ import { asleep, stop, travel, walkTo } from './act';
 import { add } from './town';
 import { J, bond, has, hour, level, log, me, nameOf, pick, rel, rnd, say, type Anim, type Id, type Person, type World } from './world';
 
-export type EvK = 'slime' | 'fire' | 'theft' | 'dry' | 'band' | 'peddler' | 'clerk' | 'deal';
-export const EVK: EvK[] = ['slime', 'fire', 'theft', 'dry', 'band', 'peddler', 'clerk', 'deal'];
+export type EvK = 'slime' | 'fire' | 'theft' | 'dry' | 'band' | 'peddler' | 'clerk' | 'deal' | 'star' | 'pumpkin';
+export const EVK: EvK[] = ['slime', 'fire', 'theft', 'dry', 'band', 'peddler', 'clerk', 'deal', 'star', 'pumpkin'];
 export type Mood = 'bad' | 'good' | 'odd'; // 사고, 반가운 일, 엉뚱한 일
 // 지금 벌어진 일. t: 그 걸음이 시작된 때. bed: 밭 뙈기, lot: 빈터, who: 범인, pick: 내가 고른 것
-export type On = { k: EvK; step: 'hint' | 'on' | 'act'; t: number; place: PlaceId; x: number; z: number; bed?: number; lot?: number; who?: Npc | 'drifter'; pick?: string; far?: true; seed?: Odd }; // far: 수습하러 멀리 다녀오는 중, who: 범인이나 동업하자는 사람, seed: 상인이 파는 씨앗의 정체
+export type On = { k: EvK; step: 'hint' | 'on' | 'act'; t: number; place: PlaceId; x: number; z: number; bed?: number; lot?: number; who?: Npc | 'drifter'; pick?: string; far?: true; seed?: Odd; more?: true }; // more: 꾀어냈던 슬라임이 더 많이 왔다, far: 수습하러 멀리 다녀오는 중, who: 범인이나 동업하자는 사람, seed: 상인이 파는 씨앗의 정체
 // 며칠 남는 흔적. until: 사라지는 때(t)
-export type Mark = { k: 'dug' | 'burnt' | 'tavern'; until: number; bed?: number; lot?: number; v?: string };
+export type Mark = { k: 'dug' | 'burnt' | 'tavern' | 'brew'; until: number; bed?: number; lot?: number; v?: string };
 // next: 다음 일을 찾아볼 때, last: 일마다 마지막으로 벌어진 때, bad: 바로 전 일이 사고였나(처음에는 사고가 아닌 것부터), feast: 한턱낸 날
 // 손님(guests.ts): hero: 용사 파티가 다녀간 횟수와 밥을 사 준 횟수, name: 왕국의 장부에 오른 마을 이름, pal: 동업(그 사람, 끝나는 때, 떼어 주는 몫, 끝났다고 적었나)
-export type Events = { next: number; last: Partial<Record<EvK, number>>; bad: boolean; on: On | null; marks: Mark[]; feast: number; hero?: { n: number; fed: number }; name?: string; pal?: Pal };
+// 별과 호박(odd.ts): star: 떨어진 별을 어떻게 했나, pump: 호박집을 만든 날, then: 이어지는 일
+export type Events = { next: number; last: Partial<Record<EvK, number>>; bad: boolean; on: On | null; marks: Mark[]; feast: number; hero?: { n: number; fed: number }; name?: string; pal?: Pal; star?: Star; pump?: number; then?: Then[] };
+// stone: 광장에 그대로, pit: 캐 갔다, azel: 아젤이 가져갔다, lamp: 아젤의 등불, boom: 아젤의 실험이 터졌다
+export type Star = { c: 'stone' | 'pit' | 'azel' | 'lamp' | 'boom'; t: number };
+// 이어지는 일: at이 되면 먼저 한다. slime과 peddler는 그 일이 벌어지고, 나머지는 THEN이 한다. who: 눈감아 준 도둑
+export type Then = { k: 'slime' | 'peddler' | 'note' | 'azel'; at: number; who?: Npc };
+export const THENK: Then['k'][] = ['slime', 'peddler', 'note', 'azel'];
 export type Pal = { id: Npc; until: number; cut: number; over?: true };
 export const newEvents = (day: number): Events => ({ next: day * 1440 + 600, last: {}, bad: true, on: null, marks: [], feast: 0 });
 
@@ -37,6 +43,7 @@ export type Kind = {
   go?: (w: World, p: Person, c: string) => boolean; // 그 자리에서 몸짓하는 대신 다녀온다. 다 하면 finish를 부른다
   hours?: [from: number, to: number]; // 시작하는 시간. 없으면 9~18시
   come?: (w: World, now: boolean) => void; // 손님을 부른다. now면 걸어오지 않고 그 자리에 바로 선다(저장을 읽은 뒤)
+  starts?: (w: World) => string[]; // 벌어질 때 일지. 없으면 say.start
 };
 // 지금 동업하는 사이(끝났으면 null)
 export const pal = (w: World): Pal | null => { const o = w.ev.pal; return o && !o.over && w.t < o.until ? o : null; };
@@ -44,6 +51,12 @@ export const choicesOf = (w: World, K: Kind) => (typeof K.choices === 'function'
 export const KINDS: Partial<Record<EvK, Kind>> = {};
 // 흔적이 사라질 때 할 일
 export const FADE: Partial<Record<Mark['k'], (w: World, m: Mark) => void>> = {};
+// 벌어지는 일이 아닌 이어지는 일(쪽지, 아젤의 별)
+export const THEN: Partial<Record<Then['k'], (w: World, d: Then) => void>> = {};
+// 이어지는 일을 줄에 세운다. 벌어지는 일이면 그때 다음 일을 찾아보게 한다
+export function later(w: World, d: Then): void {
+  w.ev.then = [...(w.ev.then ?? []), d];
+}
 
 const HINT = 20; // 낌새에서 벌어지기까지(분)
 const WAIT = 180; // 이만큼 안 가면 이웃들이 수습한다(분)
@@ -69,6 +82,7 @@ function busy(w: World, m: Person): boolean {
 // 사고 다음과 첫 일은 반가운 일이나 엉뚱한 일. 그런 일이 표에 하나도 없으면 건너뛴다
 function begin(w: World): void {
   const e = w.ev;
+  if (due(w) || w.t < e.next) return;
   const kinds = EVK.filter((k) => KINDS[k]);
   const soft = e.bad && kinds.some((k) => KINDS[k]!.mood !== 'bad');
   const h = hour(w);
@@ -82,11 +96,31 @@ function begin(w: World): void {
   if (!can.length) { if (h < TO) e.next = w.t + gap(w); return; } // 조용한 날. 저녁에는 다음 날 아침을 기다린다
   let r = rnd(w) * can.reduce((a, [, n]) => a + n, 0);
   const k = can.find(([, n]) => (r -= n) < 0)?.[0] ?? can.at(-1)![0];
-  e.on = { k, step: 'hint', t: w.t, ...KINDS[k]!.spot(w)! };
+  start(w, k, KINDS[k]!.spot(w)!);
+  e.next = w.t + gap(w) * (0.8 + rnd(w) * 0.4);
+}
+function start(w: World, k: EvK, spot: Omit<On, 'k' | 'step' | 't'>, more?: true): void {
+  const e = w.ev;
+  e.on = { k, step: 'hint', t: w.t, ...spot, ...(more ? { more } : {}) };
   e.last[k] = w.t;
   e.bad = KINDS[k]!.mood === 'bad';
-  e.next = w.t + gap(w) * (0.8 + rnd(w) * 0.4);
   murmur(w, KINDS[k]!);
+}
+// 때가 된 이어지는 일이 있으면 이레 규칙과 사고 다음 규칙을 건너뛰고 먼저 벌인다. 시각은 지킨다. 벌일 자리가 없으면 조용히 지나간다
+function due(w: World): boolean {
+  const e = w.ev;
+  const d = e.then?.find((q) => !THEN[q.k] && q.at <= w.t);
+  if (!d) return false;
+  const K = KINDS[d.k as EvK];
+  const [from, to] = K?.hours ?? [FROM, TO];
+  const h = hour(w);
+  if (K && (h < from || h >= to)) return false;
+  e.then = e.then!.filter((q) => q !== d);
+  const spot = K?.weight(w) ? K.spot(w) : null;
+  if (!spot) return false;
+  start(w, d.k as EvK, spot, d.k === 'slime' ? true : undefined);
+  e.next = Math.max(e.next, w.t + gap(w) * 0.8);
+  return true;
 }
 // 낌새: 내 곁에 있는 마을 사람이 한마디 한다
 function murmur(w: World, K: Kind): void {
@@ -97,6 +131,11 @@ function murmur(w: World, K: Kind): void {
 // 틱마다: 흔적을 지우고, 때가 되면 일을 벌이고, 걸음을 넘기고, 가까이 오면 묻는다
 export function stir(w: World): void {
   const e = w.ev;
+  if (e.then?.some((d) => THEN[d.k] && d.at <= w.t)) {
+    const now = e.then.filter((d) => THEN[d.k] && d.at <= w.t);
+    e.then = e.then.filter((d) => !now.includes(d));
+    for (const d of now) THEN[d.k]!(w, d);
+  }
   if (e.marks.some((m) => m.until <= w.t)) {
     const gone = e.marks.filter((m) => m.until <= w.t);
     e.marks = e.marks.filter((m) => m.until > w.t);
@@ -107,13 +146,14 @@ export function stir(w: World): void {
   const on = e.on;
   if (!on) {
     const h = hour(w);
-    if (w.t >= e.next && h >= FROM && h < LATE && !busy(w, m)) begin(w);
+    const ready = w.t >= e.next || e.then?.some((q) => !THEN[q.k] && q.at <= w.t); // 이어지는 일은 다음 일을 기다리지 않는다
+    if (ready && h >= FROM && h < LATE && !busy(w, m)) begin(w);
     return;
   }
   const K = KINDS[on.k];
   if (!K) { e.on = null; return; }
   if (on.step === 'hint') {
-    if (w.t >= on.t + HINT) { Object.assign(on, { step: 'on', t: w.t }); log(w, pick(w, K.say.start), ['me'], K.mood === 'bad' ? -1 : K.mood === 'good' ? 1 : 0); K.begin?.(w); K.come?.(w, false); }
+    if (w.t >= on.t + HINT) { Object.assign(on, { step: 'on', t: w.t }); log(w, pick(w, K.starts?.(w) ?? K.say.start), ['me'], K.mood === 'bad' ? -1 : K.mood === 'good' ? 1 : 0); K.begin?.(w); K.come?.(w, false); }
     return;
   }
   if (on.step === 'act') {

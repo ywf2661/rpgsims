@@ -16,7 +16,7 @@ import { NEED, SHOP, newTown, raise, widen, type Town } from './sim/town';
 import { KINDS, NEWS_MAX, type News, type NewsK } from './sim/news';
 import { WISHES, type Wish, type WishK } from './sim/wish';
 import { ARCS, STEPS, type Arc, type ArcK, type Step } from './sim/arc';
-import { EVK, newEvents, type Events, type EvK } from './sim/event';
+import { EVK, THENK, newEvents, type Events, type EvK, type Then } from './sim/event';
 import { LOG_MAX, WHYS, createWorld, dawn, living, stand, log, maxHp, person, pk, spawn, type Deep, type Id, type Log, type Nest, type Person, type Why, type World } from './sim/world';
 
 const VERSION = 1;
@@ -44,21 +44,25 @@ const text = (v: unknown, max: number): v is string => typeof v === 'string' && 
 const all = (o: unknown, ok: (k: string, v: unknown) => boolean): boolean => obj(o) && Object.entries(o).every(([k, v]) => ok(k, v));
 const isId = (v: unknown): v is Id => IDS.includes(v as Id);
 const ERRANDS = ['due', 'off', 'kept'];
-const ONK = ['k', 'step', 't', 'place', 'x', 'z', 'bed', 'lot', 'who', 'pick', 'far', 'seed'];
-const EVKEYS = ['next', 'last', 'bad', 'on', 'marks', 'feast', 'hero', 'name', 'pal'];
+const ONK = ['k', 'step', 't', 'place', 'x', 'z', 'bed', 'lot', 'who', 'pick', 'far', 'seed', 'more'];
+const EVKEYS = ['next', 'last', 'bad', 'on', 'marks', 'feast', 'hero', 'name', 'pal', 'star', 'pump', 'then'];
+const STARS = ['stone', 'pit', 'azel', 'lamp', 'boom'];
 const MARKK = ['k', 'until', 'bed', 'lot', 'v'];
 const opt = (v: unknown, ok: (v: unknown) => boolean) => v === undefined || ok(v);
 function isEvents(e: unknown, t: number, day: number): e is Events {
   if (!obj(e) || !['next', 'last', 'bad', 'on', 'marks', 'feast'].every((k) => Object.hasOwn(e, k)) || !Object.keys(e).every((k) => EVKEYS.includes(k)) || !num(e.next, 0, 1e9) || typeof e.bad !== 'boolean' || !int(e.feast, 0, day)) return false;
   // 손님이 생기기 전의 저장에는 없는 값
   if (!opt(e.hero, (v) => obj(v) && Object.keys(v).length === 2 && int(v.n, 0, 3) && int(v.fed, 0, 3)) || !opt(e.name, (v) => text(v, 12)) || !opt(e.pal, (v) => obj(v) && ALL.includes(v.id as Npc) && num(v.until, 0, t + 1e5) && (v.cut === 0.5 || v.cut === 0.25) && opt(v.over, (o) => o === true) && Object.keys(v).every((k) => ['id', 'until', 'cut', 'over'].includes(k)))) return false;
+  // 별과 호박, 이어지는 일이 생기기 전의 저장에는 없는 값
+  if (!opt(e.star, (v) => obj(v) && Object.keys(v).length === 2 && STARS.includes(v.c as string) && num(v.t, 0, t)) || !opt(e.pump, (v) => int(v, 1, day))) return false;
+  if (!opt(e.then, (v) => Array.isArray(v) && v.length <= 10 && v.every((d) => obj(d) && Object.keys(d).every((k) => ['k', 'at', 'who'].includes(k)) && THENK.includes(d.k as Then['k']) && num(d.at, 0, t + 1e4) && opt(d.who, (x) => ALL.includes(x as Npc))))) return false;
   if (!all(e.last, (k, v) => EVK.includes(k as EvK) && num(v, 0, t))) return false;
-  if (!Array.isArray(e.marks) || e.marks.length > 20 || !e.marks.every((m) => obj(m) && Object.keys(m).every((k) => MARKK.includes(k)) && ['dug', 'burnt', 'tavern'].includes(m.k as string) && num(m.until, 0, t + 1e4) && opt(m.bed, (v) => int(v, 0, 2)) && opt(m.lot, (v) => int(v, 0, 1)) && opt(m.v, (v) => text(v, 20)))) return false;
+  if (!Array.isArray(e.marks) || e.marks.length > 20 || !e.marks.every((m) => obj(m) && Object.keys(m).every((k) => MARKK.includes(k)) && ['dug', 'burnt', 'tavern', 'brew'].includes(m.k as string) && num(m.until, 0, t + 1e4) && opt(m.bed, (v) => int(v, 0, 2)) && opt(m.lot, (v) => int(v, 0, 1)) && opt(m.v, (v) => text(v, 20)))) return false;
   const o = e.on;
   if (o === null) return true;
   if (!obj(o) || !Object.keys(o).every((k) => ONK.includes(k)) || !EVK.includes(o.k as EvK) || !['hint', 'on', 'act'].includes(o.step as string) || !num(o.t, 0, t) || !Object.hasOwn(PLACES, String(o.place))) return false;
   const P = PLACES[o.place as PlaceId];
-  return num(o.x, 0, P.w) && num(o.z, 0, P.h) && opt(o.bed, (v) => int(v, 0, 2)) && opt(o.lot, (v) => int(v, 0, 1)) && opt(o.who, (v) => v === 'drifter' || ALL.includes(v as Npc)) && opt(o.pick, (v) => text(v, 20)) && opt(o.far, (v) => v === true) && opt(o.seed, isOdd);
+  return num(o.x, 0, P.w) && num(o.z, 0, P.h) && opt(o.bed, (v) => int(v, 0, 2)) && opt(o.lot, (v) => int(v, 0, 1)) && opt(o.who, (v) => v === 'drifter' || ALL.includes(v as Npc)) && opt(o.pick, (v) => text(v, 20)) && opt(o.far, (v) => v === true) && opt(o.seed, isOdd) && opt(o.more, (v) => v === true);
 }
 const isWorn = (v: unknown): boolean => obj(v) && Object.keys(v).length === 2 && int(v.weapon, 0, WEAR) && int(v.armor, 0, WEAR);
 

@@ -102,7 +102,9 @@ function talkOf(w: World): Partial<Record<Gid, string[]>> | undefined {
   if (w.vis.some((g) => g.id === 'clerk')) return TALK.clerk;
   const n = w.ev.hero?.n ?? 0;
   const v = w.ev.on?.k === 'band' ? n + 1 : n; // 일이 끝나면 다녀간 횟수가 하나 늘어 있다
-  return TALK[`band${Math.max(1, Math.min(3, v))}`];
+  const band = TALK[`band${Math.max(1, Math.min(3, v))}`];
+  if (w.ev.star?.c !== 'stone') return band;
+  return Object.fromEntries(PARTY.map((id) => [id, [...(band[id] ?? []), ...(TALK.star[id] ?? [])]])); // 광장의 별 이야기를 섞는다
 }
 
 // ── 용사 파티 ──
@@ -154,7 +156,7 @@ const SEEDS: [Odd, number][] = [['gold', 4], ['glow', 3], ['weed', 3]];
 const odd = (w: World, s: string[], seed?: Odd) => log(w, pick(w, s), ['me'], seed === 'weed' ? 0 : 1);
 KINDS.peddler = {
   mood: 'good', say: LINES.peddler,
-  weight: (w) => (w.day >= 2 && !w.farm.odd ? 1 : 0), // 수상한 씨앗을 들고 있으면 안 온다
+  weight: (w) => (w.day >= 2 && !w.farm.odd ? (w.ev.star?.c === 'stone' ? 2 : 1) : 0), // 수상한 씨앗을 들고 있으면 안 온다. 광장에 별이 있으면 두 배
   spot: () => ({ place: 'village', x: 12.5, z: 10.2 }),
   // 벌어질 때 씨앗의 정체를 정한다
   begin: (w) => {
@@ -191,7 +193,7 @@ export function names(w: World): Name[] {
   const got: Name[] = [];
   if (w.farm.beds.every(Boolean)) got.push('wide');
   if (w.ev.last.fire !== undefined) got.push('fire');
-  // 별이 떨어진 일(5번)이 생기면 여기서 'star'
+  if (w.ev.star) got.push('star');
   for (const k of ['sun', 'acorn', 'wind'] as const) if (got.length < 3) got.push(k);
   return got.slice(0, 3);
 }
@@ -234,7 +236,7 @@ const fill = (s: string, id: Npc) => s.replace(/\{A(.*?)\}/g, (_, j: string) => 
 const asker = (w: World): Npc => (w.ev.on?.who as Npc | undefined) ?? partner(w) ?? 'rowen';
 KINDS.deal = {
   mood: 'good', say: LINES.deal,
-  weight: (w) => (pal(w) || !partner(w) ? 0 : again(w) ? 60 : 1),
+  weight: (w) => (pal(w) || !partner(w) ? 0 : again(w) ? 60 : 0.5), // 1이면 28일에 세 번 넘게 벌어져 밭이 늘 동업 중이었다
   spot: (w) => {
     const id = partner(w);
     const f = w.furn.find((q) => q.kind === 'plot');
