@@ -54,7 +54,7 @@ export function travel(w: World, p: Person, to: PlaceId): boolean {
     const path = findPath(grid(w, from), cell, e.cell);
     const was = from;
     if (!path) return false;
-    legs.push({ k: 'walk', path }, { k: 'do', run() {
+    legs.push({ k: 'walk', path }, { k: 'do', to: e.to, run() {
       Object.assign(p, { place: e.to, x: e.arrive[0] + 0.5, z: e.arrive[1] + 0.5 });
       if (p.id !== 'me') return;
       if (!w.been.includes(e.to)) w.been.push(e.to);

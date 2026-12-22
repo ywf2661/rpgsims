@@ -118,18 +118,8 @@ test('파티와 선물한 날은 저장되고, 예전 저장은 빈 파티로 �
 
 // ── 동료가 따라다닌다 ──
 const dist = (a: Person, b: Person) => Math.hypot(a.x - b.x, a.z - b.z);
-test('낮에 동료는 내가 가는 곳으로 따라온다', () => {
-  const { w, m, q } = meet('dorga');
-  w.party = ['dorga'];
-  order(w, { k: 'go', to: 'tavern' });
-  run(w, 10); // 따라온 다음에는 저마다 할 일을 한다
-  expect([m.place, q.place]).toEqual(['tavern', 'tavern']);
-  Object.assign(w, { hurt: 0, hp: maxHp(w) });
-  expect(order(w, { k: 'go', to: 'meadow' })).toBeNull();
-  run(w, 30);
-  expect([m.place, q.place]).toEqual(['meadow', 'meadow']);
-});
-test('같은 곳에서는 대개 내 곁에 있다', () => {
+const GATE = { x: 39.5, z: 10.5 }; // 마을에서 초원으로 나가는 문
+test('마을에서는 동료가 따라다니지 않고 제 일을 한다', () => {
   let [near, n] = [0, 0];
   for (const seed of [1, 2, 3]) {
     const { w, m, q } = meet('dorga', 'village', {}, seed);
@@ -139,7 +129,39 @@ test('같은 곳에서는 대개 내 곁에 있다', () => {
       for (let i = 0; i < 300; i++) { run(w, 0.1); n++; if (dist(m, q) < 4.5) near++; }
     }
   }
-  expect(near / n).toBeGreaterThan(0.6);
+  expect(near / n).toBeLessThan(0.3);
+});
+test('바깥으로 나서면 동료는 마을 어귀로 오고, 나는 모두 올 때까지 어귀에서 기다렸다가 함께 나간다', () => {
+  for (const seed of [1, 2, 3]) {
+    const { w, m, q } = meet('dorga', 'village', {}, seed);
+    w.party = ['dorga'];
+    put(w, q, 'tavern', 6, 6);
+    q.steps = [{ k: 'stay', anim: 'idle', dur: 60 }]; // 주점에서 제 일을 하고 있다
+    Object.assign(w, { hurt: 0, hp: maxHp(w), foes: [] });
+    expect(order(w, { k: 'go', to: 'meadow' })).toBeNull();
+    for (let i = 0; i < 1200 && m.place !== 'meadow'; i++) run(w, 0.1);
+    expect(m.place).toBe('meadow');
+    expect(q.place === 'meadow' || dist(q, GATE as Person) < 4).toBe(true); // 내가 나갈 때 동료는 어귀에 와 있다
+    run(w, 3);
+    expect(q.place).toBe('meadow');
+  }
+});
+test('바깥에서는 동료가 뒤처지면 기다려서 가까이 다닌다. 마을로 돌아갈 때도 함께 문을 나선다', () => {
+  for (const seed of [1, 2, 3]) {
+    const { w, m, q } = meet('dorga', 'meadow', {}, seed);
+    w.party = ['dorga'];
+    Object.assign(w, { hurt: 0, hp: maxHp(w), foes: [] });
+    let far = 0;
+    for (const [x, z] of [[26, 3], [2, 17], [24, 16]]) {
+      order(w, { k: 'walk', place: 'meadow', x, z });
+      for (let i = 0; i < 200; i++) { run(w, 0.1); if (q.place === m.place) far = Math.max(far, dist(m, q)); }
+    }
+    expect(far).toBeLessThan(5);
+    expect(order(w, { k: 'go', to: 'village' })).toBeNull();
+    for (let i = 0; i < 600 && m.place !== 'village'; i++) run(w, 0.1);
+    expect(m.place).toBe('village');
+    expect(q.place === 'village' || dist(q, { x: 0.5, z: 10.5 } as Person) < 4).toBe(true);
+  }
 });
 test('밤에는 자기 집에서 자고, 내가 집에 있으면 마을에서 지낸다', () => {
   const { w, m, q } = meet('dorga');

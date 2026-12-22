@@ -49,7 +49,7 @@ test('하루에 한 번만 다투고, 사이가 나쁘지 않으면 다투지 �
   choose(w, 'second');
   run(w, 5);
   expect(w.ask).toBeNull();
-  const ok = crew(-5);
+  const ok = crew(0); // 마을에서는 동료끼리도 말을 나눈다. 한 번 어긋나도(−8쯤) 다툴 만큼 나빠지지 않는 사이
   run(ok, 5);
   expect(ok.ask).toBeNull();
 });
