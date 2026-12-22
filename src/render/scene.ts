@@ -17,7 +17,8 @@ import { buildField } from './field';
 import { indoor, lens, widths, type Dims } from './lens';
 import { buildMeadow } from './meadow';
 import { beast, type Beast, type Monsters } from './monsters';
-import { daylight, dusk, homeKey, type Stage } from './props';
+import { buildFurniture, daylight, dusk, homeKey, type Stage } from './props';
+import { ITEMS, type ItemId } from '../data/decor';
 import { buildRoom } from './room';
 import { buildVillage } from './village';
 import { wideKey } from './wilds';
@@ -97,6 +98,10 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
     const c = new T.PerspectiveCamera(fov, 1, 0.1, 20);
     c.position.set(...at);
     c.lookAt(...to);
+    return shoot(s, c, n);
+  }
+  // 무대를 찍어 그림 주소로. n: 정사각형 크기
+  function shoot(s: T.Scene, c: T.Camera, n: number): string {
     const target = new T.WebGLRenderTarget(n, n, { samples: 4 });
     target.texture.colorSpace = T.SRGBColorSpace;
     const px = new Uint8Array(n * n * 4);
@@ -468,6 +473,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
   const eye = new T.PerspectiveCamera(24, 1, 0.1, 20);
   let model: { key: string; o: Pick<Look, 'acts' | 'mixer' | 'cur' | 'root'> } | null = null;
   const faces = new Map<string, string>();
+  const things = new Map<ItemId, string>();
 
   return {
     draw(w: World, dt: number, run: boolean): void {
@@ -576,6 +582,25 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
       return url;
     },
     // 온몸을 한 동작의 t초째로 찍는다(겉모습을 화면 도구로 볼 때)
+    // 내 집 물건 하나만 따로 찍은 그림(꾸미기 목록)
+    thing(k: ItemId): string {
+      const old = things.get(k);
+      if (old) return old;
+      const s = studio();
+      const g = new T.Group();
+      buildFurniture(m, g, [{ id: -1, place: 'home', kind: ITEMS[k].kind, x: 0, z: 0, r: 0, by: [], item: k }], 'home');
+      s.add(g);
+      const box = new T.Box3().setFromObject(g);
+      const mid = box.getCenter(new T.Vector3());
+      const r = Math.max(0.4, box.getBoundingSphere(new T.Sphere()).radius);
+      const fov = 24;
+      const c = new T.PerspectiveCamera(fov, 1, 0.1, 60);
+      c.position.copy(CAM).normalize().multiplyScalar(r / Math.sin((fov / 2) * (Math.PI / 180)) / 0.9).add(mid); // 감싸는 구가 화면의 9할쯤 차게
+      c.lookAt(mid);
+      const url = shoot(s, c, 160);
+      things.set(k, url);
+      return url;
+    },
     figure(h: Wear, anim = 'idle', t = 0.3, turn = 0.5, armed = true, up = 1.5, far = 3.6): string {
       return snap(h, anim, t, 320, [Math.sin(turn) * far, up, Math.cos(turn) * far], [0, 0.85, 0], 30, armed);
     },
