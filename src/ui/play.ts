@@ -146,8 +146,6 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     edit = createEdit(w, view, my.place as Floor, { done: () => { edit = null; close(); view.ghost(null, true); view.home(); save(); draw(); } });
     menu = edit.panel;
     root.append(menu);
-    if (!tab) { tab = 'log'; show(); }
-    view.room();
   }
   function give(no: string | null): void {
     if (no) tell(no);
@@ -423,7 +421,12 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
       // 시간이 멈췄으면 왜 멈췄는지 보인다
       const why = run ? '' : edit ? '꾸미는 동안 시간이 멈춰요' : menu || held ? '창을 닫으면 시간이 다시 흘러요' : '시간이 멈춰 있어요';
       if (changed('stop', why)) { stop.hidden = !why; stop.lastChild!.textContent = why; }
+      // 꾸미는 동안 아래 칸을 가리고, 서랍 높이가 바뀌면 방을 남은 화면에 맞춘다
+      const frame = edit ? edit.panel.className : '';
+      const reframe = changed('frame', frame);
+      if (reframe) { document.body.classList.toggle('decor', !!edit); document.body.classList.toggle('picking', frame.includes('pick')); }
       view.draw(w, dt, run);
+      if (reframe && edit) view.room();
       back.hidden = !view.away();
       draw();
     },
@@ -433,7 +436,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
       drop();
       box.remove();
       clearTimeout(hush);
-      document.body.classList.remove('playing', 'folded');
+      document.body.classList.remove('playing', 'folded', 'decor', 'picking');
       canvas.removeEventListener('pointerdown', down);
       canvas.removeEventListener('pointermove', move);
       canvas.removeEventListener('pointerup', lift);

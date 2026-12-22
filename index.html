@@ -211,33 +211,53 @@
       }
       /* 꾸미기: 폰은 아래 서랍, 넓은 화면은 오른쪽 판(.sheet 자리를 덮는다) */
       .decorate { pointer-events: auto; justify-self: end; background: #123a41d9; font-weight: 600; }
-      .deco { position: fixed; inset: 62dvh 0 0; z-index: 4; display: grid; grid-template-rows: auto auto auto 1fr auto auto; gap: 6px; padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); background: var(--teal); border-radius: 14px 14px 0 0; box-shadow: 0 -4px 18px #0006; }
+      /* 꾸미기 서랍: 고르는 동안(pick)은 높고, 물건을 고르면(place) 낮다 */
+      .deco { position: fixed; left: 0; right: 0; bottom: 0; top: min(300px, 36dvh); z-index: 4; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: #123a41; border-radius: 18px 18px 0 0; box-shadow: 0 -6px 20px #0007; }
+      .deco.place { top: auto; }
+      .deco.place .sorts, .deco.place .goods, .deco.pick .tools, .deco.pick .acts { display: none; }
       .deco .head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-      .deco .cozy { display: flex; gap: 3px; }
+      .deco .head small { display: block; font-size: 12px; }
+      .deco .cozy { display: flex; gap: 3px; flex: none; }
       .deco .cozy i { width: 14px; height: 10px; border-radius: 3px; background: #0d2a30; }
       .deco .cozy i.on { background: #e9b44c; }
-      .deco > small { min-height: 1.5em; color: #ffb3a3; }
-      .deco .sorts { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
-      .deco .sorts button { flex: none; padding: 6px 12px; }
-      .deco .sorts [aria-selected='true'] { background: var(--cream); color: var(--ink); }
-      .deco .goods { display: flex; gap: 6px; overflow-x: auto; align-items: start; align-content: start; }
-      .deco .goods button { flex: none; display: grid; justify-items: start; text-align: left; line-height: 1.3; background: var(--deep); }
-      .deco .goods small { color: var(--soft); font-size: 13px; }
+      .deco > .say { min-height: 1.4em; font-size: 13px; color: #ffb3a3; }
+      .deco > .say:empty { display: none; }
+      .deco > .say.hint { color: var(--soft); }
+      .deco .sorts { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+      .deco .sorts button { min-height: 50px; padding: 2px 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 12px; background: #1d4b52; }
+      .deco .sorts [aria-selected='true'] { background: var(--cream); color: var(--ink); font-weight: 700; }
+      .deco .goods { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-auto-rows: max-content; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-content: start; padding: 4px; }
+      .deco .goods button { display: flex; flex-direction: column; gap: 4px; padding: 5px 5px 7px; text-align: left; line-height: 1.3; background: #1d4b52; border-radius: 14px; }
+      .deco .goods .pic { flex: none; position: relative; height: 64px; border-radius: 10px; overflow: hidden; background: #0d2a30; display: grid; place-items: center; }
+      .deco .goods .pic img { width: 100%; height: 100%; object-fit: contain; }
+      .deco .goods .pic .icon { position: absolute; color: var(--cream); }
+      .deco .goods b { font-size: 14px; padding: 0 3px; }
+      .deco .goods small { display: flex; flex-wrap: wrap; white-space: nowrap; justify-content: space-between; gap: 0 4px; padding: 0 3px; font-size: 12px; color: var(--soft); }
+      .deco .goods small em { font-style: normal; color: #e9b44c; white-space: nowrap; }
+      .deco .goods .locked .pic img { filter: grayscale(0.8) brightness(0.6); }
       .deco .goods .locked { color: #8fb0ae; }
-      .deco .goods [aria-pressed='true'] { background: var(--cream); color: var(--ink); }
-      .deco .goods [aria-pressed='true'] small { color: var(--ink); }
-      .deco .tools { display: flex; gap: 6px; align-items: center; min-height: 44px; }
-      .deco .tools b { margin-right: auto; }
-      .deco .tools > small { color: var(--soft); }
+      .deco .goods [aria-pressed='true'] { background: var(--cream); color: var(--ink); outline: 3px solid #e9b44c; }
+      .deco .goods [aria-pressed='true'] small, .deco .goods [aria-pressed='true'] small em { color: #6b4a40; }
+      .deco .tools { display: flex; gap: 12px; align-items: center; }
+      .deco .tools img { width: 56px; height: 56px; border-radius: 12px; object-fit: cover; border: 2px solid #e9b44c; background: #0d2a30; flex: none; }
+      .deco .tools div { flex: 1; display: grid; }
+      .deco .tools small { font-size: 13px; color: #9be38c; }
+      .deco .tools small.no { color: #ffb3a3; }
+      .deco .acts { display: flex; gap: 8px; }
+      .deco .acts button { flex: 1; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 13px; }
       .deco .foot { display: flex; gap: 8px; }
-      .deco .foot button { flex: 1; }
-      .deco .done { background: var(--cream); color: var(--ink); font-weight: 700; }
+      .deco .foot button { flex: 1; min-height: 48px; }
+      .deco .foot button:first-child { background: #1d4b52; }
+      .deco .done { flex: 1.4 !important; background: var(--cream); color: var(--ink); font-weight: 700; }
       .deco .done.dim { opacity: 0.5; }
+      .decor .sheet { display: none; }
+      @media (max-width: 799px) {
+        .playing.decor #view, .playing.decor #says { height: calc(100% - 250px - env(safe-area-inset-bottom)); }
+        .playing.decor.picking #view, .playing.decor.picking #says { height: min(300px, 36dvh); }
+      }
       @media (min-width: 800px) {
-        .deco { inset: 0 0 0 auto; width: 360px; border-radius: 0; grid-template-rows: auto auto auto 1fr auto auto; }
-        .deco .sorts { flex-wrap: wrap; }
-        .deco .goods { flex-wrap: wrap; overflow-y: auto; }
-        .deco .goods button { width: calc(50% - 3px); }
+        .deco, .deco.place { inset: 0 0 0 auto; width: 360px; border-radius: 0; }
+        .deco .goods { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       }
       @media (prefers-reduced-motion: reduce) { .menu { animation: none; } .pop b, .face .e { animation-name: none; } }
     </style>

@@ -5,7 +5,7 @@ import { KINDS } from '../data/furniture';
 import { PLACES } from '../data/places';
 import { at, stop } from './act';
 import { furnish, homeItems, lift, piece, stow, type Floor, type Placed } from './home';
-import { bedroom, grid, log, ours, sizeOf, slot, type Furn, type World } from './world';
+import { J, bedroom, grid, log, ours, sizeOf, slot, type Furn, type World } from './world';
 
 export type Draft = { was: { items: Placed[]; bag: Record<string, number>; wall: string; floor: string }; bought: Partial<Record<ItemId, number>> };
 const NO = '여기에는 놓을 수 없어요.';
@@ -178,5 +178,10 @@ export function cozy(w: World): number {
 }
 export const rank = (n: number): number => COZY.findLastIndex((c) => n >= c.at);
 export const cozyTier = (w: World): number => rank(cozy(w));
+// 꾸미기 머리의 한 줄: 다음 아늑함 단계까지 얼마나 남았나
+export function cozyNote(w: World): string {
+  const next = COZY[cozyTier(w) + 1];
+  return next ? `아늑함이 ${Math.ceil(next.at - cozy(w))} 더 모이면 ${J(next.name, '이', '가')} 돼요.` : '가장 아늑한 집이에요.';
+}
 export const bedRate = (w: World): number => Math.max(1, ...placed(w).map((i) => i.bed ?? 1));
 export const cookRate = (w: World): number => Math.max(1, ...placed(w).map((i) => i.cook ?? 1));
