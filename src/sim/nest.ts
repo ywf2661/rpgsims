@@ -1,4 +1,5 @@
 // 새 사람의 집: 온 지 사흘이 지난 새 사람에게 넓어진 땅의 빈 집터에 이웃들이 이틀 동안 집을 지어 주고, 다 지으면 이사한다
+import { did } from './aim';
 import { CAST, COMERS, VOICE, type Npc } from '../data/folk';
 import { SITES, WIDE, siteDoor } from '../data/places';
 import { SCENE } from '../data/scenes';
@@ -118,6 +119,7 @@ export function pitch(w: World, p: Person, f: Furn): boolean {
     o[1].at -= HELP;
     p.sleep = Math.max(0, p.sleep - 3);
     log(w, `${nameOf(o[0])}의 집 짓는 일을 거들었다.`, ['me'], 1);
+    did(w, 'help');
   } });
 }
 // 짓는 집을 눌렀을 때의 이름과 설명

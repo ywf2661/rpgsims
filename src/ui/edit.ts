@@ -1,13 +1,14 @@
 // 꾸미는 화면: 서랍에서 고르고, 방에서 끌어 옮기고, 돌리고, 치운다. 「다 됐다」에서 값을 낸다
-import { COZY, FLOORS, ITEMS, TIERS, WALLS, type Item, type ItemId, type Sort } from '../data/decor';
-import { add, begin, cancel, cost, cozy, finish, move, paint, remove, shelf, turn, why } from '../sim/deco';
+import { COZY, FLOORS, ITEMS, STYLES, TIERS, WALLS, type Item, type ItemId, type Sort } from '../data/decor';
+import { add, begin, cancel, cost, cozy, cozyNote, finish, move, paint, remove, shelf, turn, why } from '../sim/deco';
 import type { Floor } from '../sim/home';
 import { center, size, type Furn, type World } from '../sim/world';
 import type { View } from '../render/scene';
 import { el, refill } from './el';
+import { icon, type Icon } from './icons';
 
 type Tab = Sort | 'paint:wall' | 'paint:floor';
-const TABS: [Tab, string][] = [['bed', '침대'], ['table', '식탁'], ['seat', '의자'], ['kitchen', '부엌'], ['light', '조명'], ['store', '수납'], ['wall', '벽걸이'], ['rug', '깔개'], ['deco', '장식'], ['paint:wall', '벽지'], ['paint:floor', '바닥']];
+const TABS: [Tab, string, Icon][] = [['bed', '침대', 'bed'], ['table', '식탁', 'table'], ['seat', '의자', 'seat'], ['kitchen', '부엌', 'kitchen'], ['light', '조명', 'light'], ['store', '수납', 'store'], ['wall', '벽걸이', 'wall'], ['rug', '깔개', 'rug'], ['deco', '장식', 'deco'], ['paint:wall', '벽지', 'paint'], ['paint:floor', '바닥', 'floor']];
 const SLOP = 8; // 이만큼 움직여야 끄는 것으로 본다(px)
 
 export function createEdit(w: World, view: View, place: Floor, on: { done(): void }) {
@@ -18,14 +19,21 @@ export function createEdit(w: World, view: View, place: Floor, on: { done(): voi
   let drag: { id: number; f: Furn; sx: number; sy: number; dx: number; dz: number; to: { x: number; z: number; no: string | null } | null } | null = null;
 
   const title = el('b');
+  const sub = el('small');
   const meter = el('span', { className: 'cozy', role: 'img' });
-  const note = el('small', { role: 'status' });
+  const note = el('small', { className: 'say', role: 'status' });
   const sorts = el('div', { className: 'sorts', role: 'tablist', 'aria-label': '종류' });
   const goods = el('div', { className: 'goods' });
   const tools = el('div', { className: 'tools' });
+  const acts = el('div', { className: 'acts' },
+    el('button', { type: 'button', 'data-k': 'turn', onclick: () => { say = turn(w, sel!) ?? ''; draw(); } }, icon('turn'), '돌리기'),
+    el('button', { type: 'button', 'data-k': 'away', onclick: () => { const no = remove(w, d, sel!); say = no ?? ''; if (!no) sel = null; draw(); } }, icon('trash'), '치우기'),
+    el('button', { type: 'button', 'data-k': 'more', onclick: () => { sel = null; say = ''; draw(); } }, icon('grid'), '다른 물건'));
   const quit = el('button', { type: 'button', onclick: () => { cancel(w, d); on.done(); } }, '그만두기');
   const done = el('button', { type: 'button', className: 'done', onclick: () => { const no = finish(w, d); if (no) { say = no; draw(); } else on.done(); } });
-  const panel = el('section', { className: 'deco', 'aria-label': '꾸미기' }, el('p', { className: 'head' }, title, meter), note, sorts, goods, tools, el('div', { className: 'foot' }, quit, done));
+  const panel = el('section', { className: 'deco pick', 'aria-label': '꾸미기' }, el('div', { className: 'head' }, el('p', {}, title, sub), meter), note, sorts, goods, tools, acts, el('div', { className: 'foot' }, quit, done));
+  const pic = (k: ItemId) => el('img', { src: view.thing(k), alt: '' });
+  const swatch = (css: string, locked: boolean) => el('span', { className: 'pic', style: `background:${css}` }, locked ? icon('lock', 28) : null);
 
   const shadow = (f: Furn | null) => { if (!f) return view.ghost(null, true); const [a, b] = size(f); view.ghost({ x: f.x, z: f.z, w: a, d: b }, true); };
   function draw(): void {
@@ -34,35 +42,37 @@ export function createEdit(w: World, view: View, place: Floor, on: { done(): voi
     const next = COZY[t + 1];
     const part = next ? (n - COZY[t].at) / (next.at - COZY[t].at) : 1;
     title.textContent = `${TIERS[w.home.tier - 1].name} · ${COZY[t].name}`;
+    sub.textContent = cozyNote(w);
+    panel.className = `deco ${sel ? 'place' : 'pick'}`;
     meter.setAttribute('aria-label', next ? `${next.name}까지 ${Math.round(part * 100)}%` : '가장 아늑해요');
     meter.replaceChildren(...[0, 1, 2, 3, 4].map((i) => el('i', { className: i < Math.round(part * 5) ? 'on' : '' })));
     const price = cost(w, d);
     const short = w.gold < price;
-    note.textContent = say || (short ? '은화가 모자라요.' : '');
+    const warn = sel ? '' : say || (short ? '은화가 모자라요.' : '');
+    note.textContent = warn || (sel ? '' : '방에 놓인 물건을 누르면 다시 옮길 수 있어요.');
+    note.classList.toggle('hint', !warn);
     done.textContent = price ? `다 됐다 −${price}닢` : '다 됐다';
     done.setAttribute('aria-disabled', String(short));
     done.classList.toggle('dim', short);
     const tabs = TABS.filter(([k]) => !(k === 'kitchen' && place === 'upstairs'));
-    refill(sorts, ...tabs.map(([k, name]) => el('button', { type: 'button', role: 'tab', 'data-k': k, 'aria-selected': String(k === tab), onclick: () => { tab = k; say = ''; draw(); } }, name)));
+    refill(sorts, ...tabs.map(([k, name, i]) => el('button', { type: 'button', role: 'tab', 'data-k': k, 'aria-selected': String(k === tab), onclick: () => { tab = k; say = ''; draw(); } }, icon(i), name)));
     if (tab.startsWith('paint:')) {
       const part = tab.slice(6) as 'wall' | 'floor';
       const table = part === 'wall' ? WALLS : FLOORS;
       refill(goods, ...Object.entries(table).map(([id, p]) => {
         const use = w.home[part] === id;
         const tag = use ? '쓰는 중' : p.tier > w.home.tier ? `${TIERS[p.tier - 1].name}부터` : !id || d.was.bag[`${part}:${id}`] ? '가진 것' : `${p.price}닢`;
-        return el('button', { type: 'button', 'data-k': `${part}:${id}`, 'aria-pressed': String(use), className: p.tier > w.home.tier ? 'locked' : '', onclick: () => { say = paint(w, d, part, id) ?? ''; draw(); } }, p.name, el('small', {}, tag));
+        const style = STYLES[w.hero?.house ?? 0];
+        const css = part === 'wall' ? `#${(('color' in p && p.color) || style.wall).toString(16).padStart(6, '0')}` : `hsl(${('hue' in p && p.hue) || style.floor} 35% ${('light' in p && p.light) || style.light}%)`;
+        return el('button', { type: 'button', 'data-k': `${part}:${id}`, 'aria-pressed': String(use), className: p.tier > w.home.tier ? 'locked' : '', onclick: () => { say = paint(w, d, part, id) ?? ''; draw(); } }, swatch(css, p.tier > w.home.tier), el('b', {}, p.name), el('small', {}, tag, p.pretty ? el('em', {}, `아늑함 +${p.pretty}`) : null));
       }));
     } else {
       refill(goods, ...(Object.keys(ITEMS) as ItemId[]).filter((k) => ITEMS[k].sort === tab && (!(ITEMS[k] as Item).gift || !!w.home.bag[k])).map((k) => el('button', { // 받은 것은 창고에 있을 때만
         type: 'button', 'data-k': k, className: ITEMS[k].tier > w.home.tier ? 'locked' : '',
         onclick: () => { const r = add(w, d, k, place); if (typeof r === 'string') say = r; else { sel = r; say = ''; } draw(); },
-      }, ITEMS[k].name, el('small', {}, shelf(w, k)))));
+      }, el('span', { className: 'pic' }, pic(k), ITEMS[k].tier > w.home.tier ? icon('lock', 28) : null), el('b', {}, ITEMS[k].name), el('small', {}, shelf(w, k), el('em', {}, `아늑함 +${ITEMS[k].pretty}`)))));
     }
-    refill(tools, ...(sel ? [
-      el('b', {}, ITEMS[sel.item!].name),
-      el('button', { type: 'button', 'data-k': 'turn', onclick: () => { say = turn(w, sel!) ?? ''; draw(); } }, '⟲ 돌리기'),
-      el('button', { type: 'button', 'data-k': 'away', onclick: () => { const no = remove(w, d, sel!); say = no ?? ''; if (!no) sel = null; draw(); } }, '✕ 치우기'),
-    ] : [el('small', {}, '물건을 누르면 고르고, 끌면 옮겨요.')]));
+    if (sel) refill(tools, pic(sel.item!), el('div', {}, el('b', {}, ITEMS[sel.item!].name), el('small', { className: say ? 'no' : '' }, say || '끌어서 옮기거나 돌릴 수 있어요.')));
     if (!drag?.to) shadow(sel);
   }
   draw();

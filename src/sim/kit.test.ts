@@ -224,15 +224,16 @@ function venture(seed: number, geared: boolean, deep: boolean, p: Pack, lv = dee
 }
 const mean = (a: number[]) => a.reduce((x, y) => x + y, 0) / a.length;
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+const MANY = Array.from({ length: 20 }, (_, i) => i + 1); // 남는 돈은 스무 판으로 본다. 장비 없이 1층은 셋에 둘꼴로 모두 쓰러져 열 판이면 운에 기댄다(2026-12-22)
 test.each([
   ['셋, 장비 없이 1층', false, false, { lunch: 3, potion: 2, fix: false }],
   ['셋, 1단계 장비로 1층', true, false, { lunch: 3, potion: 1, fix: true }],
   ['셋, 1단계 장비로 2층', true, true, { lunch: 3, potion: 3, fix: true }],
 ] as const)('%s: 다 돌고 나오면 평균으로 돈이 남는다', (_, geared, deep, p) => {
-  const runs = SEEDS.map((s) => venture(s, geared, deep, p)).filter((r) => !r.fell);
+  const runs = MANY.map((s) => venture(s, geared, deep, p)).filter((r) => !r.fell);
   expect(runs.length).toBeGreaterThan(5);
   expect(mean(runs.map((r) => r.net))).toBeGreaterThan(0);
-}, 60000);
+}, 120000);
 test('모두 쓰러지면 평균 10닢 넘게 남지 않는다', () => {
   const runs = [...SEEDS, 11, 12, 13, 14, 15].map((s) => venture(s, false, true, { lunch: 3, potion: 1, fix: false }, 1)).filter((r) => r.fell);
   expect(runs.length).toBeGreaterThan(5);

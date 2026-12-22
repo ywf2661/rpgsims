@@ -36,7 +36,7 @@ export default async ({ go, shot, ev, until, press, wait, arg, send, w: width })
     await drag([8, 6.5]);
     await press('돌리기'); await wait(800);
     await shot(at + 'edit-turned');
-    await press('벽지'); await press('쑥색 벽'); await wait(800);
+    await press('다른 물건'); await press('벽지'); await press('쑥색 벽'); await wait(800);
     await shot(at + 'edit-paint');
     await press('다 됐다'); await wait(800);
     console.log('은화', await ev('__w.gold'), '궤짝', await ev(`__w.furn.filter(f=>f.item==='chest').map(f=>[f.x,f.z,f.r]).join(' ')`), '벽', await ev('__w.home.wall'));

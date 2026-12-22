@@ -1,4 +1,5 @@
 // 싸움: 괴물이 다가오면 나와 동료가 알아서 싸운다. 지키기와 후퇴만 내가 정한다
+import { did } from './aim';
 import type { Npc } from '../data/folk';
 import { FOES } from '../data/foes';
 import { MATS } from '../data/mats';
@@ -117,7 +118,8 @@ function win(w: World, team: Person[]): void {
   if (!won.length) { leave(w, team); if (got) log(w, `은화 ${got}닢을 주웠다.`, ['me'], 1); return; } // 잡은 것 없이 괴물이 물러났다
   const big = won.find((k) => k === 'dragon' || k === 'king');
   if (big) note(w, 'boss', 'me', { f: big });
-  if (big === 'king') slewWith(w, team.map((p) => p.id));
+  if (big === 'king') { slewWith(w, team.map((p) => p.id)); did(w, 'king'); }
+  if (team[0].place === 'meadow') did(w, 'hunt');
   else if (won.length) note(w, 'hunt', 'me', { f: won[0] }); // 하루 한 번
   leave(w, team);
   log(w, `${J(listed(won), '을', '를')} 물리치고 은화 ${got}닢을 주웠다.`, ['me'], 1);
@@ -363,6 +365,7 @@ function strike(w: World, m: Person, f: Foe, k: number): void {
 // 층 주인을 이겼다. 그 층이 가장 깊이 열린 층이면 아래층이 열린다
 function beat(w: World, d: number): void {
   w.deep.beat[d] = w.dawn;
+  if (d === 2) did(w, 'boss');
   if (d !== w.deep.open || d >= CAVES.length) return;
   w.deep.open = d + 1;
   log(w, `던전 ${d + 1}층으로 내려가는 길이 열렸다.`, ['me'], 1);

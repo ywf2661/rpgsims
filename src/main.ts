@@ -5,6 +5,7 @@ import { createView } from './render/scene';
 import { openSaves } from './save';
 import { come } from './sim/comer';
 import { createWorld, type World } from './sim/world';
+import { newAims } from './sim/aim';
 import { createHero } from './ui/create';
 import { createPlay } from './ui/play';
 import { pickSlot } from './ui/slots';
@@ -34,7 +35,7 @@ async function start(): Promise<void> {
     const hero = w ? null : await createHero(ui, view, broken ? '저장한 내용이 깨져서 열 수 없어요. 새로 시작해 주세요.' : '');
     if (!w && !hero) { slot = (await pickSlot(ui, saves, null))!; continue; }
     saves.setLast(slot);
-    slot = await live(w ?? createWorld(Date.now() | 0, hero), slot);
+    slot = await live(w ?? Object.assign(createWorld(Date.now() | 0, hero), { aims: newAims() }), slot); // 새 판은 첫 저녁부터 바람이 있다
   }
 
   // 다른 칸을 고를 때까지 산다

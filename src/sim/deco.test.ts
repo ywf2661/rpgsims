@@ -3,7 +3,7 @@ import { DRAFT, type Hero } from '../data/hero';
 import { FIRST, ITEMS, type ItemId } from '../data/decor';
 import { KINDS } from '../data/furniture';
 import { PLACES } from '../data/places';
-import { add, begin, cancel, cookRate, cost, cozy, cozyTier, finish, move, paint, rank, remove, turn, why } from './deco';
+import { add, begin, cancel, cookRate, cost, cozy, cozyNote, cozyTier, finish, move, paint, rank, remove, turn, why } from './deco';
 import { asleep } from './act';
 import { dine, serve, tick } from './live';
 import { alone, reply, run, until } from './testkit';
@@ -169,4 +169,16 @@ test('그만두기로 돌아온 가구 칸에 선 사람은 빈칸으로 비킨�
   cancel(w, d);
   expect(grid(w, 'home').blocked[4 * PLACES.home.w + 4]).toBe(1);
   expect(grid(w, 'home').blocked[Math.floor(m.z) * PLACES.home.w + Math.floor(m.x)]).toBe(0);
+});
+test('꾸미기 머리의 글은 다음 아늑함 단계까지 남은 만큼을 말한다', () => {
+  const w = world();
+  expect(cozy(w)).toBe(3);
+  expect(cozyNote(w)).toBe('아늑함이 17 더 모이면 아늑한 집이 돼요.');
+  w.furn.push({ id: 97, place: 'home', kind: 'deco', item: 'chair', x: 1, z: 1, r: 0, by: [] }, { id: 96, place: 'home', kind: 'deco', item: 'chair', x: 2, z: 1, r: 0, by: [] });
+  expect(cozy(w)).toBe(4.5);
+  expect(cozyNote(w)).toBe('아늑함이 16 더 모이면 아늑한 집이 돼요.');
+  w.home.wall = 'stone'; w.home.floor = 'tile';
+  (Object.keys(ITEMS) as ItemId[]).forEach((item, i) => w.furn.push({ id: 200 + i, place: 'home', kind: 'deco', item, x: 0, z: 0, r: 0, by: [] }));
+  expect(cozy(w)).toBeGreaterThanOrEqual(90);
+  expect(cozyNote(w)).toBe('가장 아늑한 집이에요.');
 });

@@ -5,7 +5,7 @@ import { DRAFT } from '../data/hero';
 import { ERRAND } from '../data/lines';
 import type { PlaceId } from '../data/places';
 import { decode, encode } from '../save';
-import { stop } from './act';
+import { stop, travel } from './act';
 import { feud, options, title } from './den';
 import { crew } from './fight';
 import { wear } from './kit';
@@ -79,14 +79,15 @@ function due(seed = 1, wish: WishK | null = 'buy', place: PlaceId = 'village', c
   const q = w.people.find((p) => p.id === 'sera')!;
   if (wish === 'mend') w.rel[pk('sera', 'fin')] = -50; // 화해하고 싶은 사이
   put(w, me(w)!, place, 12, 10);
-  me(w)!.steps = [{ k: 'stay', anim: 'idle', dur: 999 }]; // 나는 그 자리에 있는다
+  if (place === 'village') travel(w, me(w)!, 'meadow'); // 나는 바깥으로 나선다(동료는 마을 어귀에서 말을 꺼낸다)
+  else me(w)!.steps = [{ k: 'stay', anim: 'idle', dur: 999 }]; // 나는 그 자리에 있는다
   put(w, q, place, 17, 10);
   Object.assign(q, { food: 100, sleep: 100 });
   return { w, q };
 }
 const wait = (w: World) => { for (let i = 0; i < 600 && !w.ask; i++) run(w, 0.1); };
 
-test('사정이 있는 동료는 마을에서 내 곁에 오면 말을 꺼내고 멈추고 묻는다', () => {
+test('사정이 있는 동료는 내가 바깥으로 나설 때 마을 어귀에서 말을 꺼내고 멈추고 묻는다', () => {
   const { w, q } = due();
   wait(w);
   expect(w.ask).toBe('errand');

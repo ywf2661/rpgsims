@@ -1,9 +1,11 @@
 // 밭: 뙈기마다 하나를 심어 한 번에 거둔다. 물은 안 줘도 되고, 안 거둬도 썩지 않는다
+import { did } from './aim';
 import { CROPS, ODD, ODD_DAYS, isOdd, type Crop, type Odd } from '../data/crops';
 import { find, go, travel } from './act';
 import { add, cropGood, give } from './town';
 import { isShop } from '../data/places';
 import { marked, pal } from './event';
+import { mark } from './react';
 import { SLIME } from '../data/events';
 import { J, bond, has, hour, log, nameOf, openShop, pick, rnd, type Act, type Furn, type Person, type World } from './world';
 
@@ -47,6 +49,7 @@ export function chore(w: World, p: Person, f: Furn, d: Chore): boolean {
     if (no) { if (p.id === 'me') w.note = no; return; }
     const by = p.id === 'me' ? '' : `${J(nameOf(p.id), '이', '가')} `; // 동업하는 사람이 했다
     w.gold -= cost(w, f, d);
+    if (!by) did(w, d === 'dig' ? 'dig' : d === 'reap' || d === 'again' ? 'reap' : 'sow', d in CROPS ? (d as Crop) : undefined);
     if (d === 'dig') {
       w.farm.beds[index(w, f)] = { crop: null, ripe: 0, seed: null };
       return log(w, '새 밭을 한 뙈기 일궜다.', ['me'], 1);
@@ -86,15 +89,17 @@ export function list(w: World): string {
 export function sell(w: World, p: Person, f?: Furn): boolean {
   const rich = isShop(p.place);
   const s = find(w, p.place, f?.kind ?? (rich ? 'counter' : 'stall')).filter(([q]) => !f || q === f);
-  return s.length > 0 && go(w, p, ...pick(w, s), { anim: 'use', dur: 2, done() {
+  return s.length > 0 && go(w, p, ...pick(w, s), { anim: 'use', dur: 2, icon: '🧺', done() {
     const n = worth(w, rich);
-    if (!n) return;
+    if (!n) return mark(p, '😥');
+    mark(p, '💰');
     const all = list(w);
     const good = Math.round(cropGood(w) / 3); // 팔아도 마을에 조금은 보탬이 된다
     const o = pal(w);
     const cut = o ? Math.round(n * o.cut) : 0; // 동업하는 사람의 몫
     w.gold += n - cut;
     for (const c of crops) w.farm.bag[c] = 0;
+    did(w, 'sell');
     log(w, `${J(all, '을', '를')} 팔아 은화 ${n}닢을 받았다.`, ['me'], 1);
     if (o && cut) { bond(w, 'me', o.id, 1); log(w, `${nameOf(o.id)}에게 몫으로 ${cut}닢을 나눠 주었다.`, ['me', o.id], 1); }
     add(w, good);
