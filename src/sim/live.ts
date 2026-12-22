@@ -27,6 +27,7 @@ import { bedRate, cookRate, cozyTier } from './deco';
 import { COZY } from '../data/decor';
 import { flock, stir } from './event';
 import { evening } from './mishap';
+import './odd'; // 별과 호박을 KINDS에 넣는다
 import { brawl, crew, limit, low, mend } from './fight';
 import { next } from './orders';
 import { asleep, at, beside, find, go, near, seat, step, stop, travel, walkTo } from './act';
