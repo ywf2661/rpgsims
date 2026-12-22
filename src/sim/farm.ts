@@ -4,6 +4,7 @@ import { find, go, travel } from './act';
 import { add, cropGood, give } from './town';
 import { isShop } from '../data/places';
 import { marked, pal } from './event';
+import { mark } from './react';
 import { SLIME } from '../data/events';
 import { J, bond, has, hour, log, nameOf, openShop, pick, rnd, type Act, type Furn, type Person, type World } from './world';
 
@@ -86,9 +87,10 @@ export function list(w: World): string {
 export function sell(w: World, p: Person, f?: Furn): boolean {
   const rich = isShop(p.place);
   const s = find(w, p.place, f?.kind ?? (rich ? 'counter' : 'stall')).filter(([q]) => !f || q === f);
-  return s.length > 0 && go(w, p, ...pick(w, s), { anim: 'use', dur: 2, done() {
+  return s.length > 0 && go(w, p, ...pick(w, s), { anim: 'use', dur: 2, icon: '🧺', done() {
     const n = worth(w, rich);
-    if (!n) return;
+    if (!n) return mark(p, '😥');
+    mark(p, '💰');
     const all = list(w);
     const good = Math.round(cropGood(w) / 3); // 팔아도 마을에 조금은 보탬이 된다
     const o = pal(w);

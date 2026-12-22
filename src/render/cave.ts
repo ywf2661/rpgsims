@@ -3,7 +3,8 @@ import * as T from 'three';
 import { PLACES } from '../data/places';
 import { DOOR_Z } from '../data/rooms';
 import { floorKey, floorOf, type Cave } from '../sim/floor';
-import type { World } from '../sim/world';
+import { chestLeft, opening } from '../sim/den';
+import { me, type World } from '../sim/world';
 import type { Models } from './models';
 import { pad } from './meadow';
 import { box, canvas, color, type Stage } from './props';
@@ -100,7 +101,7 @@ export function buildCave(m: Models, w: World, place: Cave): Stage {
     root.add(g);
   }
 
-  // 보물 상자. 연 날에는 치워 둔다
+  // 보물 상자. 그 층 상자를 연 날에는 치워 둔다
   let chest: T.Group | null = null;
   if (F.chest) {
     const [x, z] = F.chest.cell;
@@ -113,7 +114,7 @@ export function buildCave(m: Models, w: World, place: Cave): Stage {
       const t = performance.now();
       flames.forEach((f, i) => f.scale.setScalar(0.85 + Math.sin(t / 95 + i * 1.7) * 0.2));
       lights.forEach((l, i) => { l.intensity = 15 + Math.sin(t / 130 + i) * 1.5; });
-      if (chest) chest.visible = w.loot !== w.dawn;
+      if (chest) chest.visible = chestLeft(w, place) || opening(me(w)); // 여는 동안은 남겨 둔다
     },
   };
 }

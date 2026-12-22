@@ -6,6 +6,7 @@ import { go } from './act';
 import { DEN_LV, HUNGRY } from './live';
 import { isCave } from './floor';
 import { COUNT } from './tale';
+import { mark } from './react';
 import { offToday } from './errand';
 import { J, WEAR, gearOf, hour, hpOf, log, mate, maxHpOf, of, setHp, wornOf, type Id, type Pack, type Person, type World } from './world';
 export { WEAR } from './world';
@@ -58,12 +59,13 @@ export function snack(w: World, team: Person[]): void {
 const sack = (w: World) => crops.find((c) => w.farm.bag[c] > 0);
 export const packWhy = (w: World): string | null => (!sack(w) ? '거둔 것이 없어요.' : w.lunch > LUNCHES - PACKED ? '도시락은 여섯 개까지 들 수 있어요.' : null);
 // 거둔 것 한 뙈기로 도시락을 싼다
-export function pack(w: World): void {
+export function pack(w: World): boolean {
   const c = sack(w);
-  if (!c || packWhy(w)) return;
+  if (!c || packWhy(w)) return false;
   w.farm.bag[c]--;
   w.lunch += PACKED;
   log(w, `거둔 ${CROPS[c].name} 한 뙈기로 도시락 ${COUNT[PACKED - 1]} 개를 쌌다.`, ['me'], 1);
+  return true;
 }
 
 // ── 준비해서 사기 ──
@@ -77,11 +79,12 @@ export function fixCost(w: World, half = false): number {
 const mendAll = (w: World) => { for (const id of crew(w)) if (id === 'me') w.worn = { weapon: 0, armor: 0 }; else mate(w, id).worn = { weapon: 0, armor: 0 }; };
 // 대장간에서 나와 동료의 장비를 절반 값에 고친다
 export const mendWhy = (w: World): string | null => (!fixCost(w, true) ? '고칠 장비가 없어요.' : w.gold < fixCost(w, true) ? '은화가 모자라요.' : null);
-export function mend(w: World): void {
-  if (mendWhy(w)) return;
+export function mend(w: World): boolean {
+  if (mendWhy(w)) return false;
   w.gold -= fixCost(w, true);
   mendAll(w);
   log(w, '대장간에서 장비를 고쳤다.', ['me'], 1);
+  return true;
 }
 export function bill(w: World, p: Pack): { lunch: number; potion: number; fix: number; sum: number } {
   const [lunch, potion, fix] = [p.lunch * LUNCH, p.potion * POTION, p.fix ? fixCost(w) : 0];
@@ -99,8 +102,8 @@ export function usual(w: World): Pack {
   const p = w.pack ?? { lunch: Math.max(0, crew(w).length - w.lunch), potion: w.potion ? 0 : 1, fix: true };
   return { lunch: Math.min(p.lunch, LUNCHES - w.lunch), potion: Math.min(p.potion, POTIONS - w.potion), fix: p.fix && fixCost(w) > 0 };
 }
-export function buy(w: World, p: Pack): void {
-  if (prepWhy(w, p)) return;
+export function buy(w: World, p: Pack): boolean {
+  if (prepWhy(w, p)) return false;
   w.gold -= bill(w, p).sum;
   w.lunch += p.lunch;
   w.potion += p.potion;
@@ -108,6 +111,7 @@ export function buy(w: World, p: Pack): void {
   w.pack = { ...p };
   const items = [...(p.lunch ? [`도시락 ${COUNT[p.lunch - 1]} 개`] : []), ...(p.potion ? [`물약 ${COUNT[p.potion - 1]} 병`] : [])];
   log(w, items.length ? `시장에서 ${J(both(items), '을', '를')} 샀다.${p.fix ? ' 장비도 고쳤다.' : ''}` : '시장에서 장비를 고쳤다.', ['me'], 1);
+  return true;
 }
 
 // ── 놔두면 준비하기 ──
@@ -123,5 +127,5 @@ export function stock(w: World, p: Person): [score: number, name: string, act: (
   if (prepWhy(w, want) || w.gold < bill(w, want).sum + SPARE) return [];
   const f = w.furn.find((q) => q.kind === 'stall' && q.place === 'village');
   const i = f ? f.by.findIndex((b) => !b) : -1;
-  return f && i >= 0 ? [[60, 'prep', () => go(w, p, f, i, { anim: 'use', dur: 1.5, done: () => buy(w, lack(w)) })]] : [];
+  return f && i >= 0 ? [[60, 'prep', () => go(w, p, f, i, { anim: 'use', dur: 1.5, icon: '🛒', done: () => mark(p, buy(w, lack(w)) ? '🎒' : '😥') })]] : [];
 }

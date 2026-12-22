@@ -14,6 +14,7 @@ import type { Npc } from '../data/folk';
 import { CUE, TALK } from '../data/lines';
 import { low } from './fight';
 import { share, type Share } from './tale';
+import { mark } from './react';
 import { J, bond, hpOf, log, maxHp, maxHpOf, me, nameOf, pick, rel, rnd, say, setHp, stat, type Ask, type Id, type Person, type World } from './world';
 
 export type Choice = 'careful' | 'quick' | 'leave' | 'go' | 'rest' | 'back' | 'even' | 'some' | 'keep' | 'first' | 'second' | 'calm' | 'wave' | 'plead' | 'tell' | 'hush' | 'warm' | 'tour' | 'nod' | Meet | Build;
@@ -160,4 +161,11 @@ export function open(w: World, m: Person, careful: boolean): void {
   if (potion) w.potion++;
   const found = `은화 ${n}닢${potion ? '과 물약 한 병' : ''}을 찾았다.`;
   log(w, careful ? `한참 살펴보고 상자를 열었다. ${found}` : trap ? `상자를 바로 열다가 함정에 걸렸다. ${found}` : `상자를 바로 열었다. ${found}`, ['me'], trap ? -1 : 1);
+  // 찾은 것은 바로 내 것이 되고, 몸은 상자 앞에 무릎을 꿇고 연 뒤에 찾은 것을 띄운다. 가던 길은 그다음에 이어 간다
+  const c = chestOf(w, m.place as Cave);
+  const face = c ? { x: c.cell[0] + 0.5, z: c.cell[1] + 0.5 } : undefined;
+  m.steps.unshift({ k: 'stay', anim: 'kneel', dur: careful ? 2.5 : 1.2, face, icon: CHEST, done: () => mark(m, trap ? '💥' : '💰', !trap) });
 }
+export const CHEST = '📦';
+// 상자를 여는 중이다(화면은 그동안 상자를 남겨 둔다)
+export const opening = (p: Person | undefined) => { const s = p?.steps[0]; return !!s && s.k === 'stay' && s.icon === CHEST; };

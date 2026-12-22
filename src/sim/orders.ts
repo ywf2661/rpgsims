@@ -12,7 +12,7 @@ import { PLACES, isHouse, isShop, wild, type PlaceId } from '../data/places';
 import { BREAD } from '../data/shops';
 import { asleep, go, stop, travel, walkTo } from './act';
 import { MEAL, WAGE, approach, browse, busy, canWork, metLately, serve, sleep, train, work } from './live';
-import { ASLEEP, cheer, feel, greet } from './react';
+import { ASLEEP, cheer, feel, greet, mark } from './react';
 import { GIFT, TREAT, dealt, dealWhy } from './deal';
 import { CROPS, ODD, isOdd } from '../data/crops';
 import { bedOf, chore, choreWhy, cost, crops, ready, sell, worth, type Chore } from './farm';
@@ -50,6 +50,7 @@ export type Target = { p: Person } | { f: Furn } | { exit: PlaceId } | { foe: Fo
 const MAX = 4;
 const PRICE = [60, 150]; // 장비 단계마다
 const GOODS = { weapon: '무기', armor: '갑옷' };
+const GOT = { weapon: '⚔️', armor: '🛡️', potion: '🧪' }; // 사고 나서 머리 위에 뜨는 것
 // 대장간 안(무기 걸이)에서 사면 5분의 1 싸다
 const price = (w: World, item: Item, id: Id = 'me', f?: Furn) => (item === 'potion' ? POTION : PRICE[gearOf(w, id, item)] * (f?.kind === 'rack' ? 0.8 : 1));
 const goods = (w: World, item: Item, id: Id = 'me') => (item === 'potion' ? '물약' : `${gearOf(w, id, item) ? '최고급' : '새'} ${GOODS[item]}`);
@@ -202,9 +203,9 @@ const FEAST = 4; // 한 사람 몫
 const FED = 30;
 // 주점에 나 말고 있는 사람
 const guests = (w: World) => { const m = me(w)!; return m.place === 'tavern' ? w.people.filter((p) => p.id !== 'me' && !p.hidden && p.place === 'tavern') : []; };
-function feast(w: World, n: number): void {
+function feast(w: World, n: number): boolean {
   const all = guests(w);
-  if (all.length < 2) { w.note = '사람들이 다 가 버렸어요.'; return; }
+  if (all.length < 2) { w.note = '사람들이 다 가 버렸어요.'; return false; }
   w.gold -= n;
   w.ev.feast = w.day;
   const m = me(w)!;
@@ -213,6 +214,7 @@ function feast(w: World, n: number): void {
   const names = all.map((p) => nameOf(p.id));
   log(w, `주점에서 한턱냈다. ${J(names.join(', '), '과', '와')} 함께 먹었다.`, ['me', ...all.map((p) => p.id)], 1);
   note(w, 'treat', 'me', { b: all[0].id, to: all.map((p) => p.id) });
+  return true;
 }
 const CLOSED = '아직 길이 열리지 않았어요.';
 // 지도에서 고를 수 있는 곳. 가 본 곳만 가고, 던전 2층부터는 걸어서만 간다. 열리지 않은 층은 지도에 없다
@@ -302,7 +304,7 @@ function begin(w: World, p: Person, o: Order): boolean {
   if (o.k === 'soup') {
     if (p.place !== 'village' && !travel(w, p, 'village')) return false;
     p.steps.push({ k: 'do', run() { // 마을에 닿은 뒤에 동료의 집 문 앞까지 간다
-      if (walkTo(w, p, homeOf(w, o.to))) p.steps.push({ k: 'stay', anim: 'talk', dur: 3, start: () => say(p, BRING) }, { k: 'do', run: () => bring(w, o.to) });
+      if (walkTo(w, p, homeOf(w, o.to))) p.steps.push({ k: 'stay', anim: 'talk', dur: 3, icon: '🍲', start: () => say(p, BRING) }, { k: 'do', run() { bring(w, o.to); mark(p, '💖'); } });
     } });
     return true;
   }
@@ -318,23 +320,24 @@ function begin(w: World, p: Person, o: Order): boolean {
   if (o.k === 'farm') return chore(w, p, f, o.d);
   if (o.k === 'give') return give(w, p, o.what);
   if (o.k === 'sell') return sell(w, p, f);
-  if (o.k === 'fix') { const i = f.by.findIndex((b) => !b); return i >= 0 && go(w, p, f, i, { anim: 'use', dur: 1.5, done: () => mend(w) }); }
+  if (o.k === 'fix') { const i = f.by.findIndex((b) => !b); return i >= 0 && go(w, p, f, i, { anim: 'use', dur: 1.5, hold: 'weapon', icon: '🔨', done: () => mark(p, mend(w) ? '✨' : '😥') }); }
   if (o.k === 'feast') {
     const i = f.by.findIndex((b) => !b || b === 'me');
-    return i >= 0 && go(w, p, f, i, { anim: 'use', dur: 2, done() { if (!why(w, o)) feast(w, o.n); } });
+    return i >= 0 && go(w, p, f, i, { anim: 'use', dur: 2, icon: '🍻', done: () => mark(p, !why(w, o) && feast(w, o.n) ? '🎉' : '😥') });
   }
   if (o.k === 'prep') {
     const i = f.by.findIndex((b) => !b);
-    return i >= 0 && go(w, p, f, i, { anim: 'use', dur: 1.5, done() { if (!why(w, o)) buy(w, o.pack); } });
+    return i >= 0 && go(w, p, f, i, { anim: 'use', dur: 1.5, icon: '🛒', done: () => mark(p, !why(w, o) && buy(w, o.pack) ? '🎒' : '😥') });
   }
   if (o.k === 'pack') {
     const i = f.by.findIndex((b) => !b);
-    return i >= 0 && go(w, p, f, i, { anim: 'use', dur: 3, done() { if (!why(w, o)) pack(w); } });
+    return i >= 0 && go(w, p, f, i, { anim: 'use', dur: 3, icon: '🍱', done: () => mark(p, !why(w, o) && pack(w) ? '😋' : '😥') });
   }
   if (o.k === 'robe') {
     const i = f.by.findIndex((b) => !b);
-    return i >= 0 && go(w, p, f, i, { anim: 'use', dur: 1.5, done() {
-      if (why(w, o)) return;
+    return i >= 0 && go(w, p, f, i, { anim: 'use', dur: 1.5, icon: '🛒', done() {
+      if (why(w, o)) return mark(p, '😥');
+      mark(p, '👕');
       w.gold -= OUTFIT;
       w.closet.push(o.job);
       w.hero!.outfit = o.job;
@@ -343,8 +346,9 @@ function begin(w: World, p: Person, o: Order): boolean {
   }
   if (o.k === 'buy') {
     const i = f.by.findIndex((b) => !b);
-    return i >= 0 && go(w, p, f, i, { anim: 'use', dur: 1.5, done() {
-      if (why(w, o)) return;
+    return i >= 0 && go(w, p, f, i, { anim: 'use', dur: 1.5, icon: '🛒', done() {
+      if (why(w, o)) return mark(p, '😥');
+      mark(p, o.for ? '🎁' : GOT[o.item]);
       if (o.for) return gift(w, o.for, o.item as 'weapon' | 'armor', f);
       const what = goods(w, o.item);
       w.gold -= price(w, o.item, 'me', f);
