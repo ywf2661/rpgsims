@@ -8,6 +8,7 @@ import { STYLES } from '../data/decor';
 import type { World } from '../sim/world';
 import type { Models } from './models';
 import { burnt, phase } from '../sim/town';
+import { STAR_AT } from '../sim/odd';
 import { pad } from './meadow';
 import { DEEP, LOOK, frame, goods, pile, stakes } from './shop';
 import { box, buildFurniture, canvas, color, daylight, homeKey, tintGlass, woods, type Stage } from './props';
@@ -394,7 +395,36 @@ export function buildVillage(m: Models, w: World): Stage {
   }
   prints.visible = false;
   root.add(prints);
+  // 떨어진 별(뜻밖의 일): 광장에 빛나는 돌, 캐 간 구덩이, 아젤의 등불
+  const starMat = new T.MeshLambertMaterial({ color: 0xfff1a8, emissive: 0xd8b040 });
+  const stone = new T.Mesh(new T.OctahedronGeometry(0.45, 0), starMat);
+  stone.position.set(STAR_AT.x, 0.4, STAR_AT.z);
+  const pit = new T.Mesh(new T.CircleGeometry(0.8, 14), soot);
+  pit.rotation.x = -Math.PI / 2;
+  pit.position.set(STAR_AT.x, 0.02, STAR_AT.z);
+  const post = new T.Group();
+  box(0.14, 2.4, 0.14, STAR_AT.x, 1.2, STAR_AT.z, timber, post);
+  const orb = new T.Mesh(new T.IcosahedronGeometry(0.28, 1), starMat);
+  orb.position.set(STAR_AT.x, 2.6, STAR_AT.z);
+  const glow = new T.PointLight(0xfff0b0, 0, 10, 1.4);
+  glow.position.set(STAR_AT.x, 2.6, STAR_AT.z);
+  post.add(orb, glow);
+  root.add(stone, pit, post);
   let blaze = 0;
+  let spin = 0;
+  function drawStar(w: World, dt: number): void {
+    spin += dt;
+    const s = w.ev.star;
+    const on = w.ev.on?.k === 'star' && w.ev.on.step !== 'hint';
+    stone.visible = on || s?.c === 'stone';
+    stone.rotation.y = spin * 0.6;
+    stone.position.y = 0.4 + Math.sin(spin * 1.5) * 0.06;
+    pit.visible = s?.c === 'pit' && w.t - s.t < 3 * 1440;
+    post.visible = s?.c === 'lamp';
+    const night = 1 - daylight(w);
+    starMat.emissiveIntensity = 0.4 + night * 0.8;
+    glow.intensity = post.visible ? night * 16 : 0;
+  }
   function drawFire(w: World, dt: number): void {
     const t = w.ev.on?.k === 'theft' ? w.ev.on : null;
     prints.visible = !!t;
@@ -452,6 +482,7 @@ export function buildVillage(m: Models, w: World): Stage {
       drawLots(w);
       drawNests(w);
       drawFire(w, dt);
+      drawStar(w, dt);
       myHouse(w);
       // 내가 건물 뒤에 있으면 그 건물을 흐리게 해서 내가 비쳐 보이게 한다
       for (const h of houses) {

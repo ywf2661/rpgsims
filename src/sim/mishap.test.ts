@@ -431,12 +431,12 @@ test('한턱내기: 함께 먹은 사람마다 사이가 4, 배부름이 30 오�
 });
 
 // ── 한 달 ──
-test('시드 20개로 28일 놔두면 사고 넷과 손님 넷이 모두 나오고, 사고가 잇달아 오지 않고, 멈추는 사람이 없고, 은화·살림·체력이 0 아래로 안 간다', () => {
+test('시드 20개로 28일 놔두면 사고 넷, 손님 넷, 별과 호박이 모두 나오고, 사고가 잇달아 오지 않고, 멈추는 사람이 없고, 은화·살림·체력이 0 아래로 안 간다', () => {
   const seen = new Set<EvK>();
   const PAIRS: Trait[][] = [['timid', 'greedy'], ['brave', 'hot'], ['kind', 'talky'], ['quiet', 'easy']];
   for (let seed = 1; seed <= 20; seed++) {
     const w = createWorld(seed, { ...DRAFT, name: '나린', traits: PAIRS[seed % 4], silver: 60 });
-    w.farm.beds = [{ crop: 'carrot', ripe: 2000, seed: 'carrot' }, { crop: 'wheat', ripe: 3000, seed: 'wheat' }, null]; // 밭 두 뙈기를 놔두고 가꾼다
+    w.farm.beds = [{ crop: 'carrot', ripe: 2000, seed: 'carrot' }, { crop: 'wheat', ripe: 3000, seed: 'wheat' }, { crop: 'pumpkin', ripe: 9000, seed: 'pumpkin' }]; // 밭 세 뙈기를 놔두고 가꾼다
     let n = 0;
     let was: unknown = null;
     let worst = 0;
@@ -445,7 +445,7 @@ test('시드 20개로 28일 놔두면 사고 넷과 손님 넷이 모두 나오�
       const on = w.ev.on;
       if (on && on !== was && on.step === 'hint') {
         seen.add(on.k); n++;
-        const now = KINDS[on.k]!.mood === 'bad';
+        const now = KINDS[on.k]!.mood === 'bad' && !on.more; // 이어지는 일은 사고 다음에도 온다
         expect(bad && now, `시드 ${seed} ${w.day}일째 ${on.k}`).toBe(false);
         bad = now;
       }
@@ -457,5 +457,5 @@ test('시드 20개로 28일 놔두면 사고 넷과 손님 넷이 모두 나오�
     expect(worst, at).toBeGreaterThanOrEqual(0);
     expect(n, at).toBeGreaterThanOrEqual(5); // 처음에는 올 수 있는 일이 술과 슬라임뿐이고, 같은 일은 이레에 한 번이다
   }
-  expect([...seen].sort()).toEqual(['band', 'clerk', 'deal', 'dry', 'fire', 'peddler', 'slime', 'theft']);
-}, 300_000);
+  expect([...seen].sort()).toEqual(['band', 'clerk', 'deal', 'dry', 'fire', 'peddler', 'pumpkin', 'slime', 'star', 'theft']);
+}, 600_000); // 다른 시험과 함께 돌면 느린 컴퓨터에서 5분을 넘긴다

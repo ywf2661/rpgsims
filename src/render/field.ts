@@ -3,6 +3,7 @@ import * as T from 'three';
 import { CROPS, ODD_DAYS, isOdd, type Odd } from '../data/crops';
 import { PLACES } from '../data/places';
 import { marked } from '../sim/event';
+import { PUMP_AT } from '../sim/odd';
 import { center, type Furn, type World } from '../sim/world';
 import type { Models } from './models';
 import { pad } from './meadow';
@@ -77,15 +78,27 @@ export function buildField(m: Models, w: World): Stage {
     root.add(g);
     return { f, g, look: '' };
   });
+  // 호박집(뜻밖의 일): 속을 파낸 큰 호박에 문과 창을 냈다
+  const hut = new T.Group();
+  hut.position.set(PUMP_AT.x, 0, PUMP_AT.z);
+  put(hut, ball, orange, 0, 1.05, 0, 1.45, 1.1, 1.3);
+  for (let i = 0; i < 6; i++) { const o = put(hut, ball, color(0xd9741f), Math.sin(i * 1.05) * 1.1, 1.05, Math.cos(i * 1.05) * 1, 0.42, 1.08, 0.42); o.rotation.y = i * 1.05; } // 골
+  box(0.12, 0.5, 0.12, 0, 2.35, 0, color(0x5b7a2b), hut); // 꼭지
+  box(0.6, 0.9, 0.08, 0, 0.45, 1.27, timber, hut); // 문
+  box(0.35, 0.3, 0.06, 0.75, 1.3, 1.08, color(0xffe39a), hut); // 창
+  hut.visible = false;
+  root.add(hut);
   return {
     root,
     update(w) {
+      hut.visible = w.ev.pump !== undefined;
       plots.forEach((p, i) => {
         const b = w.farm.beds[i];
         const grown = b?.crop ? Math.max(0, Math.min(STEPS, Math.floor(STEPS * (1 - (b.ripe - w.t) / ((isOdd(b.crop) ? ODD_DAYS : CROPS[b.crop].days) * 1440))))) : 0;
         const hid = !!b?.crop && isOdd(b.crop) && grown < STEPS; // 수상한 씨앗은 다 자라기 전에는 무엇인지 모른다
         const dug = marked(w, 'dug', (m) => m.bed === i);
-        const look = !b ? 'wild' : dug ? 'dug' : hid ? `odd${grown}` : `${b.crop}${grown}`;
+        const giant = w.ev.on?.k === 'pumpkin' && w.ev.on.bed === i && b?.crop === 'pumpkin'; // 사람만 해진 호박
+        const look = !b ? 'wild' : dug ? 'dug' : giant ? 'giant' : hid ? `odd${grown}` : `${b.crop}${grown}`;
         if (look === p.look) return;
         p.look = look;
         p.g.clear();
@@ -93,6 +106,7 @@ export function buildField(m: Models, w: World): Stage {
         box(2.8, 0.1, 3.8, 0, 0.05, 0, soil, p.g);
         if (dug) return torn(p.g, p.f); // 슬라임이 파헤친 흙
         for (const x of [-0.9, 0, 0.9]) box(0.5, 0.12, 3.6, x, 0.12, 0, ridge, p.g);
+        if (giant) { for (const [a, c] of [[-0.6, 0.4], [0.5, -0.9], [0.7, 1.1]]) put(p.g, ball, leaf, a, 0.25, c, 0.5, 0.12, 0.5); put(p.g, ball, orange, 0, 0.85, 0, 1.05, 0.8, 1); box(0.1, 0.35, 0.1, 0, 1.75, 0, leaf, p.g); return; }
         if (b.crop) (hid ? sprout : GROW[b.crop])(p.g, grown / STEPS);
       });
     },
