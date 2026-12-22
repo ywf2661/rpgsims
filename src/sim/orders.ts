@@ -16,7 +16,7 @@ import { MEAL, WAGE, approach, browse, busy, canWork, metLately, serve, sleep, t
 import { ASLEEP, cheer, feel, greet, mark } from './react';
 import { GIFT, TREAT, dealt, dealWhy } from './deal';
 import { CROPS, ODD, isOdd } from '../data/crops';
-import { bedOf, chore, choreWhy, cost, crops, ready, sell, worth, type Chore } from './farm';
+import { bedOf, chore, choreWhy, cost, crops, inSeason, ready, sell, worth, type Chore } from './farm';
 import { nestOf, pitch } from './nest';
 import { builtOf, give, giveWhy, help, label, scorched, type Gift } from './town';
 import { FIRE } from '../data/events';
@@ -151,7 +151,7 @@ export function nameOfOrder(w: World, o: Order): string {
   return o.k === 'walk' ? '걸어가기' : o.k === 'go' ? GO[o.to] : o.k === 'talk' ? `${nameOf(o.to)}에게 말 걸기` : NAME[o.act];
 }
 // 사람에게 하는 일의 낌새. 나머지는 ''
-const sense = (w: World, o: Order) => (o.k === 'talk' ? feel(w, o.to, 'talk') : o.k === 'deal' && o.d !== 'part' && o.d !== 'soothe' && o.d !== 'hold' ? feel(w, o.to, o.d) : '');
+const sense = (w: World, o: Order) => (o.k === 'farm' ? (o.d === inSeason(w) ? '제철이라 하루 일찍 자라요.' : '') : o.k === 'talk' ? feel(w, o.to, 'talk') : o.k === 'deal' && o.d !== 'part' && o.d !== 'soothe' && o.d !== 'hold' ? feel(w, o.to, o.d) : '');
 // 누른 것에 할 수 있는 일
 export function choices(w: World, t: Target): { text: string; order: Order; why: string | null; feel: string }[] {
   const add = (o: Order, text = nameOfOrder(w, o)) => { const no = why(w, o); return [{ text, order: o, why: no, feel: no ? '' : sense(w, o) }]; };
@@ -177,7 +177,7 @@ export function choices(w: World, t: Target): { text: string; order: Order; why:
     const b = bedOf(w, f);
     const can = (d: Chore, text?: string) => add({ k: 'farm', f: f.id, d }, text);
     if (!b) return can('dig', `밭 일구기 · ${cost(w, f, 'dig')}닢`);
-    if (b.crop) return choreWhy(w, f, 'reap') || isOdd(b.crop) ? can('reap') : [...can('again'), ...can('reap', '거두기만 하기')];
+    if (b.crop) return choreWhy(w, f, 'again') ? can('reap') : [...can('again'), ...can('reap', '거두기만 하기')];
     return [...(w.farm.odd ? can('odd') : []), ...crops.flatMap((c) => can(c, cost(w, f, c) ? `${CROPS[c].name} 심기 · ${cost(w, f, c)}닢` : `${CROPS[c].name} 다시 심기 · 공짜`))];
   }
   if (t.f.kind === 'barn') return [...add({ k: 'give', f: t.f.id, what: 'coin' }, '은화 10닢 보태기'), ...(worth(w) ? add({ k: 'give', f: t.f.id, what: 'crop' }, '거둔 것 모두 보태기') : [])];

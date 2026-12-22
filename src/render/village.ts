@@ -11,7 +11,8 @@ import { burnt, phase } from '../sim/town';
 import { STAR_AT } from '../sim/odd';
 import { pad } from './meadow';
 import { DEEP, LOOK, frame, goods, pile, stakes } from './shop';
-import { box, buildFurniture, canvas, color, daylight, homeKey, tintGlass, woods, type Stage } from './props';
+import { box, buildFurniture, canvas, color, daylight, homeKey, lawn, seasonLook, tintGlass, woods, type Stage } from './props';
+import { seasonOf } from '../data/season';
 import { buildWilds, paths, wideKey } from './wilds';
 
 const { w: W, h: H, solid, exits } = PLACES.village;
@@ -37,9 +38,7 @@ export function buildVillage(m: Models, w: World): Stage {
 
   // 바닥
   const ground = canvas(W * PX, H * PX, (g, r) => {
-    g.fillStyle = '#7da653';
-    g.fillRect(0, 0, W * PX, H * PX);
-    for (let i = 0; i < 2600; i++) { g.fillStyle = `hsl(${84 + r() * 20} 38% ${42 + r() * 14}%)`; g.fillRect(r() * W * PX, r() * H * PX, 3, 3 + r() * 5); }
+    lawn(g, r, w, 2600);
     const roads: [pts: number[][], wide: number][] = [
       [[[W + 1, GATE[1]], [14, 10], [5, 9], [5, 5]], 1.9],
       [[[-2, WEST], [5, WEST - 0.4]], 1.4],
@@ -64,7 +63,7 @@ export function buildVillage(m: Models, w: World): Stage {
       g.fill();
     }
     for (let i = 0; i < 900; i++) { g.fillStyle = r() < 0.5 ? 'rgba(120,90,50,.16)' : 'rgba(255,240,200,.14)'; g.fillRect(r() * W * PX, r() * H * PX, 4, 3); }
-    for (let i = 0; i < 70; i++) { g.fillStyle = ['#fff3b0', '#f7b7c5', '#ffffff'][Math.floor(r() * 3)]; g.fillRect(r() * W * PX, H * PX * (0.85 + r() * 0.15), 4, 4); }
+    if (seasonLook(w).flowers) for (let i = 0; i < 70; i++) { g.fillStyle = ['#fff3b0', '#f7b7c5', '#ffffff'][Math.floor(r() * 3)]; g.fillRect(r() * W * PX, H * PX * (0.85 + r() * 0.15), 4, 4); }
   });
   const flat = (w: number, h: number, y: number, mat: T.Material) => {
     const f = new T.Mesh(new T.PlaneGeometry(w, h), mat);
@@ -74,7 +73,7 @@ export function buildVillage(m: Models, w: World): Stage {
     root.add(f);
   };
   flat(W, H, 0, new T.MeshLambertMaterial({ map: ground }));
-  flat(W + PAD * 2, H + PAD * 2, -0.03, color(0x7da653));
+  flat(W + PAD * 2, H + PAD * 2, -0.03, color(seasonLook(w).ground));
 
   // 건물. 문은 앞쪽(+z) 벽에 있다. 보이는 앞벽과 오른벽만 세운다
   const tiles = new Map<number, T.Material>();
@@ -445,7 +444,7 @@ export function buildVillage(m: Models, w: World): Stage {
     flames.forEach((o, i) => { o.visible = big; o.scale.set(1, 0.8 + Math.abs(Math.sin(blaze * 7 + i * 1.9)) * 0.8, 1); });
   }
   // 나무와 덤불은 마을 밖에만 둔다. 앞쪽은 시야를 가리지 않게 낮은 덤불만. 아직 안 연 땅의 숲은 wilds.ts
-  const { r, blob, tree } = woods(root, 9);
+  const { r, blob, tree } = woods(root, 9, w);
   for (let i = -3; i < W + 8; i += 2.3) { tree(i + r(), -1.8 - r()); tree(i + r() * 2, -4.6 - r() * 2); }
   for (let i = 1; i < H + 8; i += 2.3) if (Math.abs(i - WEST) > 1.8) { tree(-1.8 - r(), i + r()); tree(-4.6 - r() * 2, i + r() * 2); }
   for (let i = 0; i < W; i += 1.9) blob(i + r(), 0.2, H + 0.6 + r() * 0.5, 0.45 + r() * 0.25, 0.8);
@@ -473,7 +472,7 @@ export function buildVillage(m: Models, w: World): Stage {
 
   return {
     root,
-    key: wideKey(w),
+    key: `${wideKey(w)}:${seasonOf(w.day)}`,
     update(w, me, dt) {
       const night = 1 - daylight(w);
       lamp.intensity = night * 24;

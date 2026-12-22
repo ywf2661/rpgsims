@@ -2,18 +2,18 @@
 import * as T from 'three';
 import { PLACES } from '../data/places';
 import type { Models } from './models';
-import { box, canvas, color, woods, type Stage } from './props';
+import type { World } from '../sim/world';
+import { box, canvas, color, lawn, seasonLook, woods, type Stage } from './props';
+import { seasonOf } from '../data/season';
 
 const { w: W, h: H } = PLACES.meadow;
 const PX = 32;
 const PAD = 30;
 
-export function buildMeadow(m: Models): Stage {
+export function buildMeadow(m: Models, w: World): Stage {
   const root = new T.Group();
   const ground = canvas(W * PX, H * PX, (g, r) => {
-    g.fillStyle = '#86b356';
-    g.fillRect(0, 0, W * PX, H * PX);
-    for (let i = 0; i < 4200; i++) { g.fillStyle = `hsl(${80 + r() * 26} 42% ${42 + r() * 16}%)`; g.fillRect(r() * W * PX, r() * H * PX, 3, 4 + r() * 7); }
+    lawn(g, r, w, 4200);
     // 들어올수록 흐려지는 오솔길
     g.lineCap = g.lineJoin = 'round';
     for (const [c, d] of [['#b09160', 1.7], ['#c9a876', 1.4]] as const) {
@@ -26,7 +26,7 @@ export function buildMeadow(m: Models): Stage {
       [[-1, 10.5], [5, 10.2], [9, 11.4], [14, 10.8]].forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](x * PX, z * PX));
       g.stroke();
     }
-    for (let i = 0; i < 260; i++) { g.fillStyle = ['#fff3b0', '#f7b7c5', '#ffffff', '#c9b6f2'][Math.floor(r() * 4)]; g.fillRect(r() * W * PX, r() * H * PX, 4, 4); }
+    if (seasonLook(w).flowers) for (let i = 0; i < 260; i++) { g.fillStyle = ['#fff3b0', '#f7b7c5', '#ffffff', '#c9b6f2'][Math.floor(r() * 4)]; g.fillRect(r() * W * PX, r() * H * PX, 4, 4); }
   });
   const flat = (w: number, h: number, y: number, mat: T.Material) => {
     const f = new T.Mesh(new T.PlaneGeometry(w, h), mat);
@@ -36,8 +36,8 @@ export function buildMeadow(m: Models): Stage {
     root.add(f);
   };
   flat(W, H, 0, new T.MeshLambertMaterial({ map: ground }));
-  flat(W + PAD * 2, H + PAD * 2, -0.03, color(0x86b356));
-  const { r, blob, tree } = woods(root, 31);
+  flat(W + PAD * 2, H + PAD * 2, -0.03, color(seasonLook(w).ground));
+  const { r, blob, tree } = woods(root, 31, w);
   for (let i = -3; i < W + 8; i += 2) { tree(i + r(), -1.8 - r()); tree(i + r() * 2, -4.6 - r() * 2); }
   for (let i = 0; i < H + 8; i += 2.2) if (Math.abs(i - 10) > 2) { tree(-2 - r(), i + r()); tree(-4.8 - r() * 2, i + r() * 2); }
   for (let i = 0; i < W; i += 1.7) blob(i + r(), 0.2, H + 0.6 + r() * 0.5, 0.45 + r() * 0.3, 0.8);
@@ -78,7 +78,7 @@ export function buildMeadow(m: Models): Stage {
   for (const z of [8.9, 12.1]) { box(0.3, 2, 0.3, W + 0.4, 1, z, wood, den); den.add(m.prop('Lantern_Wall', W + 0.4, 1.4, z + 0.17, 0, 0.8)); }
   den.add(pad(W - 0.3, 10.5));
   root.add(den);
-  return { root, update() {} };
+  return { root, key: seasonOf(w.day), update() {} };
 }
 // 눈에 안 보이지만 손가락에는 닿는 길목
 export function pad(x: number, z: number): T.Mesh {

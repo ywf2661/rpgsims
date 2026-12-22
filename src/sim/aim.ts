@@ -1,14 +1,14 @@
 // 나의 작은 바람(설계 4절): 칸 셋, 아침에 차고 이루거나 접으면 두 시간 뒤 다시 찬다. 우연은 hash만 쓴다(rnd를 부르면 상관없는 시험이 깨진다)
 import { AIMS, GOAL_AIMS, HERE, LEFT, PAY, WON, type AimK } from '../data/aims';
 import { CAST, type Npc } from '../data/folk';
-import { CROPS, isOdd, type Crop } from '../data/crops';
+import { CROPS, type Crop } from '../data/crops';
 import { OUTFIT } from '../data/looks';
 import { JOBS, keys } from '../data/hero';
 import { wild, type PlaceId } from '../data/places';
 import { asleep } from './act';
 import { GIFT, TREAT } from './deal';
 import { hash, FLOOR_LV } from './floor';
-import { bedOf, cost, crops, ready, worth } from './farm';
+import { bedOf, choreWhy, cost, crops, inSeason, ready, worth } from './farm';
 import { nestOf } from './nest';
 import { builtOf } from './town';
 import { attempt, order, orderWhy, type Order } from './orders';
@@ -47,7 +47,7 @@ function targets(w: World, k: AimK): (Npc | Crop | undefined)[] {
   const folk = living(w);
   switch (k) {
     case 'reap': return ok(beds.some((b) => b?.crop && b.ripe < (w.day + 1) * 1440));
-    case 'sow': return beds.some((b) => b && !b.crop) ? crops.filter((c) => w.gold >= CROPS[c].seed && !beds.some((b) => b?.crop === c)) : [];
+    case 'sow': return inSeason(w) && beds.some((b) => b && !b.crop) ? crops.filter((c) => w.gold >= CROPS[c].seed && !beds.some((b) => b?.crop === c)) : [];
     case 'dig': { const f = plots(w).find((p) => !bedOf(w, p)); return ok(!!f && w.gold >= cost(w, f, 'dig')); }
     case 'sell': return ok(worth(w) > 40);
     case 'talk': return folk.filter((id) => r(id) > -30);
@@ -164,7 +164,7 @@ export function orderOf(w: World, a: Aim): Order[] {
     case 'reap': {
       const f = plots(w).filter((p) => bedOf(w, p)?.crop).sort((p, q) => bedOf(w, p)!.ripe - bedOf(w, q)!.ripe)[0];
       const b = f && bedOf(w, f)!;
-      return f ? there(w, 'farm', { k: 'farm', f: f.id, d: ready(w, b!) && !isOdd(b!.crop!) ? 'again' : 'reap' }) : [];
+      return f ? there(w, 'farm', { k: 'farm', f: f.id, d: ready(w, b!) && !choreWhy(w, f, 'again') ? 'again' : 'reap' }) : [];
     }
     case 'sow': { const f = plots(w).find((p) => bedOf(w, p) && !bedOf(w, p)!.crop); return f ? there(w, 'farm', { k: 'farm', f: f.id, d: a.to as Crop }) : []; }
     case 'dig': { const f = plots(w).find((p) => !bedOf(w, p)); return f ? there(w, 'farm', { k: 'farm', f: f.id, d: 'dig' }) : []; }

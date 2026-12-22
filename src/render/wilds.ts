@@ -3,7 +3,7 @@
 import * as T from 'three';
 import { PLACES, ROOM, TRAIL, WIDE } from '../data/places';
 import { opened, opensAt, sizeOf, type World } from '../sim/world';
-import { box, color } from './props';
+import { SNOW, box, color, seasonLook } from './props';
 
 const DAY = 1440;
 const STUMPS = 3; // 그루터기가 보이는 날 수
@@ -52,7 +52,8 @@ export function buildWilds(w: World, root: T.Group): void {
     } else if (fresh >= 0 && (px >= before[0] || pz >= before[1]) && px < W - 0.5 && !busy(px, pz)) stumps.push([px, pz]);
   }
   // 숲
-  const leaf = [0x4f7f3a, 0x5d8f41, 0x6b9c48, 0x46733a].map((c) => new T.Color(c));
+  const look = seasonLook(w);
+  const leaf = look.leaves.map((c) => new T.Color(c));
   const many = (geo: T.BufferGeometry, mat: T.Material, n: number, set: (o: T.Object3D, i: number) => void, tint?: boolean) => {
     if (!n) return;
     const im = new T.InstancedMesh(geo, mat, n);
@@ -75,6 +76,10 @@ export function buildWilds(w: World, root: T.Group): void {
   many(ball, green, trees.length, (o, i) => { const [x, z, k] = trees[i]; o.position.set(x, 2.3 * k, z); o.scale.setScalar(1.15 * k); o.rotation.y = i; }, true);
   many(ball, green, trees.length, (o, i) => { const [x, z, k] = trees[i]; o.position.set(x + 0.5 * k, 1.9 * k, z + 0.3 * k); o.scale.setScalar(0.75 * k); }, true);
   many(ball, green, bushes.length, (o, i) => { const [x, z, k] = bushes[i]; o.position.set(x, 0.2, z); o.scale.set(0.6 * k, 0.5 * k, 0.6 * k); o.rotation.y = i; }, true);
+  if (look.snow) { // 잎 위의 눈
+    many(ball, SNOW, trees.length, (o, i) => { const [x, z, k] = trees[i]; o.position.set(x, 2.3 * k + 0.48 * k, z); o.scale.set(k, 0.58 * k, k); });
+    many(ball, SNOW, bushes.length, (o, i) => { const [x, z, k] = bushes[i]; o.position.set(x, 0.2 + 0.21 * k, z); o.scale.set(0.52 * k, 0.25 * k, 0.52 * k); });
+  }
   // 그루터기와 쌓아 둔 통나무
   const wood = color(0x7a5232);
   many(new T.CylinderGeometry(0.2, 0.26, 0.32, 8), wood, stumps.length, (o, i) => { const [x, z] = stumps[i]; o.position.set(x, 0.16, z); o.rotation.y = i; });

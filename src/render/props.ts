@@ -6,6 +6,7 @@ import { homeItems } from '../sim/home';
 import { isShop, type PlaceId } from '../data/places';
 import { center, hour, type Furn, type World } from '../sim/world';
 import type { Models } from './models';
+import { seasonOf, type Season } from '../data/season';
 
 export type Stage = { root: T.Group; key?: string; update(w: World, me: { x: number; z: number } | null, dt: number): void }; // key: 이것이 바뀌면 다시 만든다(내 집)
 // 내 집의 단계와 모양. 바뀌면 방과 바깥 집을 다시 만든다
@@ -30,18 +31,42 @@ export function canvas(w: number, h: number, draw: (g: CanvasRenderingContext2D,
 }
 
 // 나무와 덤불
-export function woods(root: T.Object3D, s: number) {
+// 계절마다 땅과 나무의 색. 마을, 초원, 밭이 쓴다. 여름이 원래 색이다
+// ground: 바탕, hue·sat·light: 풀포기의 색(hue와 light는 시작값, 조금씩 흔든다), leaves: 잎(같은 색을 여러 번 넣으면 그 색이 많다), snow: 잎 위에 눈
+export const SEASON_LOOK: Record<Season, { ground: number; hue: number; sat: number; light: number; leaves: number[]; flowers: boolean; snow: boolean }> = {
+  spring: { ground: 0x93c262, hue: 76, sat: 48, light: 48, leaves: [0x7cb04a, 0x8dc257, 0x6ea442, 0x7cb04a, 0x8dc257, 0xf2b4c8], flowers: true, snow: false },
+  summer: { ground: 0x7da653, hue: 84, sat: 38, light: 42, leaves: [0x4f7f3a, 0x5d8f41, 0x6b9c48, 0x46733a], flowers: true, snow: false },
+  fall: { ground: 0xaea15c, hue: 44, sat: 40, light: 46, leaves: [0xd9822b, 0xc4502e, 0xe2b13c, 0xd9822b, 0x8f8a3a], flowers: false, snow: false },
+  winter: { ground: 0xc6cec4, hue: 110, sat: 8, light: 72, leaves: [0x46664a, 0x52734f, 0x3f5d45], flowers: false, snow: true },
+};
+export const seasonLook = (w: World) => SEASON_LOOK[seasonOf(w.day)];
+export const SNOW = color(0xf4f7fb);
+// 풀밭: 바탕을 칠하고 풀포기 n개를 흩는다
+export function lawn(g: CanvasRenderingContext2D, r: () => number, w: World, n: number): void {
+  const s = seasonLook(w);
+  const [a, b] = [g.canvas.width, g.canvas.height];
+  g.fillStyle = `#${s.ground.toString(16).padStart(6, '0')}`;
+  g.fillRect(0, 0, a, b);
+  for (let i = 0; i < n; i++) { g.fillStyle = `hsl(${s.hue + r() * 22} ${s.sat}% ${s.light + r() * 15}%)`; g.fillRect(r() * a, r() * b, 3, 3 + r() * 6); }
+}
+export function woods(root: T.Object3D, s: number, w: World) {
   const trunk = color(0x6e4a2f);
-  const leaves = [0x4f7f3a, 0x5d8f41, 0x6b9c48].map(color);
+  const look = seasonLook(w);
+  const leaves = look.leaves.map(color);
   const ball = new T.IcosahedronGeometry(1, 1);
   const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const blob = (x: number, y: number, z: number, k: number, squash = 1) => {
-    const b = new T.Mesh(ball, leaves[Math.floor(r() * 3)]);
+    const b = new T.Mesh(ball, leaves[Math.floor(r() * leaves.length)]);
     b.position.set(x, y, z);
     b.scale.set(k, k * squash, k);
     b.rotation.y = r() * 6;
     b.castShadow = true;
     root.add(b);
+    if (!look.snow) return;
+    const c = new T.Mesh(ball, SNOW); // 잎 위의 눈
+    c.position.set(x, y + k * squash * 0.42, z);
+    c.scale.set(k * 0.86, k * squash * 0.5, k * 0.86);
+    root.add(c);
   };
   const tree = (x: number, z: number) => { const k = 0.9 + r() * 0.5; box(0.3, 1.7 * k, 0.3, x, 0.85 * k, z, trunk, root); blob(x, 2.3 * k, z, 1.15 * k); blob(x + 0.5 * k, 1.9 * k, z + 0.3 * k, 0.75 * k); };
   return { r, blob, tree };
