@@ -31,6 +31,7 @@ import './odd'; // 별과 호박을 KINDS에 넣는다
 import { brawl, crew, limit, low, mend } from './fight';
 import { next } from './orders';
 import { asleep, at, beside, find, go, near, seat, step, stop, travel, walkTo } from './act';
+import type { Cell } from './path';
 import { DT, J, jitter, stand, bedIn, bedroom, bond, dawn, fact, has, homeIn, homeOf, houseOf, hour, openShop, living, log, maxHp, me, nameOf, of, pick, pk, rel, rnd, say, setHp, hpOf, maxHpOf, ours, sheet, shut, sizeOf, slot, spawn, stat, type Act, type Foe, type Furn, type Person, type Tone, type World } from './world';
 
 export const HUNGRY = 62; // 이 아래로 내려가면 먹을 생각을 한다
@@ -162,25 +163,53 @@ export function invite(w: World, p: Person): boolean {
 }
 
 // ── 동료 ──
+// 마을에서는 저마다 제 일을 한다. 내가 바깥으로 나서면 마을 어귀에 모이고, 바깥에서는 곁에 붙어 다닌다
 const CLOSE = 3; // 이만큼 떨어지면 곁으로 간다
-// 동료가 따라갈 곳. 내 집에는 안 들어간다
-const camp = (m: Person) => (ours(m.place) ? 'village' : m.place);
-// 배고프거나 졸리면 나를 따라다니기보다 제 일이 먼저다(바깥에서는 참는다). 주점에 닿자마자 되돌아오지 않게 장소보다 먼저 본다
-const needy = (p: Person, to: Person['place']) => !wild(to) && !wild(p.place) && (p.food < 30 || p.sleep < 20);
-// 낮의 동료: 나를 따라 장소를 옮기고 곁에 있는다. 배고프거나 졸리면 제 일을 먼저 한다(초원에서는 참는다)
+const LAG = 4; // 바깥에서 동료가 이만큼 떨어지면 나는 걸음을 멈추고 기다린다
+const WAIT = [8, 30]; // 한 번에 기다리는 끝(실제 초): 걷다가, 문 앞에서
+const SPOTS: Cell[] = [[-1, -1], [-1, 1], [-2, 0], [-2, -2], [-2, 2]]; // 어귀에서 동료가 설 자리(GATE에서)
+// 내가 마을에서 바깥으로 나서는 길인가
+const heading = (m: Person) => !wild(m.place) && m.steps.some((s) => s.k === 'do' && !!s.to && wild(s.to));
+const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+const gate = { x: GATE[0] + 0.5, z: GATE[1] + 0.5 };
+// 내가 기다려 줄 사람: 오늘 빠지지 않았고 다치지 않은 깨어 있는 동료. 함께 싸우기로 한 다른 일행은 제 갈 길을 가니 기다리지 않는다
+const comers = (w: World) => w.people.filter((p) => p.id !== 'me' && !p.hidden && !asleep(p) && hour(w) < bedAt(w, p) && hour(w) >= wakeAt(w, p)
+  && w.party.includes(p.id) && !offToday(w, p.id) && !w.mates[p.id]?.hurt);
+// 낮의 동료: 마을에서는 내가 나설 때만 어귀로 오고, 바깥에서는 나를 따라 장소를 옮기고 곁에 있는다
 function follow(w: World, p: Person): boolean {
   const m = me(w)!;
-  const to = camp(m);
-  if (needy(p, to)) return false;
-  if (p.place !== to) return travel(w, p, to);
-  if (p.place !== m.place) return false; // 내가 집에 있는 동안은 마을에서 제 일을 한다
+  if (!wild(m.place)) return heading(m) && muster(w, p);
+  if (p.place !== m.place) return travel(w, p, m.place);
   if (Math.hypot(p.x - m.x, p.z - m.z) > CLOSE) {
     const path = beside(w, p, m);
     if (path) { p.steps.push({ k: 'walk', path }, { k: 'stay', anim: 'idle', dur: 0.5, face: m }); return true; }
   }
-  if (broach(w, p)) return true; // 오늘 빠지고 싶으면 곁에 와서 말을 꺼낸다
   if (m.on && sit(w, p)) return true; // 내가 앉으면 같이 앉는다
   p.steps.push({ k: 'stay', anim: pick(w, ['idle', 'fold', 'idle'] as const), dur: 1 + rnd(w), face: m });
+  return true;
+}
+// 어귀에 와서 나를 기다린다. 오늘 빠지고 싶으면 거기서 말을 꺼낸다
+function muster(w: World, p: Person): boolean {
+  if (p.place !== 'village') return travel(w, p, 'village');
+  if (dist(p, gate) > 2.5) {
+    const k = Math.max(0, w.party.indexOf(p.id as Npc));
+    if ([...SPOTS.slice(k), ...SPOTS.slice(0, k)].some(([a, b]) => walkTo(w, p, [GATE[0] + a, GATE[1] + b]))) return true;
+  }
+  if (broach(w, p)) return true;
+  p.steps.push({ k: 'stay', anim: pick(w, ['idle', 'fold', 'idle'] as const), dur: 1 + rnd(w), face: me(w)!.place === 'village' ? me(w)! : undefined });
+  return true;
+}
+// 바깥에서 나는 동료가 뒤처지면 걸음을 멈추고, 문은 모두 곁에 모여야 나선다. 너무 오래면 그냥 간다
+function lag(w: World, m: Person): boolean {
+  const s = m.steps[0];
+  if (!s || w.fight || (s.k !== 'walk' && s.k !== 'do')) return false;
+  const door = s.k === 'do' && !!s.to && (wild(m.place) || wild(s.to));
+  if (!door && !(s.k === 'walk' && wild(m.place))) return false;
+  const late = comers(w).find((p) => p.place !== m.place || dist(p, m) > (door ? CLOSE + 0.5 : LAG)); // 곁에 선 동료(CLOSE 안)는 다 온 것이다
+  if (!late) { s.held = 0; return false; }
+  if ((s.held = (s.held ?? 0) + DT) > WAIT[door ? 1 : 0]) return false; // 오래 못 오면 곁에 올 때까지 기다리지 않는다
+  m.anim = 'idle';
+  if (late.place === m.place) m.dir = Math.atan2(late.x - m.x, late.z - m.z);
   return true;
 }
 // 내가 다른 곳으로 가거나 멀어지면 하던 일을 그만두고 따라온다
@@ -190,8 +219,12 @@ function strayed(w: World, p: Person): boolean {
   const h = hour(w);
   if (h >= bedAt(w, p) || h < wakeAt(w, p)) return false; // 잘 때는 따라오지 않고 집에 간다
   if (!s || p.steps.some((x) => x.k === 'do') || (s.k === 'use' && s.eat) || p.bowl) return false;
-  if (p.place !== camp(m)) return !needy(p, camp(m));
-  return p.place === m.place && s.k !== 'walk' && !m.on && Math.hypot(p.x - m.x, p.z - m.z) > CLOSE + 1.5;
+  if (!wild(m.place)) { // 내가 나서면 하던 일을 그만두고 어귀로 온다
+    const end = s.k === 'walk' ? s.path[s.path.length - 1] : null;
+    return heading(m) && !(p.place === 'village' && dist(end ? { x: end[0] + 0.5, z: end[1] + 0.5 } : p, gate) <= 2.5);
+  }
+  if (p.place !== m.place) return true;
+  return s.k !== 'walk' && !m.on && dist(p, m) > CLOSE; // 내가 LAG에서 기다리기 전에 일어선다
 }
 // 바깥에서는 괴물을 찾아가 싸운다. 던전 1층에서는 상자도 찾는다
 // 지치거나, 배가 고프거나, 많이 다쳤거나, 늦었으면 돌아간다. 다 치우면 동료와 함께일 때만 더 깊이 들어간다
@@ -529,7 +562,7 @@ export function tick(w: World): void {
     if (p !== my && w.fight?.side[p.id] && p.place === my?.place) continue; // 싸우는 동료는 brawl이 움직인다
     if (p.id !== 'me' && w.party.includes(p.id) && !offToday(w, p.id) && my && strayed(w, p)) stop(w, p);
     if (!p.steps.length && !(p.id === 'me' && next(w, p))) decide(w, p);
-    step(p, min);
+    if (!(p === my && lag(w, p))) step(p, min);
   }
   arrive(w);
   decideStay(w);

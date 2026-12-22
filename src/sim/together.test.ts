@@ -186,7 +186,7 @@ test('동료 둘과 놔두면 일주일쯤에 3~4레벨이고, 5레벨까지는 
     until(w, 11, 0);
     if (w.lv >= 5) early++;
   }
-  expect(early).toBeLessThanOrEqual(1);
+  expect(early).toBeLessThanOrEqual(2); // 동료가 바깥에서 곁에 붙어 다니게 되어 조금 빨라졌다(열두 판에 0번에서 3번, 2026-12-22)
 }, 120_000);
 
 // ── 작전: 물러날 때, 싸우는 태도, 노릴 상대 ──

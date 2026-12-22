@@ -34,10 +34,10 @@ export type Act = {
 };
 // 걸음은 저장하지 않는다
 export type Step =
-  | { k: 'walk'; path: Cell[]; i?: number }
+  | { k: 'walk'; path: Cell[]; i?: number; held?: number } // held: 동료를 기다린 실제 초(live.ts의 lag)
   | ({ k: 'use'; f: Furn; i: number } & Act)
   | ({ k: 'stay'; face?: { x: number; z: number } } & Act)
-  | { k: 'do'; run(): void }; // 한 번에 끝나는 일
+  | { k: 'do'; run(): void; to?: PlaceId; held?: number }; // 한 번에 끝나는 일. to: 문을 나서 갈 곳
 export type Tone = -1 | 0 | 1;
 export type Later = { t: number; text: string; to?: Id; tone?: Tone; tie?: number }; // 조금 뒤에 할 말(대답). tie: 말할 때 화면에 남길 사이 변화
 // 반응이 터진 뒤 머리 위에 뜨는 것. t: 남은 틱 초, plus: −3~3, bar: 사이의 전과 후(없으면 막대를 안 그린다)
