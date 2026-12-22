@@ -33,7 +33,7 @@ export function createEdit(w: World, view: View, place: Floor, on: { done(): voi
   const done = el('button', { type: 'button', className: 'done', onclick: () => { const no = finish(w, d); if (no) { say = no; draw(); } else on.done(); } });
   const panel = el('section', { className: 'deco pick', 'aria-label': '꾸미기' }, el('div', { className: 'head' }, el('p', {}, title, sub), meter), note, sorts, goods, tools, acts, el('div', { className: 'foot' }, quit, done));
   const pic = (k: ItemId) => el('img', { src: view.thing(k), alt: '' });
-  const swatch = (css: string) => el('span', { className: 'pic', style: `background:${css}` });
+  const swatch = (css: string, locked: boolean) => el('span', { className: 'pic', style: `background:${css}` }, locked ? icon('lock', 28) : null);
 
   const shadow = (f: Furn | null) => { if (!f) return view.ghost(null, true); const [a, b] = size(f); view.ghost({ x: f.x, z: f.z, w: a, d: b }, true); };
   function draw(): void {
@@ -64,7 +64,7 @@ export function createEdit(w: World, view: View, place: Floor, on: { done(): voi
         const tag = use ? '쓰는 중' : p.tier > w.home.tier ? `${TIERS[p.tier - 1].name}부터` : !id || d.was.bag[`${part}:${id}`] ? '가진 것' : `${p.price}닢`;
         const style = STYLES[w.hero?.house ?? 0];
         const css = part === 'wall' ? `#${(('color' in p && p.color) || style.wall).toString(16).padStart(6, '0')}` : `hsl(${('hue' in p && p.hue) || style.floor} 35% ${('light' in p && p.light) || style.light}%)`;
-        return el('button', { type: 'button', 'data-k': `${part}:${id}`, 'aria-pressed': String(use), className: p.tier > w.home.tier ? 'locked' : '', onclick: () => { say = paint(w, d, part, id) ?? ''; draw(); } }, swatch(css), el('b', {}, p.name), el('small', {}, tag, p.pretty ? el('em', {}, `아늑함 +${p.pretty}`) : null));
+        return el('button', { type: 'button', 'data-k': `${part}:${id}`, 'aria-pressed': String(use), className: p.tier > w.home.tier ? 'locked' : '', onclick: () => { say = paint(w, d, part, id) ?? ''; draw(); } }, swatch(css, p.tier > w.home.tier), el('b', {}, p.name), el('small', {}, tag, p.pretty ? el('em', {}, `아늑함 +${p.pretty}`) : null));
       }));
     } else {
       refill(goods, ...(Object.keys(ITEMS) as ItemId[]).filter((k) => ITEMS[k].sort === tab && (!(ITEMS[k] as Item).gift || !!w.home.bag[k])).map((k) => el('button', { // 받은 것은 창고에 있을 때만
