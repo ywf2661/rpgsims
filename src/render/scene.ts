@@ -22,6 +22,7 @@ import { ITEMS, type ItemId } from '../data/decor';
 import { buildRoom } from './room';
 import { buildVillage } from './village';
 import { wideKey } from './wilds';
+import { seasonOf } from '../data/season';
 
 const CAM = new T.Vector3(16, 16.8, 16);
 const ONCE = new Set(['pick', 'hit']); // 한 번만 하는 동작
@@ -77,7 +78,7 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
   let dims: Dims = [1, 1]; // 지금 장소의 쓰는 크기(그릴 때마다 sizeOf로)
   function enter(to: PlaceId, w: World): void {
     if (place) stages[place]!.root.visible = false;
-    const s = (stages[to] ??= to === 'village' ? buildVillage(m, w) : to === 'meadow' ? buildMeadow(m) : to === 'farm' ? buildField(m, w) : isCave(to) ? buildCave(m, w, to) : buildRoom(m, w, to));
+    const s = (stages[to] ??= to === 'village' ? buildVillage(m, w) : to === 'meadow' ? buildMeadow(m, w) : to === 'farm' ? buildField(m, w) : isCave(to) ? buildCave(m, w, to) : buildRoom(m, w, to));
     for (const [id, o] of mobs) scrap(id, o); // 다른 곳의 괴물
     s.root.visible = true;
     sc.add(s.root);
@@ -514,8 +515,8 @@ export function createView(canvas: HTMLCanvasElement, says: HTMLElement, m: Mode
     draw(w: World, dt: number, run: boolean): void {
       const my = me(w) ?? null;
       const to = my?.place ?? 'village';
-      const key = to === 'home' || to === 'upstairs' ? homeKey(w) : to === 'village' ? wideKey(w) : isCave(to) ? floorKey(w, to) : undefined;
-      if (key !== undefined && stages[to] && stages[to].key !== key) { // 집을 늘렸거나 모양을 바꿨다. 마을은 숲을 걷어 냈다. 던전은 층이 바뀌었다
+      const key = to === 'home' || to === 'upstairs' ? homeKey(w) : to === 'village' ? `${wideKey(w)}:${seasonOf(w.day)}` : to === 'meadow' || to === 'farm' ? seasonOf(w.day) : isCave(to) ? floorKey(w, to) : undefined;
+      if (key !== undefined && stages[to] && stages[to].key !== key) { // 집을 늘렸거나 모양을 바꿨다. 마을은 숲을 걷어 냈다. 계절이 바뀌었다. 던전은 층이 바뀌었다
         sc.remove(stages[to].root); // ponytail: 가구 모델과 함께 쓰는 재질이라 dispose하지 않는다. 늘리기는 판에 두 번뿐
         delete stages[to];
         if (place === to) place = null;

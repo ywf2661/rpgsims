@@ -33,6 +33,7 @@ function at(h: number, seed = 1): World {
   const w = createWorld(seed, { ...DRAFT, name: '나린', traits: ['brave', 'kind'] });
   Object.assign(w, { day: 3, t: 2 * 1440 + h * 60 });
   for (const p of w.people) Object.assign(p, { place: 'village', food: 90, sleep: 90 });
+  for (const p of w.people) w.days[`said:${p.id}:spring`] = 3; // 계절 말은 계절 내내 맞으니 오늘은 한 것으로 친다(season.test.ts에서 본다)
   return w;
 }
 const who = (w: World, id: Npc | 'me') => w.people.find((p) => p.id === id)!;

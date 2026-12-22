@@ -1,4 +1,5 @@
 // 사는 화면: 누르면 하고, 놔두면 산다
+import { SEASON, seasonOf } from '../data/season';
 import { CROPS } from '../data/crops';
 import { FOES } from '../data/foes';
 import { CAST, type Npc } from '../data/folk';
@@ -368,7 +369,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
   }
   function draw(): void {
     drawAims();
-    const at = `${w.day}일째 ${clock(w)}`;
+    const at = `${SEASON[seasonOf(w.day)].name} ${w.day}일째 ${clock(w)}`;
     if (changed('time', at)) time.textContent = at;
     const hp = w.hurt ? '다쳐서 쉬는 중' : wild(my.place) || w.hp < maxHp(w) ? `체력 ${Math.ceil(w.hp)}/${maxHp(w)}` : '';
     if (changed('gold', w.gold + hp)) gold.textContent = `은화 ${w.gold}닢${hp && ` · ${hp}`}`;

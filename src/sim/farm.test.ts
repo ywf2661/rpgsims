@@ -54,6 +54,7 @@ const menu = (w: World, i = 0) => choices(w, { f: plot(w, i) }).map((c) => [c.te
 
 test('당근을 심으면 10닢이 들고, 이틀 뒤 거두면 다시 심을 때는 공짜다', () => {
   const w = fresh();
+  Object.assign(w, { t: 7 * DAY + 600, day: 8 }); // 여름: 당근이 제철이 아니다(season.test.ts)
   stand(w, 'farm');
   expect(menu(w)).toEqual([['당근 심기 · 10닢', null], ['밀 심기 · 15닢', null], ['호박 심기 · 30닢', null]]);
   expect(work(w, { k: 'farm', f: plot(w).id, d: 'carrot' })).toBeNull();

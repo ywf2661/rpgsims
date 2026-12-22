@@ -2,6 +2,8 @@
 import { VOICE, type Npc } from '../data/folk';
 import { TRAITS, type Trait } from '../data/hero';
 import { isHouse, wild } from '../data/places';
+import { SEASONS, seasonOf, type Season } from '../data/season';
+import { hash } from './floor';
 import { FRIEND_REPLY, SAD_SCENES, SCENE, SCENES, TRAIT_SCENE, type Scene } from '../data/scenes';
 import { hint } from './depart';
 import { EVK } from './event';
@@ -23,6 +25,7 @@ export const leftLately = (w: World): Npc | undefined => (Object.keys(w.gone) as
 // p가 q에게 말할 때 맞는 상황(드문 것부터)
 export function scenes(w: World, p: Person, q: Person): Scene[] {
   const h = hour(w);
+  const season = seasonOf(w.day);
   const ok: Record<Scene, boolean> = {
     friend: q.id === 'me' && today(w, `friend:${p.id}`),
     delve: today(w, `delve:${p.id}`),
@@ -35,6 +38,7 @@ export function scenes(w: World, p: Person, q: Person): Scene[] {
     guest: isHouse(p.place) && houseOf(w, p.id) !== p.place,
     field: p.place === 'farm', meal: p.place === 'tavern' || p.place === openShop(w, 'bakery'), out: wild(p.place),
     morning: h < 10, dusk: h >= 17 && h < 20, late: h >= 21,
+    spring: season === 'spring', summer: season === 'summer', fall: season === 'fall', winter: season === 'winter',
     hungry: p.food < HUNGRY, sleepy: p.sleep < TIRED,
   };
   return SCENES.filter((s) => ok[s]);
@@ -45,7 +49,7 @@ export function scene(w: World, p: Person, q: Person): { text: string; tone: 0 |
   // 떠날 낌새가 있으면 그 말을 하루 한 번 먼저 한다
   if (w.leave[p.id as Npc] && !today(w, `said:${p.id}:leaving`)) { fact(w, `said:${p.id}:leaving`); return { text: hint(w, p.id as Npc), tone: 0, reply: '' }; }
   // 흔한 상황은 하루 한 번만 굴린다. 안 나와도 그날은 한 것으로 친다
-  const s = scenes(w, p, q).find((s) => { const k = `said:${p.id}:${s}`; if (today(w, k)) return false; if (SCENES.indexOf(s) < RARE) return true; fact(w, k); return rnd(w) < COMMON; });
+  const s = scenes(w, p, q).find((s) => { const k = `said:${p.id}:${s}`; if (today(w, k)) return false; if (SCENES.indexOf(s) < RARE) return true; fact(w, k); return (SEASONS.includes(s as Season) ? hash(w.root, w.day, p.id, s) / 2 ** 32 : rnd(w)) < COMMON; }); // 계절은 맨 끝에 hash로 굴린다. 새로 rnd를 부르면 뒤의 모든 우연이 밀린다
   if (!s) return null;
   fact(w, `said:${p.id}:${s}`);
   const v = VOICE[p.id as Npc];

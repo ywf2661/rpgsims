@@ -7,7 +7,8 @@ import { PUMP_AT } from '../sim/odd';
 import { center, type Furn, type World } from '../sim/world';
 import type { Models } from './models';
 import { pad } from './meadow';
-import { box, canvas, color, woods, type Stage } from './props';
+import { box, canvas, color, lawn, seasonLook, woods, type Stage } from './props';
+import { seasonOf } from '../data/season';
 
 const { w: W, h: H } = PLACES.farm;
 const PX = 32;
@@ -16,7 +17,6 @@ const STEPS = 5; // 싹에서 다 자랄 때까지 달라지는 모습의 수
 
 const soil = color(0x6b4630);
 const ridge = color(0x7d5339);
-const rough = color(0x7f9a4c);
 const leaf = color(0x4f9a3d);
 const orange = color(0xf08a2c);
 const green = color(0x8fb84a);
@@ -31,10 +31,10 @@ const stalk = new T.BoxGeometry(0.05, 1, 0.05);
 export function buildField(m: Models, w: World): Stage {
   const root = new T.Group();
   const timber = color(0x5d3a26);
+  const rough = color(seasonLook(w).ground); // 안 일군 땅
+  rough.color.multiplyScalar(0.88);
   const ground = canvas(W * PX, H * PX, (g, r) => {
-    g.fillStyle = '#83ad55';
-    g.fillRect(0, 0, W * PX, H * PX);
-    for (let i = 0; i < 1500; i++) { g.fillStyle = `hsl(${82 + r() * 22} 40% ${42 + r() * 15}%)`; g.fillRect(r() * W * PX, r() * H * PX, 3, 3 + r() * 6); }
+    lawn(g, r, w, 1500);
     g.lineCap = g.lineJoin = 'round';
     for (const [c, d] of [['#b09160', 1.7], ['#c9a876', 1.4]] as const) {
       g.strokeStyle = c;
@@ -43,7 +43,7 @@ export function buildField(m: Models, w: World): Stage {
       [[W + 1, 6.5], [14.5, 6.7], [12, 7.9], [3, 7.9]].forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](x * PX, z * PX));
       g.stroke();
     }
-    for (let i = 0; i < 60; i++) { g.fillStyle = ['#fff3b0', '#f7b7c5', '#ffffff'][Math.floor(r() * 3)]; g.fillRect(r() * W * PX, (9 + r() * 3) * PX, 4, 4); }
+    if (seasonLook(w).flowers) for (let i = 0; i < 60; i++) { g.fillStyle = ['#fff3b0', '#f7b7c5', '#ffffff'][Math.floor(r() * 3)]; g.fillRect(r() * W * PX, (9 + r() * 3) * PX, 4, 4); }
   });
   const flat = (a: number, b: number, y: number, mat: T.Material) => {
     const f = new T.Mesh(new T.PlaneGeometry(a, b), mat);
@@ -53,8 +53,8 @@ export function buildField(m: Models, w: World): Stage {
     root.add(f);
   };
   flat(W, H, 0, new T.MeshLambertMaterial({ map: ground }));
-  flat(W + PAD * 2, H + PAD * 2, -0.03, color(0x83ad55));
-  const { r, blob, tree } = woods(root, 17);
+  flat(W + PAD * 2, H + PAD * 2, -0.03, color(seasonLook(w).ground));
+  const { r, blob, tree } = woods(root, 17, w);
   for (let i = -3; i < W + 8; i += 2.2) { tree(i + r(), -1.8 - r()); tree(i + r() * 2, -4.6 - r() * 2); }
   for (let i = 1; i < H + 8; i += 2.2) { tree(-2 - r(), i + r()); tree(-4.8 - r() * 2, i + r() * 2); }
   for (let i = 0; i < W; i += 1.8) blob(i + r(), 0.2, H + 0.6 + r() * 0.5, 0.45 + r() * 0.25, 0.8);
@@ -90,6 +90,7 @@ export function buildField(m: Models, w: World): Stage {
   root.add(hut);
   return {
     root,
+    key: seasonOf(w.day),
     update(w) {
       hut.visible = w.ev.pump !== undefined;
       plots.forEach((p, i) => {

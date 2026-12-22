@@ -7,6 +7,7 @@ import { isShop } from '../data/places';
 import { marked, pal } from './event';
 import { mark } from './react';
 import { SLIME } from '../data/events';
+import { SEASON, seasonOf } from '../data/season';
 import { J, bond, has, hour, log, nameOf, openShop, pick, rnd, type Act, type Furn, type Person, type World } from './world';
 
 export type Bed = { crop: Crop | Odd | null; ripe: number; seed: Crop | null }; // ripe: 다 자라는 때(t), seed: 씨를 남긴 작물(다시 심을 때 공짜)
@@ -25,8 +26,11 @@ export const ready = (w: World, b: Bed) => !!b.crop && w.t >= b.ripe;
 // 그 일에 드는 은화
 export const cost = (w: World, f: Furn, d: Chore): number =>
   d === 'dig' ? DIG[w.farm.beds.filter(Boolean).length] : d === 'reap' || d === 'again' || d === 'odd' || bedOf(w, f)?.seed === d ? 0 : CROPS[d].seed;
-// 자라는 날. 동업하는 동안은 하루 일찍(하루 아래로는 안 줄어든다)
-const grow = (w: World, days: number) => Math.max(1, days - (pal(w) ? 1 : 0)) * 1440;
+// 제철 작물. 겨울이면 null
+export const inSeason = (w: World) => SEASON[seasonOf(w.day)].crop;
+const winter = (w: World) => seasonOf(w.day) === 'winter';
+// 자라는 날. 동업하는 동안과 제철이면 하루씩 일찍(하루 아래로는 안 줄어든다)
+const grow = (w: World, days: number, c?: Crop) => Math.max(1, days - (pal(w) ? 1 : 0) - (c && c === inSeason(w) ? 1 : 0)) * 1440;
 const DAYS = ['', '', '이틀', '사흘', '나흘', '닷새', '엿새'];
 function left(w: World, b: Bed): string {
   const n = Math.floor(b.ripe / 1440) - Math.floor(w.t / 1440);
@@ -36,8 +40,9 @@ function left(w: World, b: Bed): string {
 export function choreWhy(w: World, f: Furn, d: Chore): string | null {
   const b = bedOf(w, f);
   if (d === 'dig' ? b : !b) return d === 'dig' ? '벌써 일군 밭이에요.' : '아직 안 일군 땅이에요.';
-  if (b && (d === 'reap' || d === 'again')) return !b.crop ? '거둘 것이 없어요.' : d === 'again' && isOdd(b.crop) ? '다시 심을 수 없어요.' : ready(w, b) ? null : left(w, b);
+  if (b && (d === 'reap' || d === 'again')) return !b.crop ? '거둘 것이 없어요.' : d === 'again' && isOdd(b.crop) ? '다시 심을 수 없어요.' : !ready(w, b) ? left(w, b) : d === 'again' && winter(w) ? '겨울에는 밭을 쉬어요.' : null;
   if (b?.crop) return '벌써 무언가 자라고 있어요.';
+  if (d !== 'dig' && winter(w)) return '겨울에는 밭을 쉬어요.';
   if (d === 'odd' && !w.farm.odd) return '수상한 씨앗이 없어요.';
   if (marked(w, 'dug', (m) => m.bed === index(w, f))) return SLIME.dug;
   return w.gold < cost(w, f, d) ? '은화가 모자라요.' : null;
@@ -55,7 +60,7 @@ export function chore(w: World, p: Person, f: Furn, d: Chore): boolean {
       return log(w, '새 밭을 한 뙈기 일궜다.', ['me'], 1);
     }
     const b = bedOf(w, f)!;
-    const sow = (c: Crop) => Object.assign(b, { crop: c, seed: c, ripe: w.t + grow(w, CROPS[c].days) });
+    const sow = (c: Crop) => Object.assign(b, { crop: c, seed: c, ripe: w.t + grow(w, CROPS[c].days, c) });
     if (d === 'odd') {
       Object.assign(b, { crop: w.farm.odd, seed: null, ripe: w.t + grow(w, ODD_DAYS) });
       delete w.farm.odd;
@@ -122,7 +127,7 @@ export function chores(w: World): [Furn, Chore][] {
   return w.furn.flatMap((f): [Furn, Chore][] => {
     const b = f.kind === 'plot' && bedOf(w, f);
     if (!b) return [];
-    if (b.crop) return ready(w, b) && b.crop !== 'glow' ? [[f, isOdd(b.crop) ? 'reap' : 'again']] : [];
+    if (b.crop) return ready(w, b) && b.crop !== 'glow' ? [[f, choreWhy(w, f, 'again') ? 'reap' : 'again']] : [];
     return b.seed && !choreWhy(w, f, b.seed) ? [[f, b.seed]] : [];
   });
 }

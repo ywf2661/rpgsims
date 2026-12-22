@@ -20,6 +20,7 @@ import { tend } from './farm';
 import { stock } from './kit';
 import { broach, excuse, offToday } from './errand';
 import { daily, growTown, toil } from './town';
+import { SEASON, seasonOf } from '../data/season';
 import { comeBack, decideStay, depart, muse, tale, walkOut } from './depart';
 import { growNests, nestWants } from './nest';
 import { bloom, host, roam } from './guests';
@@ -531,7 +532,7 @@ export function tick(w: World): void {
   w.t += min;
   for (const p of w.people) if (p.id !== 'me' && !p.hidden && was < wakeAt(w, p) && hour(w) >= wakeAt(w, p)) { hope(w, p.id); excuse(w, p.id); } // 밤새 집에 못 들어간 사람도 아침 일을 한다(집에서 나올 때와 같다)
   const day = Math.floor(w.t / 1440) + 1;
-  if (day > w.day) { w.day = day; w.spent = 0; for (const p of w.people) p.jobs = 0; daily(w); }
+  if (day > w.day) { w.day = day; w.spent = 0; for (const p of w.people) p.jobs = 0; daily(w); if (day % 7 === 1) log(w, `${J(SEASON[seasonOf(day)].name, '이', '가')} 왔다.`, ['me']); }
   const my = me(w);
   if (my && !wild(my.place) && dawn(w) !== w.dawn) { // 바깥에 있는 동안은 되살아나지 않고 던전 층도 그대로다
     w.dawn = dawn(w); w.slain = []; spawn(w);

@@ -2,8 +2,8 @@
 import type { Voice } from './folk';
 import type { Trait } from './hero';
 
-// 드문 것부터: 사람 > 마을 > 곳 > 때 > 몸. 이 차례로 먼저 고른다. 곳부터는 가끔만 한다(scene.ts의 COMMON)
-export const SCENES = ['friend', 'delve', 'back', 'left', 'hurt', 'dry', 'slime', 'fire', 'theft', 'fixed', 'built', 'grew', 'wide', 'came', 'moved', 'guest', 'field', 'meal', 'out', 'morning', 'dusk', 'late', 'hungry', 'sleepy'] as const;
+// 드문 것부터: 사람 > 마을 > 곳 > 때 > 몸 > 계절. 이 차례로 먼저 고른다. 곳부터는 가끔만 한다(scene.ts의 COMMON)
+export const SCENES = ['friend', 'delve', 'back', 'left', 'hurt', 'dry', 'slime', 'fire', 'theft', 'fixed', 'built', 'grew', 'wide', 'came', 'moved', 'guest', 'field', 'meal', 'out', 'morning', 'dusk', 'late', 'hungry', 'sleepy', 'spring', 'summer', 'fall', 'winter'] as const;
 export type Scene = (typeof SCENES)[number];
 // 궂은 일: 듣는 사람이 안타까워한다
 export const SAD_SCENES: Scene[] = ['hurt', 'dry', 'slime', 'fire', 'theft'];
@@ -39,6 +39,11 @@ export const SCENE: Record<Scene, Record<Voice, string[]>> = {
   morning: { ban: ['아침 공기 상쾌하다', '아침엔 몸이 무겁네'], yo: ['아침 햇살이 좋네요', '아침엔 이슬이 많아요'], old: ['아침잠이 없어졌다네', '새벽에 눈이 떠졌다네'] },
   dusk: { ban: ['벌써 해가 지네', '하루가 금방 갔어'], yo: ['하늘이 붉게 물들었어요', '하루가 금세 갔네요'], old: ['해가 뉘엿뉘엿 지는구먼', '저녁 바람이 서늘하네'] },
   late: { ban: ['벌써 밤이 깊었네', '슬슬 자러 가야겠다'], yo: ['밤이 꽤 깊었네요', '별이 많이 떴어요'], old: ['밤이슬이 차구먼', '이 늙은이는 잘 시간이네'] },
+  // 계절. 그 계절 내내
+  spring: { ban: ['꽃이 많이 폈네', '봄바람이 좋다'], yo: ['꽃이 활짝 폈어요', '봄볕이 따뜻해요'], old: ['봄이 왔구먼', '꽃 냄새가 좋구먼'] },
+  summer: { ban: ['덥다 더워', '그늘이 최고야'], yo: ['날이 많이 덥네요', '시원한 게 먹고 싶어요'], old: ['더위에 지치는구먼', '여름 해가 길구먼'] },
+  fall: { ban: ['바람이 선선하네', '단풍이 예쁘게 들었어'], yo: ['단풍이 곱게 들었어요', '하늘이 참 높아요'], old: ['가을 하늘이 높구먼', '낙엽 밟는 소리가 좋네'] },
+  winter: { ban: ['손이 꽁꽁 얼었어', '눈싸움하고 싶다'], yo: ['손끝이 시려요', '따뜻한 차가 좋아요'], old: ['뼛속까지 시리구먼', '겨울밤은 길다네'] },
   hungry: { ban: ['배에서 꼬르륵 소리 나', '뭐 좀 먹어야겠다'], yo: ['배가 좀 고프네요', '뭘 좀 먹어야겠어요'], old: ['출출하구먼', '뱃속이 허전하다네'] },
   sleepy: { ban: ['하암, 졸리다', '눈꺼풀이 무거워'], yo: ['하암, 좀 졸리네요', '눈이 자꾸 감겨요'], old: ['하암, 눈이 감기는구먼', '꾸벅꾸벅 졸리는구먼'] },
 };
