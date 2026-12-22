@@ -179,7 +179,8 @@ function idle(w: World, to: number): string[] {
 test('놔두면 하루에 1.5~4개를 이룬다. 손으로만 바람은 놔둬서 이뤄지지 않는다', () => {
   const won: string[] = [];
   for (let seed = 1; seed <= 10; seed++) won.push(...idle(world(seed, seed % 2 ? ['brave', 'easy'] : ['kind', 'talky'], seed % 3 ? 'master' : 'trader', 2), 9));
-  expect(won.filter((k) => AIMS[k.split(':')[0] as AimK].hand)).toEqual([]);
+  // 2층 주인은 놔두면 좇지 않지만, 동료와 붙어 다니는 일행이 스스로 던전에 내려가 잡으면 이뤄진다
+  expect(won.filter((k) => AIMS[k.split(':')[0] as AimK].hand && !k.startsWith('boss'))).toEqual([]);
   expect(won.length / 70).toBeGreaterThanOrEqual(1.5);
   expect(won.length / 70).toBeLessThanOrEqual(4);
   expect(won.reduce((n, k) => n + PAY[AIMS[k.split(':')[0] as AimK].size], 0) / 70).toBeLessThanOrEqual(40); // 놔두면 하루 30~40닢쯤까지
