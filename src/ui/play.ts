@@ -29,12 +29,13 @@ import { atlas, cancel, choices, nameOfOrder, order, walkHere, type Target } fro
 import { J, clock, level, living, me, nameOf, ours, placeName, rel, sheet, stat, wornOf, type World } from '../sim/world';
 import { el, refill, tabs } from './el';
 import { createEdit } from './edit';
+import { icon } from './icons';
 import { planBox } from './plan';
 import type { Floor } from '../sim/home';
 
 const LOW = 25;
 const COMPLAINT: Record<Need, string> = { food: '배가 고파요', sleep: '졸려요', social: '외로워요' };
-const SPEEDS = [['멈춤', 0], ['보통', 1.5], ['빨리', 3]] as const; // 보통은 실제 1초에 4분 반이 흐른다
+const SPEEDS = [['멈춤', 0, 'pause'], ['보통', 1.5, 'play'], ['빨리', 3, 'fast']] as const; // 보통은 실제 1초에 4분 반이 흐른다
 const GEAR = ['기본', '새것', '최고급'];
 // 남은 칸에 따라 닳은 정도
 const tired = (left: number) => (left >= WEAR ? '' : left >= 3 ? '(조금 닳음)' : left >= 1 ? '(많이 닳음)' : '(다 닳음)');
@@ -55,7 +56,9 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
   // ── 위 ──
   const time = el('b');
   const gold = el('span');
-  const lows = el('div', { className: 'lows' });
+  const stop = el('span', { className: 'stopped', role: 'status', hidden: true }, icon('pause', 16), el('span'));
+  const needs = el('div', { className: 'needs' });
+  const lows = el('div', { className: 'lows' }, stop, needs);
   const town = el('span', { className: 'town' });
   const fill = el('i');
   const top = el('header', {}, el('button', { type: 'button', className: 'now', 'aria-label': '마을 살림 보기', onclick: () => ledger() }, time, gold, town, el('span', { className: 'fund' }, fill)), el('button', { type: 'button', onclick: () => { close(); save(); onMenu(); } }, '메뉴'));
@@ -68,7 +71,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
   const decorate = el('button', { type: 'button', className: 'decorate', hidden: true, onclick: () => deco() }, '꾸미기');
   let tab: Tab | null = 'log';
   const bar = tabs<Tab>({ map: '지도', log: '일지', info: '내 정보' }, (k) => { tab = tab === k ? null : k; show(); }); // 한 번 더 누르면 접힌다
-  const gears = SPEEDS.map(([name, s]) => el('button', { type: 'button', onclick: () => { speed = s; show(); } }, name));
+  const gears = SPEEDS.map(([name, s, i]) => el('button', { type: 'button', className: 'ic', 'aria-label': name, title: name, onclick: () => { speed = s; show(); } }, icon(i)));
   const journal = el('ul', { className: 'journal' });
   const map = el('ul', { className: 'atlas' });
   const bars = keys(NEEDS).map((n) => ({ n, bar: el('meter', { min: 0, max: 100, low: LOW, high: LOW, optimum: 100, 'aria-label': NEEDS[n] }) }));
@@ -338,7 +341,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
       if (changed('guard', t)) { shield.textContent = t; shield.disabled = cool > 0; }
     }
     const low = keys(NEEDS).filter((n) => my[n] < LOW).map((n) => COMPLAINT[n]);
-    if (changed('low', low.join())) lows.replaceChildren(...low.map((t) => el('span', {}, t)));
+    if (changed('low', low.join())) needs.replaceChildren(...low.map((t) => el('span', {}, t)));
     drawQueue();
     decorate.hidden = !ours(my.place) || !!w.fight || !!edit;
     const last = w.log[0]; // 새 것이 앞에 있다
@@ -417,6 +420,9 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
       if (w.note) { tell(w.note); w.note = ''; }
       if (my.place !== place) { place = my.place; if (place === 'meadow' && w.lv === 1 && !w.xp) tell('놔두면 알아서 괴물을 찾아 싸워요. 괴물을 누르면 그 녀석부터 쳐요.'); else if (place === 'cave1' && !w.party.length) tell('던전의 괴물은 강해요. 동료와 함께 오면 든든해요.'); canvas.animate([{ opacity: 0 }, { opacity: 1 }], 350); save(); }
       if (morning(w) !== day) { day = morning(w); save(); }
+      // 시간이 멈췄으면 왜 멈췄는지 보인다
+      const why = run ? '' : edit ? '꾸미는 동안 시간이 멈춰요' : menu || held ? '창을 닫으면 시간이 다시 흘러요' : '시간이 멈춰 있어요';
+      if (changed('stop', why)) { stop.hidden = !why; stop.lastChild!.textContent = why; }
       view.draw(w, dt, run);
       back.hidden = !view.away();
       draw();
