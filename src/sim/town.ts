@@ -1,4 +1,5 @@
 // 마을 살림: 곳간에 모인 것이 쌓이면 마을이 커지고, 새 건물을 골라 짓는다. 단계는 내려가지 않는다
+import { did } from './aim';
 import { CROPS } from '../data/crops';
 import { CAST, COMERS, FOLK, POST, type Npc } from '../data/folk';
 import { HOPE, RAISE } from '../data/lines';
@@ -72,6 +73,7 @@ export function give(w: World, p: Person, what: Gift): boolean {
   return !!s && go(w, p, ...s, { anim: 'use', dur: 2, done() {
     const no = giveWhy(w, what);
     if (no) { w.note = no; return; }
+    did(w, 'give');
     if (what === 'crop') {
       const n = cropGood(w);
       log(w, `곳간에 ${J(list(w), '을', '를')} 보탰다.`, ['me'], 1);
@@ -222,6 +224,7 @@ export function help(w: World, p: Person, f: Furn): boolean {
     b.at -= HELP;
     p.sleep = Math.max(0, p.sleep - 3);
     log(w, `${SHOP[b.k].name} 짓는 일을 거들었다.`, ['me'], 1);
+    did(w, 'help');
   } });
 }
 

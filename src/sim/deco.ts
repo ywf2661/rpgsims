@@ -1,5 +1,6 @@
 // 내 집 꾸미기: 놓을 수 있는지, 더하기·옮기기·돌리기·치우기, 벽지와 바닥재, 초안. 물건 표는 decor.ts
 // 꾸미는 동안 w.furn을 바로 고치고, 연 때의 모습(was)으로 되돌릴 수 있게 들고 있다
+import { did } from './aim';
 import { COZY, FLOORS, ITEMS, TIERS, WALLS, flat, type Item, type ItemId } from '../data/decor';
 import { KINDS } from '../data/furniture';
 import { PLACES } from '../data/places';
@@ -147,6 +148,7 @@ export function finish(w: World, d: Draft): string | null {
   const n = cost(w, d);
   if (w.gold < n) return '은화가 모자라요.';
   w.gold -= n;
+  if (n > 0) did(w, 'item');
   for (const part of ['wall', 'floor'] as const) if (w.home[part]) w.home.bag[`${part}:${w.home[part]}`] = 1;
   if (JSON.stringify(homeItems(w)) !== JSON.stringify(d.was.items) || w.home.wall !== d.was.wall || w.home.floor !== d.was.floor) log(w, '집을 꾸몄다.', ['me'], 1);
   return null;

@@ -25,6 +25,8 @@ import { mind } from '../sim/wish';
 import { mood } from '../sim/react';
 import { newly } from '../sim/comer';
 import { far } from '../sim/depart';
+import { AIMS, EMPTY, ICON, PAY } from '../data/aims';
+import { aimWhy, cellText, drop as fold, leftOf, pursue, wantText } from '../sim/aim';
 import { atlas, cancel, choices, nameOfOrder, order, walkHere, type Target } from '../sim/orders';
 import { J, clock, level, living, me, nameOf, ours, placeName, rel, sheet, stat, wornOf, type World } from '../sim/world';
 import { el, refill, tabs } from './el';
@@ -64,6 +66,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
   const top = el('header', {}, el('button', { type: 'button', className: 'now', 'aria-label': '마을 살림 보기', onclick: () => ledger() }, time, gold, town, el('span', { className: 'fund' }, fill)), el('button', { type: 'button', onclick: () => { close(); save(); onMenu(); } }, '메뉴'));
   // ── 아래 ──
   const queue = el('div', { className: 'queue' });
+  const aims = el('div', { className: 'aims', role: 'group', 'aria-label': '나의 작은 바람' });
   const toast = el('p', { className: 'toast', role: 'status', hidden: true });
   const shield = el('button', { type: 'button', onclick: () => { guard(w); draw(); } }, '지키기');
   const bottle = el('button', { type: 'button', onclick: () => { drink(w); draw(); } });
@@ -108,7 +111,7 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     el('button', { type: 'button', 'aria-label': '가까이 보기', onclick: () => view.zoom(1.3) }, '+'),
     el('button', { type: 'button', 'aria-label': '멀리 보기', onclick: () => view.zoom(1 / 1.3) }, '−'), back);
   view.home();
-  const box = el('div', { className: 'play' }, top, lows, eye, el('div', { className: 'low' }, toast, duel, queue, decorate), sheetBox);
+  const box = el('div', { className: 'play' }, top, lows, eye, el('div', { className: 'low' }, toast, duel, queue, decorate, aims), sheetBox);
 
   function show(): void {
     bar.show(tab as Tab);
@@ -164,6 +167,23 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     root.append(menu);
     list.style.left = `${Math.max(8, Math.min(innerWidth - list.offsetWidth - 8, x + 10))}px`;
     list.style.top = `${Math.max(8, Math.min(innerHeight - list.offsetHeight - 8, y - list.offsetHeight / 2))}px`;
+    list.querySelector('button')?.focus({ preventScroll: true });
+  }
+  // 바람 칸을 누르면: 무엇을 바라는지, 하러 가기, 접기. 열려 있는 동안 시간이 멈춘다(menu)
+  function wish(i: number, at: HTMLElement): void {
+    const a = w.aims.cells[i];
+    if (!a) return;
+    const no = aimWhy(w, a);
+    const list = el('div', { className: 'menu', role: 'menu' }, el('p', {}, el('b', {}, wantText(a))), el('p', { className: 'mind' }, el('small', {}, `이루면 은화 ${PAY[AIMS[a.k].size]}닢 · ${leftOf(w, a)}`)),
+      el('button', { type: 'button', role: 'menuitem', disabled: !!no, onclick: () => { close(); give(pursue(w, i)); } }, '하러 가기', no ? el('small', {}, no) : null),
+      el('button', { type: 'button', role: 'menuitem', onclick: () => { close(); folded = i; fold(w, i); save(); draw(); } }, '바람 접기'));
+    close();
+    menu = el('div', { className: 'veil' }, list);
+    menu.onpointerdown = (e) => { if (e.target === menu) { e.preventDefault(); close(); } };
+    root.append(menu);
+    const r = at.getBoundingClientRect();
+    list.style.left = `${Math.max(8, Math.min(innerWidth - list.offsetWidth - 8, r.left))}px`;
+    list.style.top = `${Math.max(8, r.top - list.offsetHeight - 8)}px`;
     list.querySelector('button')?.focus({ preventScroll: true });
   }
   // 던전 준비. 시장에서 사고, 지도에서 열었으면 그다음 던전으로 간다
@@ -325,7 +345,29 @@ export function createPlay(root: HTMLElement, w: World, view: View, saves: Saves
     const names = w.orders.map((o) => nameOfOrder(w, o));
     if (changed('queue', names.join('|'))) refill(queue, ...names.map((n, i) => el('button', { type: 'button', 'data-k': `q${i}`, 'aria-label': `${n} 취소`, onclick: () => { cancel(w, i); drawQueue(); } }, `${n} ✕`)));
   }
+  // 바람 줄. 이룬 칸은 2초 동안 ✓를 보이고 비운다
+  let had: string[] = [];
+  let folded = -1; // 방금 내가 접은 칸
+  const shown: number[] = [0, 0, 0]; // 칸마다 ✓를 거두는 때
+  function drawAims(): void {
+    const now = performance.now();
+    const keyOf = (i: number) => { const a = w.aims.cells[i]; return a ? `${a.k}:${a.to ?? ''}:${a.day}` : ''; };
+    const keys3 = w.aims.cells.map((_, i) => keyOf(i));
+    keys3.forEach((k, i) => { if (had[i] && !k && i !== folded) shown[i] = now + 2000; });
+    had = keys3;
+    folded = -1;
+    const v = JSON.stringify([keys3, w.day, shown.map((t) => t > now)]);
+    if (!changed('aims', v)) return;
+    if (shown.some((t) => t > now)) setTimeout(() => draw(), 2100);
+    if (!keys3.some(Boolean) && !shown.some((t) => t > now)) { refill(aims, el('p', { className: 'empty' }, EMPTY)); return; }
+    refill(aims, ...w.aims.cells.map((a, i) => {
+      if (!a) return el('button', { type: 'button', disabled: true, className: shown[i] > now ? 'won' : 'empty', 'aria-label': shown[i] > now ? '이룬 바람' : '빈 칸' }, shown[i] > now ? '✓' : '');
+      const b: HTMLElement = el('button', { type: 'button', onclick: () => wish(i, b) }, el('i', { 'aria-hidden': 'true' }, ICON[AIMS[a.k].g]), el('span', {}, cellText(a), el('small', {}, leftOf(w, a))));
+      return b;
+    }));
+  }
   function draw(): void {
+    drawAims();
     const at = `${w.day}일째 ${clock(w)}`;
     if (changed('time', at)) time.textContent = at;
     const hp = w.hurt ? '다쳐서 쉬는 중' : wild(my.place) || w.hp < maxHp(w) ? `체력 ${Math.ceil(w.hp)}/${maxHp(w)}` : '';

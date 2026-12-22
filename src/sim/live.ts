@@ -1,4 +1,5 @@
 // 사람이 사는 법: 할 일 고르기, 대화, 드나들기, 한 틱
+import { aimTick, did, strive } from './aim';
 import { CAST, VOICE, type Npc } from '../data/folk';
 import type { Kind } from '../data/furniture';
 import type { Goal, Need } from '../data/hero';
@@ -119,7 +120,7 @@ function wants(w: World, p: Person): Want[] {
   if (p.place === 'farm') want.push([50, '', () => travel(w, p, 'village')]); // 할 일이 없으면 밭에 머물지 않는다
   if (p.id !== 'me' && houseOf(w, p.id)) want.push([8 + jitter(w, p, 'home') * 12 + t('quiet', 10) + t('easy', 8), 'home', () => unwind(w, p)], [12 + jitter(w, p, 'invite') * 12 + t('talky', 10) + t('kind', 8), 'invite', () => invite(w, p)]);
   if (p.id !== 'me') want.push(...drive(w, p), ...pull(w, p));
-  else want.push(...tend(w, p), ...stock(w, p));
+  else want.push(...tend(w, p), ...stock(w, p), ...strive(w, p));
   want.push(...toil(w, p), ...nestWants(w, p), ...flock(w, p), ...evening(w, p), ...host(w, p), ...bloom(w, p));
   return want;
 }
@@ -240,11 +241,11 @@ const one = (w: World, p: Person, kind: Kind, only?: Furn) => { const s = find(w
 export function train(w: World, p: Person, f?: Furn): boolean {
   const s = one(w, p, 'dummy', f);
   const sword = sheet(w, p.id).job === 'warrior';
-  return !!s && go(w, p, ...s, { anim: sword ? 'sword' : 'kata', hold: sword ? 'weapon' : undefined, dur: 7, done() { p.sleep = Math.max(0, p.sleep - 2); } });
+  return !!s && go(w, p, ...s, { anim: sword ? 'sword' : 'kata', hold: sword ? 'weapon' : undefined, dur: 7, done() { p.sleep = Math.max(0, p.sleep - 2); if (p.id === 'me') did(w, 'train'); } });
 }
 export function browse(w: World, p: Person, f?: Furn): boolean {
   const s = one(w, p, f?.kind ?? 'stall', f);
-  return !!s && go(w, p, ...s, { anim: 'fold', dur: 8, done() { p.social = Math.min(100, p.social + 5); } });
+  return !!s && go(w, p, ...s, { anim: 'fold', dur: 8, done() { p.social = Math.min(100, p.social + 5); if (p.id === 'me') did(w, 'browse'); } });
 }
 // 가게에 들어가 무기 걸이를 구경한다
 function drop(w: World, p: Person, s: ShopId): boolean {
@@ -263,6 +264,7 @@ export function work(w: World, p: Person, f?: Furn): boolean {
       if (p.id !== 'me') { earn(w, p.id); return; }
       w.gold += WAGE;
       log(w, `게시판 일거리를 마치고 은화 ${WAGE}닢을 받았다.`, ['me'], 1);
+      did(w, 'work');
     },
   });
 }
@@ -330,7 +332,7 @@ export function serve(w: World, p: Person, auto: boolean, f?: Furn): boolean {
         if (auto) w.spent += cost;
       }
       if (inn) dine(w, p, bake ? BREAD_FILL : 68);
-      else { const c = ours(p.place) ? cookRate(w) : 1; dine(w, p, 50 * c, c); } // 내 부엌이 좋을수록 배부르고 더 낫는다
+      else { const c = ours(p.place) ? cookRate(w) : 1; dine(w, p, 50 * c, c); if (p.id === 'me' && ours(p.place)) did(w, 'soup'); } // 내 부엌이 좋을수록 배부르고 더 낫는다
     },
   });
 }
@@ -542,6 +544,7 @@ export function tick(w: World): void {
   growNests(w);
   raiseHome(w);
   stir(w);
+  aimTick(w);
   check(w);
   arcs(w);
   for (const k in w.rel) w.rel[k] *= 1 - min * 0.0001; // 놔두면 하루에 1할 남짓 0으로 돌아간다

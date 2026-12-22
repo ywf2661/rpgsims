@@ -153,6 +153,13 @@
       @keyframes bob { to { transform: translateY(-3px) rotate(-8deg); } }
       @keyframes rise { from { transform: translateY(0); } to { transform: translateY(-34px); opacity: 0; } }
       .queue { display: flex; gap: 6px; flex-wrap: wrap; }
+      .aims { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+      .aims button { pointer-events: auto; min-height: 52px; padding: 4px 8px; display: flex; align-items: center; gap: 6px; text-align: left; font-size: 14px; line-height: 1.25; background: #123a41e6; border: 1px solid #e9b44c66; }
+      .aims i { font-style: normal; font-size: 17px; }
+      .aims small { display: block; font-size: 12px; color: var(--soft); }
+      .aims button.empty { opacity: 0.35; border-style: dashed; }
+      .aims .won { opacity: 1; justify-content: center; font-size: 22px; color: #8fd07a; }
+      .aims p.empty { grid-column: 1 / -1; justify-self: center; opacity: 1; background: #123a41d9; border-radius: 10px; padding: 6px 12px; font-size: 14px; }
       .queue button { pointer-events: auto; background: #123a41d9; font-size: 14px; }
       .queue button:first-child { background: var(--cream); color: var(--ink); }
       .sheet { position: fixed; inset: 62dvh 0 0; display: flex; flex-direction: column; padding: 4px 8px env(safe-area-inset-bottom); }
