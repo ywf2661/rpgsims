@@ -1,4 +1,5 @@
 // 뜻밖의 일: 다섯 걸음(낌새, 벌어짐, 고르기, 수습, 흔적)으로 흘러가는 뼈대. 일마다의 조건과 결과는 KINDS가 갖는다
+import { did } from './aim';
 import type { Npc } from '../data/folk';
 import type { Say } from '../data/events';
 import type { Odd } from '../data/crops';
@@ -187,6 +188,7 @@ function settle(w: World, K: Kind, c: string): void {
   // 그 사이에 은화나 거둔 것을 써 버려 고른 일을 못 하게 됐으면 이웃들이 수습한 것으로 끝난다
   if (K.why(w, c)) { K.auto(w); if (w.ev.on === on) w.ev.on = null; bonds(w, helpers(w, on)); return; }
   K.act(w, c);
+  did(w, 'ev');
   if (w.ev.on === on) w.ev.on = null;
   add(w, GOOD);
   bonds(w, ['me', ...helpers(w, on)]);

@@ -1,4 +1,5 @@
 // 사람에게 하는 일: 같이 밥 먹기, 선물하기, 파티 제안, 따지기, 헤어지기
+import { did } from './aim';
 import { hold } from './depart';
 import { note } from './news';
 import { chip } from './wish';
@@ -86,6 +87,7 @@ export function settle(w: World, m: Person, q: Person, d: 'meal' | 'gift' | 'ask
       reply(t === 'best' ? r.meal.best : t === 'good' ? DEAL[id].meal : r.meal.flat);
       log(w, `${J(n, '과', '와')} ${t === 'best' ? '즐겁게' : t === 'good' ? '같이' : '어색하게'} 밥을 먹었다.`, ['me', id], t === 'good' || t === 'best' ? 1 : 0);
       for (const p of [m, q]) p.steps.push({ k: 'do', run: () => dine(w, p, 68) });
+      did(w, 'meal', id);
       break;
     case 'gift':
       w.gift[id] = w.day;
@@ -96,6 +98,7 @@ export function settle(w: World, m: Person, q: Person, d: 'meal' | 'gift' | 'ask
       log(w, t === 'best' ? `${J(n, '이', '가')} 선물을 무척 좋아했다.` : t === 'good' ? `${n}에게 선물을 줬다.` : `${J(n, '은', '는')} 선물을 받고도 시큰둥했다.`, ['me', id], tone);
       note(w, 'gift', 'me', { b: id });
       chip(w, id, GIFT);
+      did(w, 'gift', id);
       break;
     case 'ask':
       if (t === 'best' || t === 'good') {

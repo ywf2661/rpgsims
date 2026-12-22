@@ -1,4 +1,5 @@
 // 시킨 일. 줄을 세워 하나씩 하고, 다 끝나면 잠시 뒤에 스스로 움직인다
+import { did } from './aim';
 import { note } from './news';
 import { depthOf, isCave, type Cave } from './floor';
 import { feudOf } from './arc';
@@ -121,6 +122,9 @@ function why(w: World, o: Order): string | null {
   if (o.act === 'help') return null;
   return open(f) ? null : o.act === 'sit' ? '자리가 없어요.' : '다른 사람이 쓰고 있어요.';
 }
+export const orderWhy = why;
+// 줄에 넣지 않고 바로 한다(놔두면 이루는 바람)
+export const attempt = (w: World, p: Person, o: Order) => !why(w, o) && begin(w, p, o);
 export function nameOfOrder(w: World, o: Order): string {
   if (o.k === 'fight') return `${J(FOES[w.foes.find((f) => f.id === o.foe)?.kind ?? 'slime'].name, '과', '와')} 싸우기`;
   if (o.k === 'soup') return `${nameOf(o.to)}에게 스프 가져다주기`;
@@ -213,6 +217,7 @@ function feast(w: World, n: number): void {
   const names = all.map((p) => nameOf(p.id));
   log(w, `주점에서 한턱냈다. ${J(names.join(', '), '과', '와')} 함께 먹었다.`, ['me', ...all.map((p) => p.id)], 1);
   note(w, 'treat', 'me', { b: all[0].id, to: all.map((p) => p.id) });
+  did(w, 'feast');
 }
 const CLOSED = '아직 길이 열리지 않았어요.';
 // 지도에서 고를 수 있는 곳. 가 본 곳만 가고, 던전 2층부터는 걸어서만 간다. 열리지 않은 층은 지도에 없다
@@ -339,6 +344,7 @@ function begin(w: World, p: Person, o: Order): boolean {
       w.closet.push(o.job);
       w.hero!.outfit = o.job;
       log(w, `${JOBS[o.job].name} 옷을 사 입었다.`, ['me'], 1);
+      did(w, 'robe');
     } });
   }
   if (o.k === 'buy') {
